@@ -92,3 +92,26 @@ test("total upstream failure answers 400 + JSON, never 5xx", async () => {
     p.kill();
   }
 });
+
+// 1.1.0: the shared `verified` block (pocket-agentic-envelope/2) on every 200, valid against the repo schema.
+test("verified: every route carries a valid v2 block; markets linked by slug; core copy unchanged", async () => {
+  const fs = require("node:fs");
+  const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
+  assert.equal(fs.readFileSync(path.join(__dirname, "..", "lib", "verified-core.js"), "utf8"), fs.readFileSync(path.join(ENV, "verified-core.js"), "utf8"));
+  const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
+  for (const [route, body] of [["/v1/top-markets", {}], ["/v1/market-momentum", {}], ["/v1/rotation-diff", {}], ["/v1/market-quality", {}]]) {
+    const r = await call("POST", route, JSON.stringify(body));
+    assert.equal(r.status, 200, route);
+    const v = r.json.verified;
+    assert.ok(v, `${route}: verified missing`);
+    assert.deepEqual(validate(schema, v), [], route);
+    assert.equal(v.route, route);
+    assert.equal(v.subject.id, `topic:polymarket:${route.slice(4)}`);
+    assert.equal(v.evidence[0].publisher, "Polymarket");
+    assert.ok(v.freshness.refresh_after);
+    assert.ok(v.limitations.length >= 3);
+  }
+  const top = await call("POST", "/v1/top-markets", "{}");
+  assert.equal(top.json.verified.subject.links.length, new Set(top.json.markets.map((m) => m.slug)).size);
+});

@@ -1,6 +1,6 @@
 {
   "name": "prediction-market-intel",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "Prediction Market Intelligence — a Pocket Network service backend. Live top-market ranking, momentum, rotation, and liquidity-quality signal over Polymarket's public data, served over REST.",
   "main": "server.js",

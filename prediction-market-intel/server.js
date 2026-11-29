@@ -21,7 +21,7 @@ const { createServer, ClientError } = require("./lib/http");
 const polymarket = require("./lib/polymarket");
 
 const SERVICE = "prediction-market-intel";
-const VERSION = "1.0.1";
+const VERSION = "1.1.0";
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -248,12 +248,14 @@ async function handleMarketQuality(body) {
 
 // --- wiring --------------------------------------------------------------------
 
+// 1.1.0: every successful answer also carries the shared `verified` block (pocket-agentic-envelope/2, lib/verified.js).
+const { withVerified } = require("./lib/verified");
 const routes = new Map([
   ["POST /v1/top-markets", handleTopMarkets],
   ["POST /v1/market-momentum", handleMarketMomentum],
   ["POST /v1/rotation-diff", handleRotationDiff],
   ["POST /v1/market-quality", handleMarketQuality],
-]);
+].map(([key, handler]) => [key, async (body) => withVerified(key.split(" ")[1], await handler(body), VERSION)]));
 
 const server = createServer({ service: SERVICE, version: VERSION, versionPath: VERSION_PATH, healthPath: HEALTH_PATH, routes });
 const PORT = Number(process.env.PORT || 8080);

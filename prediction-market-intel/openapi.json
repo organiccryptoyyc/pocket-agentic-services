@@ -2,13 +2,49 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Prediction Market Intelligence API",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "description": "prediction-market-intel on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every field is fetched live from Polymarket's free, public Gamma API at request time (via a short cache). Independent project, not affiliated with, endorsed by, or sponsored by Polymarket."
   },
-  "servers": [{ "url": "/" }],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
   "paths": {
-    "/v1/version": { "get": { "summary": "Service identity", "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object" } } } } } } },
-    "/v1/health": { "get": { "summary": "Readiness", "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object" } } } } } } },
+    "/v1/version": {
+      "get": {
+        "summary": "Service identity",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "summary": "Readiness",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/top-markets": {
       "post": {
         "summary": "Correctly-ranked top N currently-open markets by trailing volume window",
@@ -19,14 +55,46 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
-                  "window": { "type": "string", "enum": ["24hr", "1wk", "1mo"], "default": "1mo" }
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 20
+                  },
+                  "window": {
+                    "type": "string",
+                    "enum": [
+                      "24hr",
+                      "1wk",
+                      "1mo"
+                    ],
+                    "default": "1mo"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Success" }, "400": { "$ref": "#/components/responses/ClientError" } }
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verified": {
+                      "$ref": "#/components/schemas/Verified"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ClientError"
+          }
+        }
       }
     },
     "/v1/market-momentum": {
@@ -39,15 +107,55 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 },
-                  "window": { "type": "string", "enum": ["1d", "1w", "1mo"], "default": "1w" },
-                  "direction": { "type": "string", "enum": ["up", "down", "any"], "default": "any" }
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "default": 10
+                  },
+                  "window": {
+                    "type": "string",
+                    "enum": [
+                      "1d",
+                      "1w",
+                      "1mo"
+                    ],
+                    "default": "1w"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down",
+                      "any"
+                    ],
+                    "default": "any"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Success" }, "400": { "$ref": "#/components/responses/ClientError" } }
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verified": {
+                      "$ref": "#/components/schemas/Verified"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ClientError"
+          }
+        }
       }
     },
     "/v1/rotation-diff": {
@@ -60,7 +168,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "lookback_hours": { "type": "integer", "minimum": 1, "maximum": 168, "default": 24 }
+                  "lookback_hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168,
+                    "default": 24
+                  }
                 }
               }
             }
@@ -69,9 +182,17 @@
         "responses": {
           "200": {
             "description": "Success. May report {\"insufficient_history\": true} instead of a diff if this backend has not been running long enough to have a snapshot far enough back — an honest degraded response, not an error.",
-            "content": { "application/json": { "schema": { "type": "object" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/ClientError" }
+          "400": {
+            "$ref": "#/components/responses/ClientError"
+          }
         }
       }
     },
@@ -85,21 +206,734 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 },
-                  "window": { "type": "string", "enum": ["24hr", "1wk", "1mo"], "default": "1mo" }
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "default": 20
+                  },
+                  "window": {
+                    "type": "string",
+                    "enum": [
+                      "24hr",
+                      "1wk",
+                      "1mo"
+                    ],
+                    "default": "1mo"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Success" }, "400": { "$ref": "#/components/responses/ClientError" } }
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verified": {
+                      "$ref": "#/components/schemas/Verified"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ClientError"
+          }
+        }
       }
     }
   },
   "components": {
-    "schemas": { "Error": { "type": "object", "required": ["error"], "properties": { "error": { "type": "object", "properties": { "code": { "type": "string" }, "message": { "type": "string" } } } } } },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Verified": {
+        "description": "The shared pocket-agentic-envelope/2 block (docs/envelope in the repo), on every successful POST answer: who it is about, when it was true (as_of), what was concluded, how fresh (freshness), how much was covered (coverage), the sources (evidence), what is missing (gaps), what it does not establish (limitations) and a request_id. Never an authorization to act. Subject topic:polymarket:<route>, each listed market linked as market:polymarket:<slug>; one evidence item, the Polymarket Gamma API pool (cached 3 minutes).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "request_id",
+          "service",
+          "service_version",
+          "route",
+          "method",
+          "subject",
+          "as_of",
+          "generated_at",
+          "assessment",
+          "freshness",
+          "coverage",
+          "evidence",
+          "gaps",
+          "limitations",
+          "recommended_action",
+          "attestation_ref"
+        ],
+        "properties": {
+          "schema": {
+            "const": "pocket-agentic-envelope/2"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^req_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "description": "Unique per response (a cached answer gets a new one). Quote it when reporting a problem."
+          },
+          "service": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,41}$",
+            "description": "The Pocket service ID that produced the response."
+          },
+          "service_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "route": {
+            "type": "string",
+            "pattern": "^/v[0-9]+/[a-z0-9/_-]+$"
+          },
+          "method": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "description": "The methodology that produced the assessment (for example tcs6-scoring 1.9.3). null when the route only returns facts."
+          },
+          "subject": {
+            "$ref": "#/components/schemas/Verified_subject"
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/Verified_timestamp",
+            "description": "When the facts in the response were true (the newest evidence the result rests on), not when the response was produced."
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/Verified_timestamp",
+            "description": "When this response was produced (or read from cache)."
+          },
+          "assessment": {
+            "$ref": "#/components/schemas/Verified_assessment"
+          },
+          "freshness": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "oldest_observation",
+              "newest_observation",
+              "refresh_after",
+              "stale"
+            ],
+            "properties": {
+              "oldest_observation": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Verified_timestamp"
+                  }
+                ]
+              },
+              "newest_observation": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Verified_timestamp"
+                  }
+                ]
+              },
+              "refresh_after": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Verified_timestamp"
+                  }
+                ],
+                "description": "When the service expects newer data; asking again before then returns the same facts."
+              },
+              "stale": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "true when the service itself flags an input as older than its usual cycle; null when it cannot tell."
+              }
+            },
+            "description": "How old the facts are, separate from risk and confidence."
+          },
+          "coverage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sources_cited",
+              "sources_unavailable",
+              "scope"
+            ],
+            "properties": {
+              "sources_cited": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Evidence items behind the answer, before the 50-item cap."
+              },
+              "sources_unavailable": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Sources or checks the service tried and could not read; null when it does not count them."
+              },
+              "scope": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What the answer covers and, by omission, what it does not."
+              }
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/Verified_evidence"
+            },
+            "description": "The sources the result rests on, at most 50. Use evidence_more for the full list."
+          },
+          "evidence_more": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "route",
+              "count"
+            ],
+            "properties": {
+              "route": {
+                "type": "string",
+                "pattern": "^/v[0-9]+/[a-z0-9/_-]+$"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "description": "Where the full evidence lives when it is longer than `evidence` or too large to inline (for example brand-protection /v1/brand/evidence)."
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Verified_gap"
+            },
+            "description": "What is missing or unverified. An empty list means none was detected, never that none can exist."
+          },
+          "limitations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "What the answer does not establish. Always includes that it is not authorization to act."
+          },
+          "recommended_action": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code",
+                  "text",
+                  "authorizes_execution"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "no_action",
+                      "review",
+                      "recheck_later",
+                      "escalate"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "authorizes_execution": {
+                    "const": false
+                  }
+                }
+              }
+            ],
+            "description": "Informational next step, only where the service makes a decision. Never an authorization: a wallet or policy engine decides."
+          },
+          "attestation_ref": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Verified_attestation_ref"
+              }
+            ]
+          }
+        }
+      },
+      "Verified_timestamp": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2}))?$",
+        "description": "ISO 8601 date or UTC date-time. A bare date means the source publishes daily or coarser."
+      },
+      "Verified_subject_id": {
+        "type": "string",
+        "pattern": "^(protocol|company|drug|brand|domain|wallet|market|topic|jurisdiction|network_actor|asset|transaction):[a-z0-9][a-z0-9._-]*:[^\\s]+$",
+        "description": "<kind>:<namespace>:<value>. Lowercase kind and namespace; the value keeps the case its namespace defines (CAIP-10 addresses, SEC CIKs with leading zeros). v2 adds `transaction:<caip2>:<sha256 of the canonical call>` for a proposed on-chain action. v2 also adds `asset:caip19:<eip155:chain/erc20:address>` for a token (pmic-crypto token-risk)."
+      },
+      "Verified_subject": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "identifiers"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "protocol",
+              "company",
+              "drug",
+              "brand",
+              "domain",
+              "wallet",
+              "market",
+              "topic",
+              "jurisdiction",
+              "network_actor",
+              "asset",
+              "transaction"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/Verified_subject_id"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "identifiers": {
+            "type": "object",
+            "description": "Other names the same subject is known by. Keys are namespaces; values are strings or arrays of strings.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50
+                }
+              ]
+            }
+          },
+          "links": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/Verified_link"
+            },
+            "description": "Related subjects another service in this family can answer about (a protocol's treasury wallets, a brand's official domains)."
+          }
+        }
+      },
+      "Verified_link": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rel",
+          "id"
+        ],
+        "properties": {
+          "rel": {
+            "type": "string",
+            "enum": [
+              "treasury_wallet",
+              "official_domain",
+              "issuer",
+              "manufacturer",
+              "parent",
+              "counterparty",
+              "lookalike_of",
+              "same_as",
+              "covers",
+              "target_contract",
+              "token",
+              "sender",
+              "recipient",
+              "spender"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/Verified_subject_id"
+          },
+          "service": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A service ID that answers about the linked subject, when one does."
+          }
+        }
+      },
+      "Verified_assessment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "native_status",
+          "score",
+          "scale",
+          "label",
+          "confidence",
+          "coverage_pct",
+          "decision"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "provisional",
+              "insufficient_data",
+              "ineligible",
+              "not_scored"
+            ],
+            "description": "Normalized across services. not_scored = the route returns facts, not a judgement (an evidence lookup, a list)."
+          },
+          "native_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The service's own status value, unchanged."
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "scale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "min",
+                  "max",
+                  "higher_is"
+                ],
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  },
+                  "higher_is": {
+                    "type": "string",
+                    "enum": [
+                      "better",
+                      "riskier"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "score",
+                  "label"
+                ],
+                "properties": {
+                  "score": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "high",
+                      "medium",
+                      "low",
+                      null
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "coverage_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "decision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pass",
+              "warn",
+              "fail",
+              "unknown",
+              null
+            ],
+            "description": "Only where the service decides (agent-trust preflight, seller-trust). unknown never counts as pass. null = the service makes no decision."
+          }
+        }
+      },
+      "Verified_evidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_ref",
+          "title",
+          "publisher",
+          "url",
+          "retrieved_at",
+          "observation_time",
+          "source_tier",
+          "rights_status"
+        ],
+        "description": "Same fields as the TCS-6 source manifest (tcs6_paid_response_schema_v1 $defs/source), with null allowed where another service cannot know the value.",
+        "properties": {
+          "source_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^https?://"
+          },
+          "retrieved_at": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Verified_timestamp"
+              }
+            ]
+          },
+          "observation_time": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Verified_timestamp"
+              }
+            ]
+          },
+          "source_tier": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              null
+            ],
+            "description": "TCS-6 tiers: 1 = primary on-chain or regulator record ... 5 = unverified secondary. null = not yet graded."
+          },
+          "rights_status": {
+            "type": "string",
+            "enum": [
+              "permitted_for_derived_output",
+              "licensed_for_display",
+              "internal_only",
+              "pending_review"
+            ]
+          }
+        }
+      },
+      "Verified_gap": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "reason",
+          "impact"
+        ],
+        "description": "Same fields as TCS-6 $defs/data_gap; remediation optional.",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "impact": {
+            "type": "string"
+          },
+          "remediation": {
+            "type": "string"
+          }
+        }
+      },
+      "Verified_attestation_ref": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attestation_id",
+          "key_id",
+          "payload_hash",
+          "verification_status"
+        ],
+        "description": "Points at a signed attestation (capital-integrity-dossier AttestationRef, TCS-6 attestation). The signature itself stays in the service's own field.",
+        "properties": {
+          "attestation_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payload_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verification_status": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid",
+              "missing",
+              "stale"
+            ]
+          }
+        }
+      }
+    },
     "responses": {
-      "ClientError": { "description": "Bad input, or a live upstream failure with no cached fallback. Always 4xx, never 5xx.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+      "ClientError": {
+        "description": "Bad input, or a live upstream failure with no cached fallback. Always 4xx, never 5xx.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
     }
   }
 }

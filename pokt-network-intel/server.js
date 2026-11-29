@@ -17,7 +17,8 @@ const { createServer, ClientError } = require("./lib/http");
 const pocket = require("./lib/pocket");
 
 const SERVICE = "pokt-network-intel";
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
+const { withVerified } = require("./lib/verified");
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -563,7 +564,8 @@ const routes = new Map([
   ["POST /v1/applications", handleApplications],
   ["POST /v1/service-demand", handleServiceDemand],
   ["POST /v1/supplier-trust", handleSupplierTrust],
-]);
+// 1.3.0: every successful answer also carries the shared `verified` block (pocket-agentic-envelope/2, lib/verified.js).
+].map(([key, handler]) => [key, async (body) => withVerified(key.split(" ")[1], await handler(body), VERSION)]));
 
 // /v1/version reports the network the backend reads, so a Beta card's healthcheck can reject a
 // backend left on the MainNet default (PNF issue #6).
