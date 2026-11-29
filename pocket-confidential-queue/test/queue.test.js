@@ -487,3 +487,25 @@ test("reference watch part: per-company PMIC briefs for every covered company, t
   // Every brief asked was for a company the packs list; no other entity id was ever sent.
   assert.deepStrictEqual([...new Set(asked.filter((a) => a.u.endsWith("/v1/brief")).map((a) => a.body.entity_id))].sort(), ["aapl", "pfe"]);
 });
+
+test("reference: a bundle saved before the watch part existed is rebuilt at start, not at its 12-hour mark", async () => {
+  const { createReference } = require("../lib/reference");
+  const t = Date.parse("2026-11-29T04:00:00Z");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cqo-"));
+  fs.writeFileSync(path.join(dir, "reference.json"), JSON.stringify({ schema: "pocket-confidential-reference/0.1", built_at: new Date(t - 3600_000).toISOString(), network: "beta", tcs6: { fetched_at: "x", method_version: null, peers: [{ entity_id: "aave" }] }, token_risk: null, sha256: "old" }));
+  let briefs = 0;
+  const fetchImpl = async (url, init) => {
+    const u = String(url);
+    if (u === "http://company/v1/entities") return new Response(JSON.stringify({ entities: [{ entity_id: "aapl", name: "Apple Inc.", ticker: "AAPL" }] }));
+    if (u.endsWith("/v1/brief")) { briefs++; return new Response(JSON.stringify({ status: "ok", score: 70, label: "quiet" })); }
+    return new Response("{}", { status: 404 });
+  };
+  const ref = createReference({ network: "beta", dataDir: dir, bases: { tcs6: "http://tcs6", crypto: "http://crypto", company: "http://company", pharma: "http://pharma" }, fetchImpl, now: () => t });
+  assert.strictEqual(ref.peek().sha256, "old");
+  ref.get();
+  await new Promise((r) => setTimeout(r, 50));
+  const b = await ref.get();
+  assert.strictEqual(briefs, 4);
+  assert.strictEqual(b.watch.companies.length, 1);
+  assert.strictEqual(b.tcs6.peers[0].entity_id, "aave", "a part that failed to refresh keeps its last good copy");
+});

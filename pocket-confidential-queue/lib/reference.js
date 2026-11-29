@@ -113,11 +113,14 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
   const file = dataDir ? path.join(dataDir, "reference.json") : null;
   const uniFile = dataDir ? path.join(dataDir, "reference-universe.json") : null;
   let bundle = null;
-  let universe = {}; // "chain:0x..." -> last seen (ms)
   let lastTry = 0;
-  let force = false; // rebuild at the next get() (first token set arrived, or refreshNow)
+  let force = false; // rebuild at the next get() (first token set arrived, an older saved bundle, or refreshNow)
   let refreshing = null;
+  let universe = {}; // "chain:0x..." -> last seen (ms)
   try { if (file) bundle = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* none yet */ }
+  // A bundle saved by an older queue lacks the parts added since (watch, 0.7.0): rebuild it now
+  // rather than at its 12-hour mark.
+  if (bundle && !("watch" in bundle)) force = true;
   try { if (uniFile) universe = JSON.parse(fs.readFileSync(uniFile, "utf8")) || {}; } catch { /* none yet */ }
 
   const save = (f, obj) => {
