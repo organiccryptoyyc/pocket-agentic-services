@@ -102,8 +102,9 @@ in this screen. Not investment advice.
 the job: the answer lists the same name on the common endings and the lookalikes on your planned endings (added
 words, lookalike letters, IDN homographs, typos), most likely first, plus any that are or look like a website
 on the OFAC SDN list. With `registration` the job looks the first `max_checks` up over RDAP from the Acurast
-processor's network: `registered` (with date and registrar), `no_record` (usually free; a few registries
-publish no RDAP) or `unknown`. Those lookups reveal the name to rdap.org and the registries, which see the
+processor's network: `registered` (with date and registrar), `no_record` (the registry's RDAP server says
+not found: usually free), `not_checkable` (the ending's registry publishes no RDAP, for example `.io`, `.co`,
+`.me`, `.us`: registration not known; the answer lists those endings) or `unknown`. Those lookups reveal the name to rdap.org and the registries, which see the
 processor's address, not yours; the answer says so (`live_checks_disclosure`). No DNS resolver is used. A
 registered lookalike is not proof of bad intent; this is a watch list, not a trademark opinion.
 
@@ -115,7 +116,7 @@ sealed request (it still cannot read it) and hands it back to the job each time 
 about every 30 minutes. `POST /v1/result` then returns `status: "watching"` and a `watch` object: number of
 checks, last check time, `alert` (the first signed result that crossed a limit, kept even if the limit later
 recovers) and `latest` (the newest signed check). Both verify like any result. The watch ends when the job key
-it was sealed to changes (Liskov replaces the job at least every 24 hours, and on every release) or 24 hours
+it was sealed to changes (Liskov replaces the job every 6 hours, and on every release) or 24 hours
 after submission: the status becomes `ended`; seal again to the current `GET /v1/key` to keep watching. Each
 submit and each read is one paid relay; there is no subscription. If the signals are stale, a check says
 `not_checked`, never `within_limits`.
@@ -179,8 +180,8 @@ your own node removes that.
   chain revokes an old key.
 - The policy digest is not on chain; today only Liskov can vouch for it.
 - Confidentiality rests on the platform under its threat model; it is not an absolute guarantee.
-- Results are signed, not encrypted. Anyone holding a `request_id` can read its result for 24 hours, so keep
-  it private.
+- `treasury-stress` and `covenant-monitor` results are signed, not encrypted: anyone holding a `request_id` can
+  read the result for 24 hours, so keep it private. The other five services seal their answer to your `reply_key`.
 - Requests up to 128 KiB; at most 1,000 pending; results kept 24 hours.
 - Analysis only: not a recommendation to buy, sell or move assets.
 
