@@ -88,6 +88,18 @@ test("full cycle: key, submit, lease, sealed result, read back", async () => {
     const done = await q.pub("POST", "/v1/result", { request_id: req.request_id });
     assert.strictEqual(done.body.status, "done");
     assert.deepStrictEqual(done.body.sealed, good);
+    // 0.9.0: the shared verified block (pocket-agentic-envelope/2): who signed, which build, never what it says.
+    const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
+    assert.strictEqual(fs.readFileSync(path.join(__dirname, "..", "lib", "verified-core.js"), "utf8"), fs.readFileSync(path.join(ENV, "verified-core.js"), "utf8"));
+    const { validate } = await import(require("url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
+    const v2 = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
+    const v = done.body.verified;
+    assert.deepStrictEqual(validate(v2, v), []);
+    assert.strictEqual(v.subject.id, `topic:pocket-confidential:${req.service}`);
+    assert.strictEqual(v.attestation_ref.key_id, good.evidence.job_ed25519_public_key);
+    assert.strictEqual(v.attestation_ref.payload_hash, `sha256:${good.evidence.output_hash}`);
+    assert.strictEqual(v.attestation_ref.verification_status, "valid");
+    assert.ok(!JSON.stringify(v).includes(JSON.stringify(good.result)), "the block never repeats the answer");
 
     // Nothing on disk but ciphertext, commitments and signed results.
     const disk = fs.readFileSync(path.join(q.dir, "queue-state.json"), "utf8");
@@ -379,7 +391,7 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.8.1");
+    assert.strictEqual(r.body.version, "0.9.0");
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
     q.close();

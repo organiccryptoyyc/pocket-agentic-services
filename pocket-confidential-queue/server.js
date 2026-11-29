@@ -41,7 +41,8 @@ const { createReference } = require("./lib/reference");
 const { createSupply } = require("./lib/supply");
 
 const SERVICE = "pocket-confidential-queue";
-const VERSION = "0.8.1";
+const VERSION = "0.9.0";
+const { forResult } = require("./lib/verified");
 const MAX_BODY = 256 * 1024;
 const MAX_WITNESS_BODY = 1024 * 1024;
 const MAX_REQUEST = 128 * 1024;
@@ -140,7 +141,8 @@ function createApp({ dataDir, jobToken, now = () => Date.now(), signals = null, 
               watch_until: new Date(r.received_at + 24 * 3600_000).toISOString(),
               alert: w.alert, latest: w.latest, last_error: w.last_error } });
         }
-        if (r.status === "done") return send(res, 200, { ...base, status: "done", sealed: r.sealed });
+        // 0.9.0: a done answer also carries the shared `verified` block (pocket-agentic-envelope/2, lib/verified.js).
+        if (r.status === "done") return send(res, 200, { ...base, status: "done", sealed: r.sealed, verified: forResult(r, r.sealed, store.announcementFor(r.request.to), VERSION) });
         if (r.status === "error") return send(res, 200, { ...base, status: "error", error: r.error });
         return send(res, 200, { ...base, status: r.status === "leased" ? "working" : "queued" });
       }

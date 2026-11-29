@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Pocket Confidential",
-    "version": "0.8.1",
+    "version": "0.9.0",
     "description": "Confidential decisions on Pocket Network. A customer seals a request to the public key of a PROOF Liskov job running on Acurast; only that job can open it. The queue behind this API stores ciphertext, commitments and signed results, never plaintext input. Protocol pocket-confidential/0.1: X25519 + HKDF-SHA256 + AES-256-GCM, Ed25519 job signatures, canonical JSON (sorted keys). Services (the `service` field of a sealed request): treasury-stress (liquidity floor and limits under mild, severe and current-conditions shocks; ranges by default); covenant-monitor (a watch on the same engine, re-checked each time the public signals refresh, about every 30 minutes, until the job key changes; discloses only within_limits or the crossed limit); counterparty-screen (names, wallets and domains screened inside the job against the U.S. Consolidated Screening List and OFAC SDN wallet addresses and websites, plus lookalike domains of the customer's own domains and of SDN websites; registration age and TLS checks only when the customer asks, and the answer says which servers saw each domain; sealed to the customer's reply_key); evidence-chain (up to 8 https sources fetched by the job, robots.txt honoured, each with its redirect chain, status, time, SHA-256 of the exact bytes and which customer claims appear; sealed to reply_key); private-treasury (the TCS-6 method run inside the job on a sealed treasury, ranked against the public TCS-6 reports, with an exit split priced from public token-risk sale quotes; sealed to reply_key; indicative, customer-reported); watchlist-screen (a sealed watchlist matched inside the job against the public PMIC Company and Pharma per-company briefs: filing risk, insider activity, public attention, settlement fails, company safety, clinical pipeline; names outside the coverage listed as not covered; sealed to reply_key); brand-prelaunch (a sealed, not-yet-public name: the lookalike domains a phishing kit would use and any that collide with SDN-listed websites, offline; RDAP registration lookups only with live_checks.registration, and the answer names who saw them; sealed to reply_key). A match is a lead for review, not a legal determination. Analysis only, not advice. Every response is a JSON object."
   },
   "paths": {
@@ -557,6 +557,11 @@
                 "nullable": true
               }
             }
+          },
+          "verified": {
+            "type": "object",
+            "nullable": true,
+            "description": "Since 0.9.0, on status done: the shared pocket-agentic-envelope/2 block (docs/envelope in the repo). It never describes what the sealed answer says. subject topic:pocket-confidential:<service>; attestation_ref: key_id = the job key that signed, payload_hash = sha256 of the answer, verification_status valid = the queue checked signature and output hash when the answer arrived; evidence: the Acurast job's signed key announcement (job id, artifact digest) while the queue still has it; limitations. Verify the signature yourself as GET /v1/key explains."
           }
         }
       }
