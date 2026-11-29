@@ -49,6 +49,12 @@ project's infrastructure — no code or credentials are shared. Each
 package's own README states exactly what, if anything, it reuses
 conceptually from prior work.
 
+## Workflow pack
+
+Recipes that chain these services (protocol due diligence, agent counterparty preflight, market risk
+brief, issuer diligence, treasury monitoring), with the exact routes and bodies:
+[`docs/workflows`](./docs/workflows/README.md).
+
 ## Status
 
 The first four backends are fully done end-to-end: registered on Beta
