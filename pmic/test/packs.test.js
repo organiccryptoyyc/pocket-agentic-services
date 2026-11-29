@@ -514,7 +514,7 @@ test("verified: every brief, overview, events and address answer carries a valid
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
   assert.equal(fs.readFileSync(path.join(__dirname, "..", "packs", "lib", "verified-core.js"), "utf8"), fs.readFileSync(path.join(ENV, "verified-core.js"), "utf8"), "packs/lib/verified-core.js must be an unchanged copy");
   const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v1.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
   const ok = (v, what) => { assert.ok(v, `${what}: verified missing`); assert.deepEqual(validate(schema, v), [], what); };
   for (const b of BUNDLES) {
     const bundle = require(`../packs/bundles/${b}.json`);
@@ -570,7 +570,7 @@ test("verified: every brief, overview, events and address answer carries a valid
 test("evidence packet: dated, cited events per entity with per-source coverage, paging and filters", async () => {
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
   const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v1.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
 
   // A pharma company in the company pack: SEC plus the three pharma sources, each with a coverage line.
   const pfe = await call("pmic-company-signals", "POST", "/v1/evidence-packet", { entity_id: "pfe" });
@@ -721,7 +721,7 @@ test("token risk: covered, not_covered (queued) and out_of_scope tokens; bad inp
   assert.match(r.json.disclaimer, /Not financial advice/);
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
   const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v1.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
   assert.deepEqual(validate(schema, r.json.verified), []);
   assert.equal(r.json.verified.route, "/v1/token-risk");
   const single = await call("pmic-crypto-signals", "POST", "/v1/token-risk", { tokens: [{ chain: "base", address: "0x" + "b1".repeat(20) }] });

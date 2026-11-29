@@ -252,7 +252,7 @@ async function main() {
   assert.strictEqual(fs.readFileSync(path.join(__dirname, "..", "lib", "verified-core.js"), "utf8"),
     fs.readFileSync(path.join(envDir, "verified-core.js"), "utf8"), "lib/verified-core.js must be an unchanged copy of docs/envelope/verified-core.js");
   const { validate } = await import(require("url").pathToFileURL(path.join(envDir, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(envDir, "pocket-agentic-envelope-v1.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(envDir, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
   const st = await req("/v1/seller-trust", { url: "https://example.com/pay" });
   assert.strictEqual(st.status, 200);
   for (const [r, route] of [[dt, "/v1/domain-trust"], [bv, "/v1/brand-verify"], [st, "/v1/seller-trust"], [sc, "/v1/sanctions-check"], [ethRep, "/v1/reputation"], [eoa, "/v1/reputation"], [ethFallback, "/v1/reputation"], [contract, "/v1/reputation"], [pfClean, "/v1/preflight"], [pfListed, "/v1/preflight"], [pfName, "/v1/preflight"], [pfBpDown, "/v1/preflight"], [co, "/v1/domain-trust"], [coSeller, "/v1/seller-trust"], [coPf, "/v1/preflight"]]) {

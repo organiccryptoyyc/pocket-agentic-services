@@ -9,7 +9,7 @@ const { pathToFileURL } = require("url");
 const { withVerified } = require("../lib/verified");
 
 const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
-const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v1.schema.json"), "utf8"));
+const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
 const validator = import(pathToFileURL(path.join(ENV, "validate.mjs")).href);
 const valid = async (v) => assert.deepStrictEqual((await validator).validate(schema, v), []);
 const NOW = Date.parse("2026-11-11T18:00:00Z");
