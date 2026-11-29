@@ -17,7 +17,7 @@
 //   GET  /job/witness                 the oldest open witness task set (leased 30 minutes) or null
 //   POST /job/witness                 {task_set_id, witness, signature} | {task_set_id, error}
 //   GET  /job/lists?have=<sha256>     public screening lists for counterparty-screen, or {unchanged}
-//   GET  /job/reference?have=<sha256> public TCS-6 peers + token-risk quotes for private-treasury, or {unchanged}
+//   GET  /job/reference?have=<sha256> public TCS-6 peers + token-risk quotes (private-treasury) and PMIC per-company briefs (watchlist-screen), or {unchanged}
 //
 // Peer API on :8091 (internal Docker network only: no Caddy route, no RelayMiner; our own
 // backends such as TCS-6 call it):
@@ -38,7 +38,7 @@ const { createLists } = require("./lib/lists");
 const { createReference } = require("./lib/reference");
 
 const SERVICE = "pocket-confidential-queue";
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 const MAX_BODY = 256 * 1024;
 const MAX_WITNESS_BODY = 1024 * 1024;
 const MAX_REQUEST = 128 * 1024;
@@ -93,7 +93,7 @@ function createApp({ dataDir, jobToken, now = () => Date.now(), signals = null, 
             "2. Seal your input to announcement.encryption_public_key (X25519, HKDF-SHA256, AES-256-GCM) and POST /v1/submit {request}.",
             "3. POST /v1/result {request_id} until status is done; the result is Ed25519-signed by the job key.",
           ],
-          services: ["treasury-stress", "covenant-monitor", "counterparty-screen", "evidence-chain", "private-treasury"],
+          services: ["treasury-stress", "covenant-monitor", "counterparty-screen", "evidence-chain", "private-treasury", "watchlist-screen"],
           docs: "https://github.com/organiccryptoyyc/pocket-agentic-services/tree/main/pocket-confidential-queue",
           key_status: a ? "available" : "no_key",
           key: a || null,

@@ -8,6 +8,11 @@
 //               token-risk route for a fixed public token set: the tokens in the TCS-6 treasuries
 //               (taken from the witness claims TCS-6 already sends here). The queue never asks
 //               about a customer's token: the job looks tokens up in this bundle.
+//   watch:      (v2.1 A3, watchlist-screen) the per-company briefs of PMIC Company (filing risk,
+//               insider activity, public attention, settlement fails; 14 companies) and PMIC
+//               Pharma (company safety, clinical pipeline; 3 drug makers), for every company
+//               those packs cover. The job matches a sealed watchlist against them. Additive: a
+//               job that does not know this part ignores it, so the schema stays 0.1.
 //
 // Refreshed every 12 hours (a failed part keeps its last good copy); kept on disk.
 "use strict";
@@ -34,6 +39,8 @@ function defaultBases(network) {
   return {
     tcs6: process.env.CQ_TCS6_URL || `http://treasury-capital-score${suffix}-backend:8080`,
     crypto: process.env.CQ_SIGNAL_CRYPTO_URL || `http://pmic-crypto-signals${suffix}-backend:8080`,
+    company: process.env.CQ_SIGNAL_COMPANY_URL || `http://pmic-company-signals${suffix}-backend:8080`,
+    pharma: process.env.CQ_SIGNAL_PHARMA_URL || `http://pmic-pharma-signals${suffix}-backend:8080`,
   };
 }
 
@@ -65,6 +72,40 @@ function quoteFrom(r) {
     flags: Array.isArray(r.flags) ? r.flags.slice(0, 10).map(String) : [],
     observed_at: r.observed_at || null,
     sizes: sizes && sizes.length ? sizes : null,
+  };
+}
+
+// Watchlist verticals: which pack, and the pack's own label that means "look at this". The label
+// comes from the pack (its scale), so the job never reinterprets a score's direction.
+const WATCH = [
+  { pack: "company", service: "pmic-company-signals", vertical: "filing-risk", concern: ["elevated"] },
+  { pack: "company", service: "pmic-company-signals", vertical: "insider-activity", concern: ["unusually active"] },
+  { pack: "company", service: "pmic-company-signals", vertical: "public-attention", concern: ["spiking"] },
+  { pack: "company", service: "pmic-company-signals", vertical: "settlement-fails", concern: ["elevated"] },
+  { pack: "pharma", service: "pmic-pharma-signals", vertical: "company-safety", concern: ["elevated"] },
+  { pack: "pharma", service: "pmic-pharma-signals", vertical: "clinical-pipeline", concern: ["stalling"] },
+];
+const EVENTS_KEPT = 5;
+const clip = (v, n) => (typeof v === "string" ? v.slice(0, n) : null);
+
+// One brief -> the fields the watchlist answer shows. Events keep type, time, title and link only.
+function watchFrom(w, b) {
+  return {
+    service: w.service,
+    vertical: w.vertical,
+    status: String(b.status || "unavailable"),
+    score: num(b.score),
+    label: clip(b.label, 40),
+    concern: Boolean(b.label && w.concern.includes(b.label)),
+    trend: clip(b.trend, 40),
+    horizon: clip(b.horizon, 10),
+    // The newest date among the brief's inputs (events-only briefs fall back to the newest event).
+    as_of: clip((Array.isArray(b.inputs) ? b.inputs : []).map((i) => i && i.value && i.value.as_of).filter((x) => typeof x === "string").sort().pop()
+      || (Array.isArray(b.recent_events) ? b.recent_events : []).map((e) => e && e.event_time).filter((x) => typeof x === "string").sort().pop() || null, 30),
+    summary: clip(b.summary, 400),
+    events: (Array.isArray(b.recent_events) ? b.recent_events : []).slice(0, EVENTS_KEPT).map((e) => ({
+      type: clip(e.event_type, 40), time: clip(e.event_time, 30), title: clip(e.title || e.headline || e.summary, 200), url: clip(e.url || e.source_url || e.citation_url, 300),
+    })),
   };
 }
 
@@ -122,14 +163,36 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
     return { fetched_at: new Date(now()).toISOString(), replica, tokens_asked: assets.length, rows };
   }
 
+  async function fetchWatch() {
+    const packs = {};
+    for (const p of ["company", "pharma"]) {
+      try { packs[p] = (await post(`${bases[p]}/v1/entities`, {})).entities || []; } catch (e) { packs[p] = null; console.error(JSON.stringify({ event: "reference.watch_entities_failed", pack: p, error: String(e.message).slice(0, 160) })); }
+    }
+    const companies = {};
+    let asked = 0, ok = 0;
+    for (const w of WATCH) {
+      for (const e of packs[w.pack] || []) {
+        const id = String(e.entity_id || "").toLowerCase();
+        if (!/^[a-z0-9.-]{1,20}$/.test(id)) continue;
+        const c = companies[id] || (companies[id] = { entity_id: id, name: clip(e.name, 120), ticker: clip(e.ticker, 12), cik: e.cik ? String(e.cik) : null, briefs: [] });
+        asked++;
+        try { c.briefs.push(watchFrom(w, await post(`${bases[w.pack]}/v1/brief`, { vertical: w.vertical, entity_id: id }))); ok++; }
+        catch { c.briefs.push({ service: w.service, vertical: w.vertical, status: "unavailable", score: null, label: null, concern: false, trend: null, horizon: null, as_of: null, summary: null, events: [] }); }
+      }
+    }
+    if (!ok) throw new Error("no PMIC company or pharma briefs");
+    return { fetched_at: new Date(now()).toISOString(), briefs_asked: asked, briefs_ok: ok, companies: Object.values(companies).sort((a, b) => a.entity_id.localeCompare(b.entity_id)) };
+  }
+
   async function refresh() {
     lastTry = now();
-    const [tcs6, token_risk] = await Promise.all([
+    const [tcs6, token_risk, watch] = await Promise.all([
       fetchPeers().catch((e) => { console.error(JSON.stringify({ event: "reference.tcs6_failed", error: String(e.message).slice(0, 160) })); return bundle ? bundle.tcs6 : null; }),
       fetchQuotes().catch((e) => { console.error(JSON.stringify({ event: "reference.quotes_failed", error: String(e.message).slice(0, 160) })); return bundle ? bundle.token_risk : null; }),
+      fetchWatch().catch((e) => { console.error(JSON.stringify({ event: "reference.watch_failed", error: String(e.message).slice(0, 160) })); return bundle ? bundle.watch || null : null; }),
     ]);
-    if (!tcs6 && !token_risk) throw new Error("neither part of the reference is available");
-    const body = { schema: SCHEMA, built_at: new Date(now()).toISOString(), network, tcs6, token_risk };
+    if (!tcs6 && !token_risk && !watch) throw new Error("no part of the reference is available");
+    const body = { schema: SCHEMA, built_at: new Date(now()).toISOString(), network, tcs6, token_risk, watch };
     bundle = { ...body, sha256: sha256(JSON.stringify(body)) };
     save(file, bundle);
     return bundle;
@@ -173,9 +236,9 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
     },
     refreshNow() { force = true; lastTry = 0; return this.get(); },
     peek() {
-      return bundle ? { built_at: bundle.built_at, sha256: bundle.sha256, peers: bundle.tcs6 ? bundle.tcs6.peers.length : 0, quotes: bundle.token_risk ? bundle.token_risk.rows.length : 0, universe: Object.keys(universe).length } : { built_at: null, universe: Object.keys(universe).length };
+      return bundle ? { built_at: bundle.built_at, sha256: bundle.sha256, peers: bundle.tcs6 ? bundle.tcs6.peers.length : 0, quotes: bundle.token_risk ? bundle.token_risk.rows.length : 0, watch_companies: bundle.watch ? bundle.watch.companies.length : 0, universe: Object.keys(universe).length } : { built_at: null, universe: Object.keys(universe).length };
     },
   };
 }
 
-module.exports = { createReference, peerFrom, quoteFrom, defaultBases, SCHEMA };
+module.exports = { createReference, peerFrom, quoteFrom, watchFrom, defaultBases, SCHEMA, WATCH };

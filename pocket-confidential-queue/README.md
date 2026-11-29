@@ -24,7 +24,8 @@ Reference client and worker: the `pocket-confidential` worker repository (`src/p
 |---|---|---|
 | `treasury-stress` | 0.2.0 | Mild and severe 30-day shocks against the customer's liquidity floor and limits, plus a `current` scenario: the mild set scaled by today's conditions from public Pocket signals (PMIC macro-regime and credit-stress; PMIC crypto-liquidity, stablecoin-supply and crypto-prices). Ranges, not exact figures, by default. |
 | `covenant-monitor` | 0.1.0 | A watch on the same engine (Service 2). Nothing but `within_limits` while every limit holds; when one is crossed, only which limit, by how much (a band unless `exact`) and the weak public signals that drove it. Never positions, ids, amounts or the floor. |
-| `counterparty-screen` | 0.1.0 | Service 3: screens names, wallets and domains against public U.S. screening lists inside the job; the answer is sealed to the customer's `reply_key`, so the queue sees neither the items nor the result. |
+| `counterparty-screen` | 0.2.0 | Service 3: screens names, wallets and domains against public U.S. screening lists inside the job; the answer is sealed to the customer's `reply_key`, so the queue sees neither the items nor the result. 0.2.0 (v2.1 A4) adds lookalike domains and, only when asked, domain age and TLS checks. |
+| `watchlist-screen` | 0.1.0 | v2.1 A3: a sealed watchlist (tickers, names or CIKs) matched inside the job against the public PMIC Company and Pharma per-company briefs; the briefs whose own label is unusual are marked "needs a look". Sealed to `reply_key`. |
 | `private-treasury` | 0.1.0 | v2.1: the TCS-6 method (its scoring core, byte-identical) run inside the job on a treasury you will not publish, ranked against the public TCS-6 reports, plus an exit split (available now, own token, loan collateral, restricted, illiquid now, unresolved) priced with token-risk sale quotes. Sealed to `reply_key`; customer-reported basis, so the score is indicative, never `ready`. |
 | `evidence-chain` | 0.1.0 | Service 4: the job fetches up to 8 https sources from the processor's own network (robots.txt honoured, honest user-agent, no private addresses) and returns an evidence packet sealed to `reply_key`: per source the redirect chain, HTTP status, retrieval time, SHA-256 of the exact bytes, title, and which of your claims appear (200-character excerpts); per claim, which sources agree and which differ, never resolved. The target sites see the requests; Pocket sees only ciphertext. |
 
@@ -70,8 +71,27 @@ and encrypts the answer to `reply_key` (protocol `reply` envelope, AAD `reply|<r
 it, so `POST /v1/result` returns `result.status: "sealed_for_customer"` and ciphertext only. Open it with
 `openReply` in the worker repository's `src/protocol.ts`. The answer lists flagged items only (with the list
 entry matched and why) and unflagged items as a count. Names match by their words (legal suffixes and word
-order ignored); wallets and websites match exactly as OFAC lists them. No live lookups: nothing is sent to
-any other server. A match is a lead for review, not a legal determination.
+order ignored); wallets and websites match exactly as OFAC lists them. Since 0.2.0, domains are also compared
+for lookalikes (another ending, lookalike letters, one or two typos, the name plus a word such as "billing")
+with your own domains (`own_domains`, up to 20) and with the SDN-listed websites, without any network call.
+By default nothing is sent to any other server. With `live_checks: {domain_age: true, tls: true}` the job also
+reads each domain's registration date over RDAP (rdap.org) and its TLS certificate (a connection to the
+domain on port 443), at most 50 domains per request; those servers see the domain and the Acurast
+processor's address, never you or the rest of your list, and the answer says so (`live_checks_disclosure`).
+A domain registered under 90 days ago, with no RDAP record, or with an untrusted certificate is flagged. A
+match is a lead for review, not a legal determination.
+
+### Watchlist screen (sealed answer)
+
+`watchlist-screen` input: `items[]` (1-200; each a `ticker`, `name` or `cik`, optional `ref`), `reply_key` and
+optional `verticals` (a subset of `filing-risk`, `insider-activity`, `public-attention`, `settlement-fails`,
+`company-safety`, `clinical-pipeline`). The queue adds the per-company briefs of PMIC Company (14 large US
+companies) and PMIC Pharma (its 3 drug makers) to the public reference bundle every 12 hours, the same for
+every customer, and never asks about your names. The job matches by exact ticker, CIK or the same words in the
+company name; names outside the coverage are listed as not covered, never guessed. A brief whose label is the
+pack's own unusual label (for example insider activity "unusually active") marks the company "needs a look".
+Recalls, FDA warning letters and federal enforcement are tracked market-wide, not per company, so they are not
+in this screen. Not investment advice.
 
 ### Covenant monitor (watch)
 

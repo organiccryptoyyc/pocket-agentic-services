@@ -379,7 +379,7 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.6.0");
+    assert.strictEqual(r.body.version, "0.7.0");
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
     q.close();
@@ -444,4 +444,46 @@ test("reference: token set from witness claims, public TCS-6 peers + token-risk 
     assert.strictEqual(asked.length, n);
     assert.strictEqual(again.peek().universe, 2);
   } finally { app.jobServer.close(); app.peerServer.close(); }
+});
+
+test("reference watch part: per-company PMIC briefs for every covered company, the pack's own concern label, events trimmed", async () => {
+  const { createReference } = require("../lib/reference");
+  const asked = [];
+  const brief = (vertical, id) => ({
+    status: "ok", score: vertical === "insider-activity" ? 10 : 70, label: vertical === "insider-activity" ? "unusually active" : (vertical === "public-attention" ? "spiking" : "quiet"), trend: "steady", horizon: "365d",
+    summary: "s".repeat(900), inputs: [{ value: { as_of: "2026-11-20" } }, { value: { as_of: "2026-11-24" } }],
+    recent_events: Array.from({ length: 8 }, (_, i) => ({ event_type: "insider_form4", event_time: `2026-11-2${i}`, title: `4 filed ${i}`, source_url: "https://www.sec.gov/x", detail: { big: "x".repeat(500) } })),
+    drivers: [{ big: "y".repeat(500) }],
+  });
+  const fetchImpl = async (url, init) => {
+    const u = String(url);
+    const body = JSON.parse(init.body);
+    asked.push({ u, body });
+    if (u === "http://company/v1/entities") return new Response(JSON.stringify({ entities: [{ entity_id: "pfe", name: "Pfizer Inc.", ticker: "PFE", cik: "78003" }, { entity_id: "aapl", name: "Apple Inc.", ticker: "AAPL" }] }));
+    if (u === "http://pharma/v1/entities") return new Response(JSON.stringify({ entities: [{ entity_id: "pfe", name: "Pfizer Inc.", ticker: "PFE" }] }));
+    if (u.endsWith("/v1/brief")) return body.vertical === "settlement-fails" && body.entity_id === "aapl" ? new Response("{}", { status: 503 }) : new Response(JSON.stringify(brief(body.vertical, body.entity_id)));
+    return new Response("{}", { status: 404 });
+  };
+  const t = Date.parse("2026-11-29T08:00:00Z");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cqw-"));
+  const ref = await createReference({ network: "beta", dataDir: dir, bases: { tcs6: "http://tcs6", crypto: "http://crypto", company: "http://company", pharma: "http://pharma" }, fetchImpl, now: () => t }).get();
+  assert.strictEqual(ref.schema, "pocket-confidential-reference/0.1", "additive: the schema does not change");
+  assert.strictEqual(ref.tcs6, null);
+  const w = ref.watch;
+  assert.deepStrictEqual(w.companies.map((c) => [c.entity_id, c.briefs.length]), [["aapl", 4], ["pfe", 6]]);
+  assert.strictEqual(w.briefs_asked, 10);
+  assert.strictEqual(w.briefs_ok, 9);
+  const pfe = w.companies.find((c) => c.entity_id === "pfe");
+  const ins = pfe.briefs.find((b) => b.vertical === "insider-activity");
+  assert.strictEqual(ins.concern, true);
+  assert.strictEqual(pfe.briefs.find((b) => b.vertical === "public-attention").concern, true);
+  assert.strictEqual(pfe.briefs.find((b) => b.vertical === "filing-risk").concern, false);
+  assert.strictEqual(ins.as_of, "2026-11-24");
+  assert.strictEqual(ins.summary.length, 400);
+  assert.strictEqual(ins.events.length, 5);
+  assert.deepStrictEqual(Object.keys(ins.events[0]).sort(), ["time", "title", "type", "url"]);
+  assert.ok(!JSON.stringify(ref).includes("yyyy") && !JSON.stringify(ref).includes("xxxx"), "drivers and event details are not kept");
+  assert.strictEqual(w.companies.find((c) => c.entity_id === "aapl").briefs.find((b) => b.vertical === "settlement-fails").status, "unavailable");
+  // Every brief asked was for a company the packs list; no other entity id was ever sent.
+  assert.deepStrictEqual([...new Set(asked.filter((a) => a.u.endsWith("/v1/brief")).map((a) => a.body.entity_id))].sort(), ["aapl", "pfe"]);
 });
