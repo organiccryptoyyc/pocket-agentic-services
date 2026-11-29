@@ -437,11 +437,13 @@ test("reference: token set from witness claims, public TCS-6 peers + token-risk 
     // Every token the queue asked about came from the witness claims; nothing else.
     const askedTokens = asked.filter((a) => a.u.endsWith("/v1/token-risk")).flatMap((a) => a.body.tokens.map((x) => `${x.chain}:${x.address}`)).sort();
     assert.deepStrictEqual(askedTokens, [`base:${B}`, `ethereum:${A}`]);
-    // Kept on disk: a restart serves the last bundle without a fetch.
+    // Kept on disk: a restart serves the last bundle at once. This one has no watch part (no PMIC
+    // bases here), so the restart also starts one rebuild in the background.
     const n = asked.length;
     const again = createReference({ network: "beta", dataDir: dir, bases: { tcs6: "http://tcs6", crypto: "http://crypto" }, fetchImpl, now: () => t });
-    assert.strictEqual((await again.get()).sha256, sha256);
-    assert.strictEqual(asked.length, n);
+    assert.strictEqual(again.peek().sha256, sha256);
+    await again.get();
+    assert.ok(asked.length > n, "a saved bundle without the watch part is rebuilt once");
     assert.strictEqual(again.peek().universe, 2);
   } finally { app.jobServer.close(); app.peerServer.close(); }
 });
