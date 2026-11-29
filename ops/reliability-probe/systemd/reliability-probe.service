@@ -1,0 +1,14 @@
+[Unit]
+Description=Reliability probe: front doors + side doors of our Pocket services (one round)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=muttb
+WorkingDirectory=/home/muttb/reliability-probe
+Environment=RELIABILITY_DATA_DIR=/home/muttb/reliability-probe-data
+ExecStart=/usr/bin/python3 /home/muttb/reliability-probe/probe.py run
+# 8 checks x 10 s timeout at most; well inside this limit.
+TimeoutStartSec=4min
+Nice=10

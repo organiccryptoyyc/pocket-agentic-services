@@ -1,0 +1,66 @@
+{
+  "schema": "reliability-probe-targets/1",
+  "updated": "2026-11-29",
+  "notes": [
+    "Only URLs that were documented AND observed are probed. Nothing here is guessed.",
+    "front_door: the supplier endpoint of each network (the RelayMiner behind Caddy). A plain GET answers HTTP 400 {\"error\":\"invalid relay request: ...\"} when the relayer is up (observed 2026-11-29 on both hosts). It proves TLS + Caddy + RelayMiner, not any one service.",
+    "side_door: a service's own Caddy route (ingest or job API, see ops/package-psm.js ROUTE). A GET without a token answers HTTP 404 {\"error\":{\"code\":\"not_found\"}} from the service container itself (observed 2026-11-29). It proves that container is up. No token is ever sent.",
+    "health_url null: the service's /v1/health and /v1/version are reachable only through a signed Pocket relay (the RelayMiner is the only route to :8080). Those services are recorded as not probed until the weekly paid relay is switched on.",
+    "relay_check: copied from each card's serving.healthcheck (GET /v1/version, $.service must match). Used only by the weekly paid relay, which is off until the owner wires a test app (relay.json)."
+  ],
+  "timeout_s": 10,
+  "max_body_bytes": 65536,
+  "user_agent": "reliability-probe/1.0",
+  "incident_rules": { "open_after_failures": 2, "close_after_successes": 2 },
+  "retention_days": 35,
+  "networks": {
+    "beta": {
+      "front_door": {
+        "url": "https://beta.organiccryptoyyc.com/",
+        "expect_status": 400,
+        "expect_body_prefix": "invalid relay request"
+      }
+    },
+    "main": {
+      "front_door": {
+        "url": "https://agentic.organiccryptoyyc.com/",
+        "expect_status": 400,
+        "expect_body_prefix": "invalid relay request"
+      }
+    }
+  },
+  "side_door_expect": { "expect_status": 404, "expect_error_code": "not_found" },
+  "services": [
+    { "service_id": "pmic-crypto-signals", "backend_name": "pmic-crypto-signals", "folder": "pmic/packs", "health_url": null, "side_door": {} },
+    { "service_id": "pmic-macro-signals", "backend_name": "pmic-macro-signals", "folder": "pmic/packs", "health_url": null, "side_door": {} },
+    { "service_id": "pmic-company-signals", "backend_name": "pmic-company-signals", "folder": "pmic/packs", "health_url": null, "side_door": {} },
+    { "service_id": "pmic-pharma-signals", "backend_name": "pmic-pharma-signals", "folder": "pmic/packs", "health_url": null, "side_door": {} },
+    { "service_id": "pmic-public-sector-signals", "backend_name": "pmic-public-sector-signals", "folder": "pmic/packs", "health_url": null, "side_door": {} },
+    { "service_id": "prediction-market-intel", "backend_name": "prediction-market-intel", "folder": "prediction-market-intel", "health_url": null, "side_door": {} },
+    {
+      "service_id": "treasury-capital-score", "backend_name": "treasury-capital-score", "folder": "treasury-capital-score", "health_url": null,
+      "side_door": {
+        "beta": "https://beta.organiccryptoyyc.com/tcs6-ingest-beta/",
+        "main": "https://agentic.organiccryptoyyc.com/tcs6-ingest/"
+      }
+    },
+    { "service_id": "capital-integrity-dossier", "backend_name": "capital-integrity-dossier", "folder": "capital-integrity-dossier", "health_url": null, "side_door": {} },
+    { "service_id": "agent-trust", "backend_name": "agent-trust", "folder": "agent-trust", "health_url": null, "side_door": {} },
+    {
+      "service_id": "brand-protection", "backend_name": "brand-protection", "folder": "brand-protection", "health_url": null,
+      "side_door": {
+        "beta": "https://beta.organiccryptoyyc.com/bp-ingest-beta/",
+        "main": "https://agentic.organiccryptoyyc.com/bp-ingest/"
+      }
+    },
+    { "service_id": "pokt-network-intel", "backend_name": "pokt-network-intel", "folder": "pokt-network-intel", "health_url": null, "side_door": {} },
+    {
+      "service_id": "pocket-confidential", "backend_name": "pocket-confidential-queue", "folder": "pocket-confidential-queue", "health_url": null,
+      "side_door": {
+        "beta": "https://beta.organiccryptoyyc.com/cq-job-beta/",
+        "main": "https://agentic.organiccryptoyyc.com/cq-job/"
+      }
+    }
+  ],
+  "relay_check": { "method": "GET", "path": "/v1/version", "json_path": "$.service", "version_path": "$.version" }
+}

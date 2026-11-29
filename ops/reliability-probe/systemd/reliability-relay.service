@@ -1,0 +1,14 @@
+[Unit]
+Description=Reliability probe: weekly paid relay per service (does nothing unless relay.json has enabled: true)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=muttb
+WorkingDirectory=/home/muttb/reliability-probe
+Environment=RELIABILITY_DATA_DIR=/home/muttb/reliability-probe-data
+ExecStart=/usr/bin/python3 /home/muttb/reliability-probe/probe.py relay
+# 24 relays x relay.json timeout_s (60 s) at most.
+TimeoutStartSec=30min
+Nice=10

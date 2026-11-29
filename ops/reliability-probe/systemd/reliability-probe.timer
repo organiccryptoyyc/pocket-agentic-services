@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the reliability probe every 5 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/5:30
+AccuracySec=10s
+Persistent=false
+Unit=reliability-probe.service
+
+[Install]
+WantedBy=timers.target

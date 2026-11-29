@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly paid relay per service (NOT enabled until the owner wires test apps)
+
+[Timer]
+# Mondays 15:20 UTC (09:20 UTC-6), away from the collector runs.
+OnCalendar=Mon *-*-* 15:20:00 UTC
+Persistent=true
+Unit=reliability-relay.service
+
+[Install]
+WantedBy=timers.target

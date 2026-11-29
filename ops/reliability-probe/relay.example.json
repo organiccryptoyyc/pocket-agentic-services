@@ -1,0 +1,10 @@
+{
+  "_readme": "Copy to relay.json (gitignored) only when the owner wires the weekly paid relay. This file names a relay tool and test app NAMES only; keys stay in that tool's own keyring and are never written here (probe.py refuses a relay.json that looks like it holds a key). The command must make ONE paid relay and print the backend's JSON answer on stdout, exit 0 on success. Placeholders: {network} (beta|main), {app}, {service_id}, {method}, {path}. No other braces allowed in the command. apps maps network -> service_id -> PSM test app name, e.g. {\"beta\": {\"treasury-capital-score\": \"<app name>\"}}; a pair with no app stays not probed.",
+  "enabled": false,
+  "timeout_s": 60,
+  "command": ["/home/muttb/bin/REPLACE-WITH-RELAY-TOOL", "{network}", "{app}", "{service_id}", "{method}", "{path}"],
+  "apps": {
+    "beta": {},
+    "main": {}
+  }
+}
