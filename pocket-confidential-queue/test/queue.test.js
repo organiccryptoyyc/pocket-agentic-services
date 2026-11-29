@@ -379,7 +379,7 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.8.0");
+    assert.strictEqual(r.body.version, "0.8.1");
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
     q.close();
@@ -555,6 +555,17 @@ test("supply witness (0.8.0): Crypto Signals' weekly stablecoin supply becomes t
     const witness = { schema: WITNESS_SCHEMA, task_set_id: ts.task_set_id, claims_sha256: sha256hex(canonical(ts.claims)), job_ed25519_public_key: k.pub, entities: [{ entity_id: "crypto-stablecoins" }], checks: [] };
     const ew = { schema: "pocket-confidential-entity-witness/0.1", task_set_id: ts.task_set_id, claims_sha256: witness.claims_sha256, job_ed25519_public_key: k.pub, entity: { entity_id: "crypto-stablecoins" }, checks: [] };
     assert.strictEqual((await q.job("POST", "/job/witness", { task_set_id: ts.task_set_id, witness, signature: k.sign(canonical(witness)), entity_witnesses: [{ witness: ew, signature: k.sign(canonical(ew)) }] })).status, 200);
+    // An old job that cannot read total_supply claims puts the set back (up to 3 tries); a set that
+    // ended in an error can be queued again.
+    const ts2 = { ...ts, task_set_id: "pmic-crypto-beta-20261130" };
+    assert.strictEqual(q.app.store.addTaskSet(ts2).status, "queued");
+    for (let i = 1; i <= 3; i++) {
+      assert.strictEqual((await q.job("GET", "/job/witness")).body.task_set.task_set_id, ts2.task_set_id);
+      const r = await q.job("POST", "/job/witness", { task_set_id: ts2.task_set_id, error: { code: "bad_task_set", message: "claims[0].holder invalid" } });
+      assert.strictEqual(r.body.released, i < 3 ? true : undefined);
+    }
+    assert.strictEqual((await q.peer("GET", `/peer/witness/result?task_set_id=${ts2.task_set_id}`)).body.status, "error");
+    assert.strictEqual(q.app.store.addTaskSet(ts2).status, "queued", "an errored set is queued again");
     const latest = await q.peer("GET", "/peer/witness/latest?source=pmic-crypto-signals-beta");
     assert.strictEqual(latest.status, 200);
     assert.strictEqual(latest.body.task_set_id, ts.task_set_id);

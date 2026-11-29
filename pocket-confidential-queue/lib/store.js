@@ -121,7 +121,8 @@ function createStore(dataDir, now = () => Date.now()) {
     addTaskSet(ts) {
       prune();
       const old = s.witness[ts.task_set_id];
-      if (old) return { ok: true, already: true, status: old.status };
+      // 0.8.1: a task set that ended in an error may be sent again under the same id.
+      if (old && old.status !== "error") return { ok: true, already: true, status: old.status };
       const open = Object.values(s.witness).filter((w) => w.status === "queued" || w.status === "leased").length;
       if (open >= WITNESS_MAX_OPEN) return { ok: false, reason: "too many open task sets" };
       s.witness[ts.task_set_id] = { task_set: ts, status: "queued", received_at: now(), leased_at: null, attempts: 0 };

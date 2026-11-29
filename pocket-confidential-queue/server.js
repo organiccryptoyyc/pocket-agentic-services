@@ -41,7 +41,7 @@ const { createReference } = require("./lib/reference");
 const { createSupply } = require("./lib/supply");
 
 const SERVICE = "pocket-confidential-queue";
-const VERSION = "0.8.0";
+const VERSION = "0.8.1";
 const MAX_BODY = 256 * 1024;
 const MAX_WITNESS_BODY = 1024 * 1024;
 const MAX_REQUEST = 128 * 1024;
@@ -174,6 +174,12 @@ function createApp({ dataDir, jobToken, now = () => Date.now(), signals = null, 
         const w = store.getTaskSet(String(body.task_set_id || ""));
         if (!w) return err(res, 404, "not_found", "no such task set");
         if (w.status === "done") return send(res, 200, { ok: true, already: true });
+        // 0.8.1: a job that cannot read the claims (an older release still running, which does not
+        // know a newer claim kind) puts the task set back for another job, up to 3 tries.
+        if (body.error && body.error.code === "bad_task_set" && w.attempts < 3) {
+          store.releaseTaskSet(w.task_set.task_set_id);
+          return send(res, 200, { ok: true, released: true });
+        }
         if (body.error) {
           store.completeTaskSet(w.task_set.task_set_id, { status: "error", error: { code: String(body.error.code || "witness_failed").slice(0, 40), message: body.error.message == null ? null : String(body.error.message).slice(0, 200) } });
           return send(res, 200, { ok: true });
