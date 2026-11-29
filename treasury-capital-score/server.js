@@ -19,7 +19,8 @@ const store = require("./lib/store");
 const S = require("./lib/scoring");
 
 const SERVICE = "treasury-capital-score";
-const VERSION = "1.14.1";
+const VERSION = "1.15.0";
+const { withVerified } = require("./lib/verified");
 const PORT = Number(process.env.PORT || 8080);
 
 function findEntity(body) {
@@ -38,9 +39,10 @@ async function handleScore(body) {
   const cached = entity.scoreable ? store.readJsonCached(store.paths.report(entity.entity_id)) : null;
   if (!cached) {
     const reason = entity.scoreable ? "No validated report has been produced for this entity yet." : `Entity registry eligibility is '${entity.eligibility}'.`;
-    return stampEntitlement(insufficientReport(entity, reason, now), now);
+    return withVerified(stampEntitlement(insufficientReport(entity, reason, now), now), null, VERSION);
   }
-  return stampEntitlement(cached, now);
+  // 1.15.0: the shared `verified` block (pocket-agentic-envelope/2), added when served; the stored report is unchanged.
+  return withVerified(stampEntitlement(cached, now), store.readJsonCached(store.paths.evidence(entity.entity_id)), VERSION);
 }
 
 async function handleEntities(body) {

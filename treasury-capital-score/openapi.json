@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TCS-6: Crypto Treasury Capital Score",
-    "version": "1.13.0",
+    "version": "1.15.0",
     "description": "Pocket Network service `treasury-capital-score`. All inputs travel in a JSON POST body; every response is a JSON object. Paid per relay via a staked Pocket application — there is no checkout. Reports are recomputed every 12 hours and served from cache. Methodology: methodology/tcs6_scoring_blueprint_v1.json. Each report carries a signed input attestation (Ed25519 over an RFC 8785 payload) with the backend's verification status and a materiality assessment under policy tcs6-materiality/1.0 (methodology/tcs6_materiality_policy_v1.json); the public key is in config/attestation_keys.json. Obligations follow policy tcs6-obligations/1.0 (methodology/tcs6_obligations_policy_v1.json) for protocols curated under it: their reports carry obligations_policy with the pre-policy score, the score effect, the materiality reasons and the disclosed (not deducted) commitments. Research score, not investment advice."
   },
   "paths": {
@@ -25,7 +25,7 @@
         },
         "responses": {
           "200": {
-            "description": "A report conforming to tcs6_paid_response_schema_v1.json. analysis_status is ready, provisional, or insufficient_data; all are successful answers.",
+            "description": "A report conforming to tcs6_paid_response_schema_v1.json. analysis_status is ready, provisional, or insufficient_data; all are successful answers. Since 1.15.0 every answer also carries `verified`, the shared pocket-agentic-envelope/2 block (docs/envelope in the repo): subject protocol:tcs6:<entity_id> with its treasury wallets, method tcs-6, the score, confidence and coverage as separate fields, freshness (refresh_after = as_of + 12 h), evidence, gaps, limitations and the attestation reference. It is derived when served and never authorizes an action.",
             "content": { "application/json": { "schema": { "$ref": "./methodology/tcs6_paid_response_schema_v1.json" } } }
           },
           "400": { "$ref": "#/components/responses/BadRequest" }

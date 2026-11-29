@@ -1668,6 +1668,10 @@
         }
       }
     },
+    "verified": {
+      "type": "object",
+      "description": "pocket-agentic-envelope/2 (owner 2026-11-29), additive: the shared who / when / what / which-evidence block every service in this family returns, derived from this report when it is served (never stored, never part of the score or the attestation). Full schema: docs/envelope/pocket-agentic-envelope-v2.schema.json in the repo; typed loosely here so the frozen report contract is unchanged."
+    },
     "stablecoin_exposure": {
       "type": "object",
       "description": "tcs6-stablecoin-exposure/1.0 (owner 2026-10-31), evidence only: stablecoins held directly or wrapped, by underlying stablecoin and issuer, peg check on plain holdings, and the pmic-crypto-signals series that track each one's supply; no score effect",
