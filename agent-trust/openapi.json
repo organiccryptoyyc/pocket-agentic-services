@@ -686,10 +686,10 @@
       },
       "Verified": {
         "type": "object",
-        "description": "Since 1.2.0. The shared pocket-agentic-envelope/1 block on every successful POST answer: who it is about (domain:dns:<domain>; wallet:caip10:eip155:<chain id>:<address> for reputation; an address or name for sanctions-check), when the lookups ran (as_of = when the answer was computed, so a cached answer shows its real age), what was concluded (assessment: the route's 0-100 score, higher is more trustworthy; sanctions-check is not_scored), each live lookup as an evidence item (RDAP, DNS, TLS, the screening list, the explorer or RPC) and what is missing (gaps). Full schema: https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/docs/envelope/pocket-agentic-envelope-v1.schema.json",
+        "description": "Since 1.2.0. The shared pocket-agentic-envelope/2 block (since the v2 release: also request_id, method, freshness, coverage, limitations and, where the route decides, assessment.decision and recommended_action, which never authorizes an action) on every successful POST answer: who it is about (domain:dns:<domain>; wallet:caip10:eip155:<chain id>:<address> for reputation; an address or name for sanctions-check), when the lookups ran (as_of = when the answer was computed, so a cached answer shows its real age), what was concluded (assessment: the route's 0-100 score, higher is more trustworthy; sanctions-check is not_scored), each live lookup as an evidence item (RDAP, DNS, TLS, the screening list, the explorer or RPC) and what is missing (gaps). Full schema: https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/docs/envelope/pocket-agentic-envelope-v2.schema.json",
         "properties": {
           "schema": {
-            "const": "pocket-agentic-envelope/1"
+            "const": "pocket-agentic-envelope/2"
           },
           "service": {
             "type": "string"
@@ -731,6 +731,30 @@
             }
           },
           "attestation_ref": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "object"
+          },
+          "freshness": {
+            "type": "object"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recommended_action": {
             "type": [
               "object",
               "null"

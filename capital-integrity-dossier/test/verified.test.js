@@ -17,7 +17,7 @@ const V = require("../lib/verified");
 
 // The repo's schema validator (docs/envelope). The service folder alone (as packaged for PSM) skips this check.
 const VALIDATOR = path.join(__dirname, "..", "..", "docs", "envelope", "validate.mjs");
-const SCHEMA_FILE = path.join(__dirname, "..", "..", "docs", "envelope", "pocket-agentic-envelope-v1.schema.json");
+const SCHEMA_FILE = path.join(__dirname, "..", "..", "docs", "envelope", "pocket-agentic-envelope-v2.schema.json");
 async function schemaErrors(block) {
   if (!fs.existsSync(VALIDATOR)) return [];
   const { validate } = await import(pathToFileURL(VALIDATOR).href);
@@ -89,7 +89,7 @@ test("plan carries a valid verified block with the TCS-6 judgement", async () =>
   const p = D.plan({ entity_id: seed() }, NOW);
   const v = p.verified;
   assert.deepStrictEqual(await schemaErrors(v), []);
-  assert.strictEqual(v.schema, "pocket-agentic-envelope/1");
+  assert.strictEqual(v.schema, "pocket-agentic-envelope/2");
   assert.strictEqual(v.service, "capital-integrity-dossier");
   assert.strictEqual(v.service_version, "1.8.1");
   assert.strictEqual(v.route, "/v1/dossier/plan");
@@ -98,7 +98,16 @@ test("plan carries a valid verified block with the TCS-6 judgement", async () =>
   assert.strictEqual(v.as_of, AS_OF);
   assert.strictEqual(v.generated_at, "2026-11-10T04:40:00.000Z");
   assert.deepStrictEqual(v.assessment, { status: "provisional", native_status: "provisional", score: 51, scale: { min: 0, max: 100, higher_is: "better" },
-    label: "watch", confidence: { score: 72, label: "medium" }, coverage_pct: 85 });
+    label: "watch", confidence: { score: 72, label: "medium" }, coverage_pct: 85, decision: null });
+  // v2 (2026-11-29): method, freshness (TCS-6 re-scores every 12 h), coverage, limitations; never an authorization.
+  assert.strictEqual(v.method.id, "tcs-6");
+  assert.ok(v.freshness.refresh_after, "refresh_after = as_of + 12 h");
+  assert.strictEqual(Date.parse(v.freshness.refresh_after) - Date.parse(v.as_of.length === 10 ? v.as_of + "T00:00:00Z" : v.as_of), 12 * 3600 * 1000);
+  assert.ok(v.coverage.sources_cited >= v.evidence.length);
+  assert.ok(v.limitations.some((l) => l.startsWith("Informational only")));
+  assert.ok(v.limitations.some((l) => l.startsWith("Provisional")));
+  assert.strictEqual(v.recommended_action, null);
+  assert.match(v.request_id, /^req_/);
   assert.deepStrictEqual(v.attestation_ref, { attestation_id: "att-1", key_id: "tcs6-attest-test", payload_hash: "sha256:00", verification_status: "valid" });
   assert.deepStrictEqual(v.gaps, [{ field: "D5", reason: "no flows", impact: "D5 not scored", remediation: "curate" }]);
 });

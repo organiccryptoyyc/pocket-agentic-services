@@ -1,11 +1,16 @@
-// The shared `verified` block (pocket-agentic-envelope/1, docs/envelope/ in the repo; owner decisions 2026-11-11):
+// The shared `verified` block (pocket-agentic-envelope/2, docs/envelope/ in the repo; owner decisions 2026-11-11):
 // who the response is about, when it was true, what it concluded and which evidence backs it, spelled the same way
 // in every service. Additive only: every value is copied from the TCS-6 report and evidence bundle this response is
 // already built from, and the dossier's own fields stay authoritative. TCS-6 keeps its frozen v1 contract; protocols
 // get this block through the dossier.
 "use strict";
 
-const SCHEMA = "pocket-agentic-envelope/1";
+const { randomUUID } = require("node:crypto");
+const C = require("./verified-core");
+const SCHEMA = C.SCHEMA;
+// TCS-6 re-scores every 12 hours (collector runs 07:07 and 19:07 UTC), so a report is expected to be replaced
+// 12 hours after its as_of.
+const RESCORE_S = 12 * 3600;
 const MAX_EVIDENCE = 50;
 const MAX_LINKS = 50;
 
@@ -100,6 +105,7 @@ function tcs6Assessment(report) {
     confidence: num(c.score) === null && !c.label ? null
       : { score: num(c.score) === null ? null : Math.max(0, Math.min(100, c.score)), label: ["high", "medium", "low"].includes(c.label) ? c.label : null },
     coverage_pct: num(o.coverage_pct) === null ? null : Math.max(0, Math.min(100, o.coverage_pct)),
+    decision: null,
   };
 }
 
@@ -110,7 +116,12 @@ function mergeGaps(base, extra) {
   return [...base, ...extra.filter((g) => !seen.has(g.reason) && seen.add(g.reason))];
 }
 
-const NOT_SCORED = { status: "not_scored", native_status: null, score: null, scale: null, label: null, confidence: null, coverage_pct: null };
+const NOT_SCORED = { status: "not_scored", native_status: null, score: null, scale: null, label: null, confidence: null, coverage_pct: null, decision: null };
+const SCOPE = {
+  "/v1/dossier/plan": "One protocol's TCS-6 report: the judgement the dossier is pinned to and the sections available.",
+  "/v1/dossier/section": "One section of one protocol's dossier, from the same TCS-6 snapshot.",
+  "/v1/dossier/availability": "How much of one protocol's verified treasury could be used now, and why not the rest.",
+};
 
 /**
  * route: "/v1/dossier/plan" | "/v1/dossier/section" | "/v1/dossier/availability"
@@ -128,18 +139,36 @@ function build(route, version, report, bundle, opts = {}, nowMs = Date.now()) {
     : ev.total > ev.shown.length
       ? { route: "/v1/dossier/section", count: ev.total, note: "The holdings_map, reconciliation and obligations_register sections cite every source." }
       : null;
+  const asOf = ts(report.as_of) || ts(bundle.collected_at) || new Date(nowMs).toISOString();
+  const obs = all.shown.concat(ev.shown).map((e) => e.observation_time);
+  const asOfMs = Date.parse(asOf.length === 10 ? `${asOf}T00:00:00Z` : asOf);
+  const o = report.overall_score || {};
+  const lims = [C.BASE_LIMITATION];
+  if (typeof report.disclaimer === "string" && report.disclaimer.trim()) lims.push(report.disclaimer.trim());
+  if (o.status === "provisional") lims.push("Provisional: some inputs are partial; read data_gaps before relying on the score.");
   return {
     schema: SCHEMA,
+    request_id: `req_${randomUUID()}`,
     service: "capital-integrity-dossier",
     service_version: version,
     route,
+    method: opts.assessment === "tcs6" ? { id: "tcs-6", version: o.method_version || null } : { id: null, version: null },
     subject: subject(report, bundle),
-    as_of: ts(report.as_of) || ts(bundle.collected_at) || new Date(nowMs).toISOString(),
+    as_of: asOf,
     generated_at: new Date(nowMs).toISOString(),
     assessment: opts.assessment === "tcs6" ? tcs6Assessment(report) : { ...NOT_SCORED },
+    freshness: {
+      oldest_observation: C.oldest(obs) || asOf,
+      newest_observation: C.newest(obs) || asOf,
+      refresh_after: Number.isFinite(asOfMs) ? new Date(asOfMs + RESCORE_S * 1000).toISOString() : null,
+      stale: null,
+    },
+    coverage: { sources_cited: all.total, sources_unavailable: null, scope: SCOPE[route] || null },
     evidence: ev.shown,
     evidence_more: more,
     gaps: mergeGaps(gapsOf(report), opts.extraGaps || []),
+    limitations: [...new Set(lims)].slice(0, 10),
+    recommended_action: null,
     attestation_ref: attestationRef(report),
   };
 }

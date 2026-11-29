@@ -3,7 +3,7 @@
   "info": {
     "title": "Capital Integrity Dossier",
     "version": "1.8.1",
-    "description": "Pocket Network service `capital-integrity-dossier`. A disclosed multi-call dossier on one protocol scored by TCS-6 (`treasury-capital-score`). A full dossier takes up to 7 calls: POST /v1/dossier/plan first (1 call; it states calls_required before you commit), then POST /v1/dossier/section once per available section, in any order. You pay only for the calls you make and can stop after any section; every response carries calls_used and calls_remaining. Since 1.8.0 responses carry no dollar amounts: each marketplace (Pocket, x402) shows and charges its own price per call. A dossier_id pins one TCS-6 snapshot (a report together with the exact evidence bundle it was scored from) for 24 hours. All inputs travel in a JSON POST body; every response is a JSON object. Paid per relay via a staked Pocket application; there is no checkout. Charts are JSON series for the caller to render. Research, not investment advice. Since 1.6.0, POST /v1/dossier/availability answers in one call how much of the verified treasury could be used now, split into buckets that add up to the observed total. Since 1.7.0, plan, section and availability responses also carry `verified`: the same who / when / what / which-evidence block every service in this family returns (pocket-agentic-envelope/1), so results can be joined across services by subject id."
+    "description": "Pocket Network service `capital-integrity-dossier`. A disclosed multi-call dossier on one protocol scored by TCS-6 (`treasury-capital-score`). A full dossier takes up to 7 calls: POST /v1/dossier/plan first (1 call; it states calls_required before you commit), then POST /v1/dossier/section once per available section, in any order. You pay only for the calls you make and can stop after any section; every response carries calls_used and calls_remaining. Since 1.8.0 responses carry no dollar amounts: each marketplace (Pocket, x402) shows and charges its own price per call. A dossier_id pins one TCS-6 snapshot (a report together with the exact evidence bundle it was scored from) for 24 hours. All inputs travel in a JSON POST body; every response is a JSON object. Paid per relay via a staked Pocket application; there is no checkout. Charts are JSON series for the caller to render. Research, not investment advice. Since 1.6.0, POST /v1/dossier/availability answers in one call how much of the verified treasury could be used now, split into buckets that add up to the observed total. Since 1.7.0, plan, section and availability responses also carry `verified`: the same who / when / what / which-evidence block every service in this family returns (pocket-agentic-envelope/2), so results can be joined across services by subject id."
   },
   "paths": {
     "/v1/dossier/plan": {
@@ -240,25 +240,36 @@
   "components": {
     "schemas": {
       "Verified": {
-        "description": "Since 1.7.0. The shared pocket-agentic-envelope/1 block (docs/envelope in the repo): who the response is about (subject protocol:tcs6:<entity_id>, with its treasury wallets as CAIP-10 links), when it was true (as_of), what was concluded (assessment: the TCS-6 judgement on plan; not_scored on section and availability, which return facts), the sources behind it (evidence, at most 50; internal_only sources are never included), what is missing (gaps) and the attestation it rests on. Every value is copied from the same TCS-6 snapshot as the rest of the response; the dossier's own fields stay authoritative.",
+        "description": "Since 1.7.0. The shared pocket-agentic-envelope/2 block (docs/envelope in the repo): who the response is about (subject protocol:tcs6:<entity_id>, with its treasury wallets as CAIP-10 links), when it was true (as_of), what was concluded (assessment: the TCS-6 judgement on plan; not_scored on section and availability, which return facts), the sources behind it (evidence, at most 50; internal_only sources are never included), what is missing (gaps) and the attestation it rests on. Every value is copied from the same TCS-6 snapshot as the rest of the response; the dossier's own fields stay authoritative.",
         "type": "object",
         "additionalProperties": false,
         "required": [
           "schema",
+          "request_id",
           "service",
           "service_version",
           "route",
+          "method",
           "subject",
           "as_of",
           "generated_at",
           "assessment",
+          "freshness",
+          "coverage",
           "evidence",
           "gaps",
+          "limitations",
+          "recommended_action",
           "attestation_ref"
         ],
         "properties": {
           "schema": {
-            "const": "pocket-agentic-envelope/1"
+            "const": "pocket-agentic-envelope/2"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^req_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "description": "Unique per response (a cached answer gets a new one). Quote it when reporting a problem."
           },
           "service": {
             "type": "string",
@@ -273,6 +284,29 @@
             "type": "string",
             "pattern": "^/v[0-9]+/[a-z0-9/_-]+$"
           },
+          "method": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "description": "The methodology that produced the assessment (for example tcs6-scoring 1.9.3). null when the route only returns facts."
+          },
           "subject": {
             "$ref": "#/components/schemas/Verified_subject"
           },
@@ -286,6 +320,88 @@
           },
           "assessment": {
             "$ref": "#/components/schemas/Verified_assessment"
+          },
+          "freshness": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "oldest_observation",
+              "newest_observation",
+              "refresh_after",
+              "stale"
+            ],
+            "properties": {
+              "oldest_observation": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Verified_timestamp"
+                  }
+                ]
+              },
+              "newest_observation": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Verified_timestamp"
+                  }
+                ]
+              },
+              "refresh_after": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Verified_timestamp"
+                  }
+                ],
+                "description": "When the service expects newer data; asking again before then returns the same facts."
+              },
+              "stale": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "true when the service itself flags an input as older than its usual cycle; null when it cannot tell."
+              }
+            },
+            "description": "How old the facts are, separate from risk and confidence."
+          },
+          "coverage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sources_cited",
+              "sources_unavailable",
+              "scope"
+            ],
+            "properties": {
+              "sources_cited": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Evidence items behind the answer, before the 50-item cap."
+              },
+              "sources_unavailable": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Sources or checks the service tried and could not read; null when it does not count them."
+              },
+              "scope": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What the answer covers and, by omission, what it does not."
+              }
+            }
           },
           "evidence": {
             "type": "array",
@@ -327,6 +443,51 @@
             },
             "description": "What is missing or unverified. An empty list means none was detected, never that none can exist."
           },
+          "limitations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "What the answer does not establish. Always includes that it is not authorization to act."
+          },
+          "recommended_action": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code",
+                  "text",
+                  "authorizes_execution"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "no_action",
+                      "review",
+                      "recheck_later",
+                      "escalate"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "authorizes_execution": {
+                    "const": false
+                  }
+                }
+              }
+            ],
+            "description": "Informational next step, only where the service makes a decision. Never an authorization: a wallet or policy engine decides."
+          },
           "attestation_ref": {
             "oneOf": [
               {
@@ -346,8 +507,8 @@
       },
       "Verified_subject_id": {
         "type": "string",
-        "pattern": "^(protocol|company|drug|brand|domain|wallet|market|topic|jurisdiction|network_actor):[a-z0-9][a-z0-9._-]*:[^\\s]+$",
-        "description": "<kind>:<namespace>:<value>. Lowercase kind and namespace; the value keeps the case its namespace defines (CAIP-10 addresses, SEC CIKs with leading zeros)."
+        "pattern": "^(protocol|company|drug|brand|domain|wallet|market|topic|jurisdiction|network_actor|asset|transaction):[a-z0-9][a-z0-9._-]*:[^\\s]+$",
+        "description": "<kind>:<namespace>:<value>. Lowercase kind and namespace; the value keeps the case its namespace defines (CAIP-10 addresses, SEC CIKs with leading zeros). v2 adds `transaction:<caip2>:<sha256 of the canonical call>` for a proposed on-chain action. v2 also adds `asset:caip19:<eip155:chain/erc20:address>` for a token (pmic-crypto token-risk)."
       },
       "Verified_subject": {
         "type": "object",
@@ -371,7 +532,9 @@
               "market",
               "topic",
               "jurisdiction",
-              "network_actor"
+              "network_actor",
+              "asset",
+              "transaction"
             ]
           },
           "id": {
@@ -429,7 +592,13 @@
               "parent",
               "counterparty",
               "lookalike_of",
-              "same_as"
+              "same_as",
+              "covers",
+              "target_contract",
+              "token",
+              "sender",
+              "recipient",
+              "spender"
             ]
           },
           "id": {
@@ -454,7 +623,8 @@
           "scale",
           "label",
           "confidence",
-          "coverage_pct"
+          "coverage_pct",
+          "decision"
         ],
         "properties": {
           "status": {
@@ -562,6 +732,20 @@
             ],
             "minimum": 0,
             "maximum": 100
+          },
+          "decision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pass",
+              "warn",
+              "fail",
+              "unknown",
+              null
+            ],
+            "description": "Only where the service decides (agent-trust preflight, seller-trust). unknown never counts as pass. null = the service makes no decision."
           }
         }
       },

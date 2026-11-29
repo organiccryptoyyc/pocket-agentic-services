@@ -22,7 +22,7 @@ GET  /v1/version, /v1/health
 
 ## `verified`: the shared who / when / what / evidence block (1.7.0)
 
-Plan, section and availability responses carry one extra field, `verified` (`pocket-agentic-envelope/1`, spec in
+Plan, section and availability responses carry one extra field, `verified` (`pocket-agentic-envelope/2`, spec in
 [`docs/envelope`](../docs/envelope/README.md)). It says the same things the rest of the response says, in the
 spelling every service in this family uses, so results can be joined across services by `subject.id`:
 

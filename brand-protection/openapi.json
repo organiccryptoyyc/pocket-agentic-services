@@ -534,12 +534,12 @@
       },
       "Verified": {
         "type": "object",
-        "description": "Since 0.1.9. The shared pocket-agentic-envelope/1 block. Scan and lookalikes: subject brand:bp:<brand_id>, linked to its official domains (official_domain, answered by agent-trust); assessment not_scored (findings are observations, not a verdict); evidence empty with evidence_more pointing to /v1/brand/evidence; gaps where a scan was quick or partial. Evidence: subject domain:dns:<lookalike>, linked lookalike_of the brand; one evidence item per lookup that answered, failed lookups as gaps. Full schema: https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/docs/envelope/pocket-agentic-envelope-v1.schema.json",
+        "description": "Since 0.1.9. The shared pocket-agentic-envelope/2 block (since the v2 release: also request_id, method, freshness, coverage, limitations and, where the route decides, assessment.decision and recommended_action, which never authorizes an action). Scan and lookalikes: subject brand:bp:<brand_id>, linked to its official domains (official_domain, answered by agent-trust); assessment not_scored (findings are observations, not a verdict); evidence empty with evidence_more pointing to /v1/brand/evidence; gaps where a scan was quick or partial. Evidence: subject domain:dns:<lookalike>, linked lookalike_of the brand; one evidence item per lookup that answered, failed lookups as gaps. Full schema: https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/docs/envelope/pocket-agentic-envelope-v2.schema.json",
         "properties": {
           "schema": {
             "type": "string",
             "enum": [
-              "pocket-agentic-envelope/1"
+              "pocket-agentic-envelope/2"
             ]
           },
           "service": {
@@ -580,6 +580,28 @@
             }
           },
           "attestation_ref": {
+            "type": "object",
+            "nullable": true
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "object"
+          },
+          "freshness": {
+            "type": "object"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recommended_action": {
             "type": "object",
             "nullable": true
           }
