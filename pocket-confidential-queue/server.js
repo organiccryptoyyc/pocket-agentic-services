@@ -78,7 +78,9 @@ function tokenOk(header, token) {
   return crypto.timingSafeEqual(a, b);
 }
 
-const err = (res, status, code, message) => send(res, status, { error: { code, message } });
+// Shared error fields: request_id and retryable on every {error} body (docs/envelope, v2 release).
+const { withErrorFields } = require("./lib/verified-core");
+const err = (res, status, code, message) => send(res, status, withErrorFields(status, { error: { code, message } }));
 
 function createApp({ dataDir, jobToken, now = () => Date.now(), signals = null, lists = null, reference = null }) {
   const store = createStore(dataDir, now);

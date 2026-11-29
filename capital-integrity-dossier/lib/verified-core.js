@@ -167,4 +167,17 @@ function build({ service, version, route, subject, as_of, assessment: a, evidenc
   };
 }
 
-module.exports = { SCHEMA, BASE_LIMITATION, SCALE_0_100, ts, num, newest, oldest, id, domainId, caip10, link, evidence, gap, assessment, notScored, attestationRef, action, build };
+// Shared error fields (envelope v2 release): every error answer keeps its code, message and HTTP status, and gains
+// request_id and retryable. Retryable = the caller may get a different answer by asking again later (rate limit,
+// an upstream that did not answer, a full queue, no worker online), never for bad input.
+const RETRYABLE_CODES = new Set(["upstream_unavailable", "request_not_served", "queue_full", "no_key", "rate_limited", "unavailable", "timeout"]);
+function errorFields(status, code) {
+  return { request_id: `req_${randomUUID()}`, retryable: status === 429 || status >= 500 || RETRYABLE_CODES.has(code) };
+}
+// Adds the shared error fields to an {error: {...}} body; any other body is returned unchanged.
+function withErrorFields(status, obj) {
+  if (!obj || !obj.error || typeof obj.error !== "object" || obj.error.request_id) return obj;
+  return { ...obj, error: { ...obj.error, ...errorFields(status, obj.error.code) } };
+}
+
+module.exports = { SCHEMA, BASE_LIMITATION, SCALE_0_100, ts, num, newest, oldest, id, domainId, caip10, link, evidence, gap, assessment, notScored, attestationRef, action, build, errorFields, withErrorFields };

@@ -13,6 +13,8 @@
 //   - the catch-all answers 400, not 422 (TCS-6 contract is 200/400 only)
 "use strict";
 
+const { withErrorFields } = require("./verified-core");
+
 const http = require("http");
 
 const MAX_BODY_BYTES = 1 * 1024 * 1024; // 1 MiB; every resource here is a small JSON query
@@ -49,6 +51,8 @@ function sanitize(message) {
 }
 
 function sendJson(res, status, obj) {
+  // Shared error fields: request_id and retryable on every {error} body (docs/envelope, v2 release).
+  obj = withErrorFields(status, obj);
   const payload = Buffer.from(JSON.stringify(obj));
   res.writeHead(status, {
     "Content-Type": "application/json",

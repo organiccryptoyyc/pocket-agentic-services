@@ -116,3 +116,16 @@ for (const [name, mutate] of Object.entries(rejects2)) {
     assert.notDeepEqual(validate(v2, e), [], name);
   });
 }
+
+test("shared error fields: request_id on every error body; retryable only for transient causes", () => {
+  const e = C.withErrorFields(400, { error: { code: "invalid_input", message: "bad" } });
+  assert.equal(e.error.code, "invalid_input");
+  assert.equal(e.error.message, "bad");
+  assert.match(e.error.request_id, /^req_[0-9a-f-]{36}$/);
+  assert.equal(e.error.retryable, false);
+  assert.equal(C.withErrorFields(422, { error: { code: "upstream_unavailable", message: "x" } }).error.retryable, true);
+  assert.equal(C.withErrorFields(503, { error: { code: "no_key", message: "x" } }).error.retryable, true);
+  assert.equal(C.withErrorFields(429, { error: { code: "slow_down", message: "x" } }).error.retryable, true);
+  const ok = { score: 1 };
+  assert.equal(C.withErrorFields(200, ok), ok);
+});

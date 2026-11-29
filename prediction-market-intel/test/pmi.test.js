@@ -115,3 +115,11 @@ test("verified: every route carries a valid v2 block; markets linked by slug; co
   const top = await call("POST", "/v1/top-markets", "{}");
   assert.equal(top.json.verified.subject.links.length, new Set(top.json.markets.map((m) => m.slug)).size);
 });
+
+test("errors keep code and message and gain request_id and retryable (shared error fields)", async () => {
+  const r = await call("POST", "/v1/top-markets", JSON.stringify({ window: "nope" }));
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error.code, "invalid_input");
+  assert.match(r.json.error.request_id, /^req_/);
+  assert.equal(r.json.error.retryable, false);
+});
