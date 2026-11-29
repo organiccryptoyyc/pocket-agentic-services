@@ -96,8 +96,15 @@ function checkTaskSet(t, now = Date.now()) {
     if (typeof c.ref !== "string" || c.ref.length > 200) p.push(`claims[${i}].ref invalid`);
     if (typeof c.entity_id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(c.entity_id)) p.push(`claims[${i}].entity_id invalid`);
     if (typeof c.chain !== "string" || c.chain.length > 32) p.push(`claims[${i}].chain invalid`);
-    if (typeof c.holder !== "string" || !ADDR.test(c.holder)) p.push(`claims[${i}].holder invalid`);
-    if (c.token !== null && (typeof c.token !== "string" || !ADDR.test(c.token))) p.push(`claims[${i}].token invalid`);
+    // Witness 0.3+: kind "total_supply" (holder null) re-reads the token's totalSupply().
+    if (c.kind !== undefined && c.kind !== "balance" && c.kind !== "total_supply") p.push(`claims[${i}].kind must be balance or total_supply`);
+    if (c.kind === "total_supply") {
+      if (c.holder !== null) p.push(`claims[${i}].holder must be null for total_supply`);
+      if (typeof c.token !== "string" || !ADDR.test(c.token)) p.push(`claims[${i}].token must be the token contract for total_supply`);
+    } else {
+      if (typeof c.holder !== "string" || !ADDR.test(c.holder)) p.push(`claims[${i}].holder invalid`);
+      if (c.token !== null && (typeof c.token !== "string" || !ADDR.test(c.token))) p.push(`claims[${i}].token invalid`);
+    }
     if (typeof c.quantity !== "number" || !Number.isFinite(c.quantity) || c.quantity < 0) p.push(`claims[${i}].quantity invalid`);
     if (c.value_usd !== null && (typeof c.value_usd !== "number" || !Number.isFinite(c.value_usd))) p.push(`claims[${i}].value_usd invalid`);
     const ts = Date.parse(c.observed_at);

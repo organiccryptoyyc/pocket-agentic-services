@@ -6,7 +6,7 @@
 // witness.json is {"witness": {...}, "signature": "<hex>"} as TCS-6 or the queue returned it.
 // 1. The Ed25519 signature over the canonical JSON of the witness, with the job key it names.
 // 2. For every check that has a block: the block hash at that block number, then the same read
-//    (eth_getBalance, or balanceOf and decimals by eth_call) at that block. The raw value must
+//    (eth_getBalance, or balanceOf and decimals by eth_call; totalSupply for kind total_supply) at that block. The raw value must
 //    equal read_raw exactly. By default it asks the RPC recorded in the check; pass --rpc to use
 //    your own node for a chain (recommended: then the second read does not share our gateway).
 // 3. Then check the job key itself on chain with PROOF's public recipe (no Liskov account):
@@ -71,14 +71,16 @@ async function rpc(url, method, params) {
 
 if (!offline) {
   for (const c of w.checks) {
-    const label = `${c.entity_id} ${c.chain} ${c.token ?? "native"} @ ${c.holder} (${c.status})`;
+    const label = c.kind === "total_supply" ? `${c.entity_id} ${c.chain} ${c.token} totalSupply (${c.status})` : `${c.entity_id} ${c.chain} ${c.token ?? "native"} @ ${c.holder} (${c.status})`;
     if (c.block_number == null) { skipped++; console.log(`SKIP  ${label}: no block recorded (${c.error ?? "unavailable"})`); continue; }
     const url = rpcOverride[c.chain] || c.rpc;
     try {
       const hex = "0x" + c.block_number.toString(16);
       const b = await rpc(url, "eth_getBlockByNumber", [hex, false]);
       const pad = (a) => a.slice(2).toLowerCase().padStart(64, "0");
-      const raw = c.token
+      const raw = c.kind === "total_supply"
+        ? BigInt((await rpc(url, "eth_call", [{ to: c.token, data: "0x18160ddd" }, hex])).slice(0, 66))
+        : c.token
         ? BigInt((await rpc(url, "eth_call", [{ to: c.token, data: "0x70a08231" + pad(c.holder) }, hex])).slice(0, 66))
         : BigInt(await rpc(url, "eth_getBalance", [c.holder, hex]));
       const dec = c.token ? Number(BigInt((await rpc(url, "eth_call", [{ to: c.token, data: "0x313ce567" }, hex])).slice(0, 66))) : 18;

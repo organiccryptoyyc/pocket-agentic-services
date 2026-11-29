@@ -379,7 +379,7 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.7.0");
+    assert.strictEqual(r.body.version, "0.8.0");
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
     q.close();
@@ -513,4 +513,53 @@ test("reference: a bundle saved before the watch part existed is rebuilt at star
   assert.strictEqual(briefs, 4);
   assert.strictEqual(b.watch.companies.length, 1);
   assert.strictEqual(b.tcs6.peers[0].entity_id, "aave", "a part that failed to refresh keeps its last good copy");
+});
+
+test("supply witness (0.8.0): Crypto Signals' weekly stablecoin supply becomes total_supply claims, one task set per week, latest served", async () => {
+  const { supplyClaims, createSupply } = require("../lib/supply");
+  let t = Date.parse("2026-11-29T12:00:00Z");
+  const sig = (series_id, current, as_of, url, status = "ok") => ({ series_id, status, value: { current, as_of }, provenance: { citation_url: url } });
+  const signals = [
+    sig("chainrpc:usdc_supply:eth", 75e9, "2026-11-23", "https://etherscan.io/address/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"),
+    sig("chainrpc:usdc_supply:base", 4.28e9, "2026-11-23", "https://basescan.org/address/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
+    sig("chainrpc:usdc_supply:arb-one", 2.75e9, "2026-11-23", "https://arbiscan.io/address/0xaf88d065e77c8cC2239327C5EDb3A432268e5831"),
+    sig("chainrpc:usdc_supply:avax", 1e9, "2026-11-23", "https://snowtrace.io/address/0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E"), // latest-block only: not a claim
+    sig("chainrpc:usdc_supply:solana", 8.69e9, "2026-11-23", "https://explorer.solana.com/address/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
+    sig("chainrpc:stablecoins_total", 1e11, "2026-11-23", "https://etherscan.io"), // a total, not a contract
+    sig("chainrpc:base_fee:eth", 0.04, "2026-11-29", "https://etherscan.io"),
+    sig("chainrpc:dai_supply:eth", 5e9, "2026-10-05", "https://etherscan.io/address/0x6B175474E89094C44Da98b954EedeAC495271d0F"), // too old
+    sig("chainrpc:gho_supply:eth", 6.99e8, "2026-11-23", "https://etherscan.io/address/0x40D16FC0246aD3160Ccc09B8D0D3A2cD28aE6C2f", "insufficient_data"),
+  ];
+  const claims = supplyClaims(signals, t);
+  assert.deepStrictEqual(claims.map((c) => `${c.ref}|${c.chain}`), ["chainrpc:usdc_supply:arb-one|arbitrum", "chainrpc:usdc_supply:base|base", "chainrpc:usdc_supply:eth|ethereum"]);
+  assert.deepStrictEqual(claims[2], { ref: "chainrpc:usdc_supply:eth", entity_id: "crypto-stablecoins", chain: "ethereum", kind: "total_supply", holder: null, token: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", quantity: 75e9, value_usd: 75e9, observed_at: "2026-11-23T00:00:00.000Z" });
+
+  const q = await start(() => t);
+  try {
+    const asked = [];
+    const fetchImpl = async (url, init) => { asked.push([url, JSON.parse(init.body)]); return new Response(JSON.stringify({ signals }), { status: 200 }); };
+    const logs = [];
+    const supply = createSupply({ network: "beta", base: "http://pack", fetchImpl, now: () => t, add: (ts) => q.app.store.addTaskSet(ts), log: (o) => logs.push(o) });
+    const ts = await supply.refresh();
+    assert.deepStrictEqual(asked[0], ["http://pack/v1/signals", { source_id: "chainrpc", entity_id: "crypto-stablecoins", limit: 50 }]);
+    assert.strictEqual(ts.task_set_id, "pmic-crypto-beta-20261123");
+    assert.strictEqual(ts.source, "pmic-crypto-signals-beta");
+    await supply.refresh();
+    assert.deepStrictEqual(logs.map((l) => l.supply_witness), ["queued", "already"], "the same week is queued once");
+    // A holder on a total_supply claim is refused on the peer API.
+    assert.strictEqual((await q.peer("POST", "/peer/witness/tasks", { task_set: { ...ts, task_set_id: "pmic-crypto-beta-x0001", claims: [{ ...claims[0], holder: "0x" + "1".repeat(40) }] } })).status, 400);
+    assert.strictEqual((await q.peer("GET", "/peer/witness/latest?source=pmic-crypto-signals-beta")).status, 404);
+    const k = jobKey();
+    await q.job("POST", "/job/keys", announcement(k, ENC, t));
+    assert.strictEqual((await q.job("GET", "/job/witness")).body.task_set.task_set_id, ts.task_set_id);
+    const witness = { schema: WITNESS_SCHEMA, task_set_id: ts.task_set_id, claims_sha256: sha256hex(canonical(ts.claims)), job_ed25519_public_key: k.pub, entities: [{ entity_id: "crypto-stablecoins" }], checks: [] };
+    const ew = { schema: "pocket-confidential-entity-witness/0.1", task_set_id: ts.task_set_id, claims_sha256: witness.claims_sha256, job_ed25519_public_key: k.pub, entity: { entity_id: "crypto-stablecoins" }, checks: [] };
+    assert.strictEqual((await q.job("POST", "/job/witness", { task_set_id: ts.task_set_id, witness, signature: k.sign(canonical(witness)), entity_witnesses: [{ witness: ew, signature: k.sign(canonical(ew)) }] })).status, 200);
+    const latest = await q.peer("GET", "/peer/witness/latest?source=pmic-crypto-signals-beta");
+    assert.strictEqual(latest.status, 200);
+    assert.strictEqual(latest.body.task_set_id, ts.task_set_id);
+    assert.deepStrictEqual(latest.body.witness, witness);
+    assert.strictEqual((await q.peer("GET", "/peer/witness/latest?source=treasury-capital-score-beta")).status, 404);
+    assert.strictEqual((await q.pub("GET", "/peer/witness/latest?source=pmic-crypto-signals-beta")).status, 404, "not on the public port");
+  } finally { q.close(); }
 });

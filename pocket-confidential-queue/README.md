@@ -25,6 +25,7 @@ Reference client and worker: the `pocket-confidential` worker repository (`src/p
 | `treasury-stress` | 0.2.0 | Mild and severe 30-day shocks against the customer's liquidity floor and limits, plus a `current` scenario: the mild set scaled by today's conditions from public Pocket signals (PMIC macro-regime and credit-stress; PMIC crypto-liquidity, stablecoin-supply and crypto-prices). Ranges, not exact figures, by default. |
 | `covenant-monitor` | 0.1.0 | A watch on the same engine (Service 2). Nothing but `within_limits` while every limit holds; when one is crossed, only which limit, by how much (a band unless `exact`) and the weak public signals that drove it. Never positions, ids, amounts or the floor. |
 | `counterparty-screen` | 0.2.0 | Service 3: screens names, wallets and domains against public U.S. screening lists inside the job; the answer is sealed to the customer's `reply_key`, so the queue sees neither the items nor the result. 0.2.0 (v2.1 A4) adds lookalike domains and, only when asked, domain age and TLS checks. |
+| `brand-prelaunch` | 0.1.0 | v2.1 A5: a sealed, not-yet-public name; the job lists the lookalike domains a phishing kit would use (Brand Protection's fuzzers) and any that collide with SDN-listed websites. Only with `live_checks.registration` does it look the first `max_checks` up over RDAP, which shows them (and so the name) to rdap.org and the registries; the answer says so. Sealed to `reply_key`. |
 | `watchlist-screen` | 0.1.0 | v2.1 A3: a sealed watchlist (tickers, names or CIKs) matched inside the job against the public PMIC Company and Pharma per-company briefs; the briefs whose own label is unusual are marked "needs a look". Sealed to `reply_key`. |
 | `private-treasury` | 0.1.0 | v2.1: the TCS-6 method (its scoring core, byte-identical) run inside the job on a treasury you will not publish, ranked against the public TCS-6 reports, plus an exit split (available now, own token, loan collateral, restricted, illiquid now, unresolved) priced with token-risk sale quotes. Sealed to `reply_key`; customer-reported basis, so the score is indicative, never `ready`. |
 | `evidence-chain` | 0.1.0 | Service 4: the job fetches up to 8 https sources from the processor's own network (robots.txt honoured, honest user-agent, no private addresses) and returns an evidence packet sealed to `reply_key`: per source the redirect chain, HTTP status, retrieval time, SHA-256 of the exact bytes, title, and which of your claims appear (200-character excerpts); per claim, which sources agree and which differ, never resolved. The target sites see the requests; Pocket sees only ciphertext. |
@@ -93,6 +94,19 @@ pack's own unusual label (for example insider activity "unusually active") marks
 Recalls, FDA warning letters and federal enforcement are tracked market-wide, not per company, so they are not
 in this screen. Not investment advice.
 
+### Pre-launch brand watch (sealed answer)
+
+`brand-prelaunch` input: `name` (the label you will launch, 3-40 of a-z, 0-9 and hyphens), optional
+`planned_tlds` (1-5 endings you intend to register, default `["com"]`), `reply_key`, optional
+`live_checks: {registration: true}` and `max_checks` (1-60, default 40). Without live checks nothing leaves
+the job: the answer lists the same name on the common endings and the lookalikes on your planned endings (added
+words, lookalike letters, IDN homographs, typos), most likely first, plus any that are or look like a website
+on the OFAC SDN list. With `registration` the job looks the first `max_checks` up over RDAP from the Acurast
+processor's network: `registered` (with date and registrar), `no_record` (usually free; a few registries
+publish no RDAP) or `unknown`. Those lookups reveal the name to rdap.org and the registries, which see the
+processor's address, not yours; the answer says so (`live_checks_disclosure`). No DNS resolver is used. A
+registered lookalike is not proof of bad intent; this is a watch list, not a trademark opinion.
+
 ### Covenant monitor (watch)
 
 `covenant-monitor` takes the `treasury-stress` input without `scenarios`, plus `watch` (one or more of
@@ -136,6 +150,13 @@ job then, on its own:
 - signs the witness (schema `pocket-confidential-witness/0.1`) with the job key; it commits to the whole claim
   set by `claims_sha256`.
 
+Witness 0.3.0 (v2.1 A6) adds claims of kind `total_supply` (holder `null`): the job re-reads the token's
+`totalSupply()`. Every 12 hours the queue itself asks Crypto Signals (internal Docker network) for its weekly
+stablecoin supply (USDT, USDC, USDS, DAI, GHO, read at the first block of each Monday on Ethereum, Base,
+Arbitrum and Polygon) and queues one task set per week; `GET /peer/witness/latest?source=pmic-crypto-signals`
+(`-beta` on Beta) returns the newest signed result. Supplies the pack reads only at the latest block (Avalanche,
+Optimism, Tron, Solana) have no fixed block to re-read and are not claims.
+
 The queue accepts a witness only if it answers that task set, commits to exactly those claims and is signed by a
 job key it holds a current announcement for. To check one yourself:
 
@@ -168,7 +189,8 @@ your own node removes that.
 - `:8080` public API (behind the RelayMiner).
 - `:8090` job API (`/job/keys`, `/job/requests`, `/job/results`, `/job/witness`), bearer token, private Caddy
   route only.
-- `:8091` peer API (`POST /peer/witness/tasks`, `GET /peer/witness/result?task_set_id=`), internal Docker
+- `:8091` peer API (`POST /peer/witness/tasks`, `GET /peer/witness/result?task_set_id=`,
+  `GET /peer/witness/latest?source=`), internal Docker
   network only: no Caddy route, no host port. Task sets are kept 7 days; at most 20 open.
 
 Tests: `node --test test/queue.test.js`.

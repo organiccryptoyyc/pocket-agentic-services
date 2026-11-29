@@ -23,6 +23,8 @@
 // backends such as TCS-6 call it):
 //   POST /peer/witness/tasks          {task_set}: public treasury claims for the job to re-read on chain
 //   GET  /peer/witness/result?task_set_id=   queued | working | done (signed witness) | error
+//   GET  /peer/witness/latest?source=        the newest signed witness for a source (0.8.0: the
+//                                     stablecoin-supply task sets the queue builds from Crypto Signals)
 //
 // The queue cannot read requests: it holds no decryption key. It checks signatures, expiry,
 // sizes and that each result is signed by the job key the request was sealed to.
@@ -36,9 +38,10 @@ const { createStore } = require("./lib/store");
 const { createSignals, defaultSources } = require("./lib/signals");
 const { createLists } = require("./lib/lists");
 const { createReference } = require("./lib/reference");
+const { createSupply } = require("./lib/supply");
 
 const SERVICE = "pocket-confidential-queue";
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 const MAX_BODY = 256 * 1024;
 const MAX_WITNESS_BODY = 1024 * 1024;
 const MAX_REQUEST = 128 * 1024;
@@ -93,7 +96,7 @@ function createApp({ dataDir, jobToken, now = () => Date.now(), signals = null, 
             "2. Seal your input to announcement.encryption_public_key (X25519, HKDF-SHA256, AES-256-GCM) and POST /v1/submit {request}.",
             "3. POST /v1/result {request_id} until status is done; the result is Ed25519-signed by the job key.",
           ],
-          services: ["treasury-stress", "covenant-monitor", "counterparty-screen", "evidence-chain", "private-treasury", "watchlist-screen"],
+          services: ["treasury-stress", "covenant-monitor", "counterparty-screen", "evidence-chain", "private-treasury", "watchlist-screen", "brand-prelaunch"],
           docs: "https://github.com/organiccryptoyyc/pocket-agentic-services/tree/main/pocket-confidential-queue",
           key_status: a ? "available" : "no_key",
           key: a || null,
@@ -244,7 +247,13 @@ function createApp({ dataDir, jobToken, now = () => Date.now(), signals = null, 
         if (w.status === "error") return send(res, 200, { ...base, status: "error", error: w.error });
         return send(res, 200, { ...base, status: w.status === "leased" ? "working" : "queued" });
       }
-      return err(res, 404, "not_found", "POST /peer/witness/tasks, GET /peer/witness/result?task_set_id=");
+      if (route === "GET /peer/witness/latest") {
+        const source = url.searchParams.get("source") || "";
+        const w = store.latestTaskSet(source);
+        if (!w) return err(res, 404, "not_found", "no finished witness for that source (kept 7 days)");
+        return send(res, 200, { service: SERVICE, task_set_id: w.task_set.task_set_id, source, status: "done", completed_at: new Date(w.completed_at).toISOString(), witness: w.witness, signature: w.signature, entity_witnesses: w.entity_witnesses || [] });
+      }
+      return err(res, 404, "not_found", "POST /peer/witness/tasks, GET /peer/witness/result?task_set_id=, GET /peer/witness/latest?source=");
     } catch (e) {
       return err(res, e.status || 400, "bad_request", String(e.message).slice(0, 200));
     }
@@ -267,6 +276,8 @@ if (require.main === module) {
   signals.get().catch(() => {}); // warm the cache at start
   lists.start(); // refreshes every 12 hours even when no request arrives
   reference.start(); // same timer; the token set fills from the next TCS-6 witness claims
+  // v2.1 A6: Crypto Signals' weekly stablecoin supply, re-read and signed by the job.
+  createSupply({ network: process.env.CQ_NETWORK === "beta" ? "beta" : "main", add: (ts) => app.store.addTaskSet(ts) }).start();
   const port = Number(process.env.PORT || 8080);
   const jobPort = Number(process.env.CQ_JOB_PORT || 8090);
   app.publicServer.listen(port, "0.0.0.0", () => console.log(JSON.stringify({ service: SERVICE, version: VERSION, listening: port })));

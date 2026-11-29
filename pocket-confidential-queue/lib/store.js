@@ -140,6 +140,11 @@ function createStore(dataDir, now = () => Date.now()) {
       return free.task_set;
     },
     getTaskSet(id) { prune(); return s.witness[id] || null; },
+    // The newest finished witness for one source (v2.1 A6: the stablecoin-supply task sets).
+    latestTaskSet(source) {
+      prune();
+      return Object.values(s.witness).filter((w) => w.status === "done" && w.task_set.source === source).sort((a, b) => b.completed_at - a.completed_at)[0] || null;
+    },
     completeTaskSet(id, patch) {
       const w = s.witness[id];
       if (!w) return false;
