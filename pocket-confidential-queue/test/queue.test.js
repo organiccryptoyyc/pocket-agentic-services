@@ -379,9 +379,69 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.5.2");
+    assert.strictEqual(r.body.version, "0.6.0");
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
     q.close();
   }
+});
+
+test("reference: token set from witness claims, public TCS-6 peers + token-risk quotes, served to the job, never a customer token", async () => {
+  const { createReference } = require("../lib/reference");
+  const A = "0x" + "a".repeat(40), B = "0x" + "b".repeat(40);
+  const asked = [];
+  const report = (id, nrt, score) => ({ analysis_status: "provisional", as_of: "2026-11-28T07:10:00Z", headline: { net_realizable_treasury_usd: nrt }, overall_score: { score }, dimensions: [{ id: "D1", score: 50 }, { id: "D2", score: null }], source_manifest: [{ big: "x".repeat(50) }] });
+  const fetchImpl = async (url, init) => {
+    const u = String(url);
+    const body = JSON.parse(init.body);
+    asked.push({ u, body });
+    if (u.endsWith("/v1/tcs6/entities")) return new Response(JSON.stringify({ method_version: "tcs-6/1.0", entities: [
+      { entity_id: "aave", peer_cohort: "defi", scoreable: true, report: { overall_score: 50 } },
+      { entity_id: "curve", peer_cohort: "defi", scoreable: true, report: { overall_score: 45 } },
+      { entity_id: "unlisted", scoreable: false, report: null }] }));
+    if (u.endsWith("/v1/tcs6/score")) return new Response(JSON.stringify(report(body.entity_id, body.entity_id === "aave" ? 9e7 : 4e7, body.entity_id === "aave" ? 50 : 45)));
+    if (u.endsWith("/v1/token-risk")) return new Response(JSON.stringify({ replica: { version: 7, built_at: "2026-11-28T07:00:00Z" }, results: body.tokens.map((x) => x.address === A
+      ? { asset: `${x.chain}:${x.address}`, status: "ok", symbol: "AAA", verdict: "low", flags: [], observed_at: "2026-11-28T07:00:00Z", checks: [{ id: "exit_at_size", result: "pass", data: { sizes: [{ usd: 10000, price_impact_pct: 0.1, proceeds_usd: 9990, venue: "x" }, { usd: 100000, price_impact_pct: 0.4 }, { usd: 1000000, price_impact_pct: 2 }] } }, { id: "owner_control", result: "pass" }] }
+      : { asset: `${x.chain}:${x.address}`, status: "not_covered" }) }));
+    return new Response("{}", { status: 404 });
+  };
+  let t = Date.parse("2026-11-28T08:00:00Z");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cqr-"));
+  const reference = createReference({ network: "beta", dataDir: dir, bases: { tcs6: "http://tcs6", crypto: "http://crypto" }, fetchImpl, now: () => t });
+  const app = createApp({ dataDir: dir, jobToken: TOKEN, now: () => t, reference });
+  await new Promise((r) => app.jobServer.listen(0, "127.0.0.1", r));
+  await new Promise((r) => app.peerServer.listen(0, "127.0.0.1", r));
+  const job = `http://127.0.0.1:${app.jobServer.address().port}`;
+  const peer = `http://127.0.0.1:${app.peerServer.address().port}`;
+  const H = { Authorization: `Bearer ${TOKEN}` };
+  try {
+    // Witness claims (public treasury holdings) fill the token set: two tokens on quoted chains;
+    // native coins and unquoted chains are left out.
+    const claim = (chain, token) => ({ ref: `${chain}:${token || "native"}:0x${"1".repeat(40)}`, entity_id: "aave", chain, holder: "0x" + "1".repeat(40), token, quantity: 1, value_usd: 1, observed_at: new Date(t - 3600_000).toISOString() });
+    const ts = { task_set_id: "tcs6-beta-ref-0001", network: "beta", source: "treasury-capital-score-beta", claims: [claim("ethereum", A), claim("base", B), claim("ethereum", null), claim("peaq", "0x" + "c".repeat(40))] };
+    assert.strictEqual((await fetch(`${peer}/peer/witness/tasks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task_set: ts }) })).status, 202);
+    assert.strictEqual((await fetch(`${job}/job/reference`)).status, 401);
+    const first = await (await fetch(`${job}/job/reference`, { headers: H })).json();
+    const ref = first.reference;
+    assert.strictEqual(ref.schema, "pocket-confidential-reference/0.1");
+    assert.deepStrictEqual(ref.tcs6.peers.map((p) => [p.entity_id, p.nrt_usd, p.overall_score]), [["aave", 9e7, 50], ["curve", 4e7, 45]]);
+    assert.deepStrictEqual(ref.tcs6.peers[0].dimensions, { D1: 50, D2: null });
+    assert.ok(!JSON.stringify(ref).includes("source_manifest"), "only the ranking fields are kept");
+    assert.strictEqual(ref.token_risk.tokens_asked, 2);
+    assert.deepStrictEqual(ref.token_risk.rows.map((r) => r.asset), [`ethereum:${A}`]);
+    assert.deepStrictEqual(ref.token_risk.rows[0].sizes.map((s) => s.price_impact_pct), [0.1, 0.4, 2]);
+    assert.strictEqual(ref.token_risk.replica.version, 7);
+    const { sha256, ...rest } = ref;
+    assert.strictEqual(sha256, crypto.createHash("sha256").update(JSON.stringify(rest)).digest("hex"));
+    assert.deepStrictEqual(await (await fetch(`${job}/job/reference?have=${sha256}`, { headers: H })).json(), { unchanged: true, sha256 });
+    // Every token the queue asked about came from the witness claims; nothing else.
+    const askedTokens = asked.filter((a) => a.u.endsWith("/v1/token-risk")).flatMap((a) => a.body.tokens.map((x) => `${x.chain}:${x.address}`)).sort();
+    assert.deepStrictEqual(askedTokens, [`base:${B}`, `ethereum:${A}`]);
+    // Kept on disk: a restart serves the last bundle without a fetch.
+    const n = asked.length;
+    const again = createReference({ network: "beta", dataDir: dir, bases: { tcs6: "http://tcs6", crypto: "http://crypto" }, fetchImpl, now: () => t });
+    assert.strictEqual((await again.get()).sha256, sha256);
+    assert.strictEqual(asked.length, n);
+    assert.strictEqual(again.peek().universe, 2);
+  } finally { app.jobServer.close(); app.peerServer.close(); }
 });

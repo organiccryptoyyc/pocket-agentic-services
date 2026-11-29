@@ -25,6 +25,7 @@ Reference client and worker: the `pocket-confidential` worker repository (`src/p
 | `treasury-stress` | 0.2.0 | Mild and severe 30-day shocks against the customer's liquidity floor and limits, plus a `current` scenario: the mild set scaled by today's conditions from public Pocket signals (PMIC macro-regime and credit-stress; PMIC crypto-liquidity, stablecoin-supply and crypto-prices). Ranges, not exact figures, by default. |
 | `covenant-monitor` | 0.1.0 | A watch on the same engine (Service 2). Nothing but `within_limits` while every limit holds; when one is crossed, only which limit, by how much (a band unless `exact`) and the weak public signals that drove it. Never positions, ids, amounts or the floor. |
 | `counterparty-screen` | 0.1.0 | Service 3: screens names, wallets and domains against public U.S. screening lists inside the job; the answer is sealed to the customer's `reply_key`, so the queue sees neither the items nor the result. |
+| `private-treasury` | 0.1.0 | v2.1: the TCS-6 method (its scoring core, byte-identical) run inside the job on a treasury you will not publish, ranked against the public TCS-6 reports, plus an exit split (available now, own token, loan collateral, restricted, illiquid now, unresolved) priced with token-risk sale quotes. Sealed to `reply_key`; customer-reported basis, so the score is indicative, never `ready`. |
 | `evidence-chain` | 0.1.0 | Service 4: the job fetches up to 8 https sources from the processor's own network (robots.txt honoured, honest user-agent, no private addresses) and returns an evidence packet sealed to `reply_key`: per source the redirect chain, HTTP status, retrieval time, SHA-256 of the exact bytes, title, and which of your claims appear (200-character excerpts); per claim, which sources agree and which differ, never resolved. The target sites see the requests; Pocket sees only ciphertext. |
 
 ### Live signals
@@ -33,13 +34,30 @@ The queue fetches those five scored briefs from our own PMIC services on the int
 minutes) and attaches the same bundle to every batch of sealed requests, so the signals reveal nothing about a
 customer. The job lists each signal it used in the evidence (`signals_used`: id, as-of date, fetch time and the
 brief's sha256). If fewer than two signals are fresh, the `current` scenario is left out and a gap says so.
-Dossier exit liquidity and TCS-6 peer data would need the customer's tokens or entity, so they are not used.
+Dossier exit liquidity and TCS-6 peer data would need the customer's tokens or entity, so `treasury-stress` does
+not use them; `private-treasury` gets them from a public reference bundle instead (below).
 `GET /v1/health` shows how many signals were usable at the last fetch.
 
 `treasury-stress` input: `positions[]` (1-500; `class`: stable, major, alt, lp, own_token; `amount_usd`;
 `liquid`; optional `lockup_days`), `liquidity_floor_usd`, optional `horizon_days` (default 30), `limits`
 (`min_stable_share`, `max_single_share`), `scenarios` (custom shocks, -1 to 1 per class) and
 `disclosure` (`range`, the default, or `exact`).
+
+### Private treasury check (sealed answer)
+
+`private-treasury` input: `positions[]` (1-500; `class`: a TCS-6 asset class such as `fiat_stablecoin`,
+`major_crypto`, `liquid_alt`, `lp_position`, `native_token`; `amount_usd`; optional `chain` + `address` (the
+token contract), `flags` (TCS-6 haircut flags such as `lockup`, `thin_depth`), `correlation_group`,
+`own_token`, `collateral`, `lockup_days`, `ref`), optional `obligations_usd` + `obligations_visibility`
+(`adequate`, `partial` or `unknown`; none given = unknown, never zero), `cash_uses_12m_usd`,
+`flows_12m` (`inflows_usd`, `uses_usd`, `repeatable`), `governance` (`multisig {threshold, signers}`,
+`timelock`, `treasury_policy`, `transparent`), `reply_key` and `disclosure` (`range`, the default, or
+`exact`). The queue builds one public reference bundle every 12 hours, the same for every customer: the public
+TCS-6 reports (net realizable treasury, D1-D6 and overall scores) and token-risk sale quotes ($10k, $100k,
+$1M) for the tokens the TCS-6 treasuries hold. The queue never asks any server about your tokens: the job
+looks them up in that bundle, and a token outside it is `unresolved`, never guessed. The answer is sealed to
+`reply_key`; ranges and quarters by default. Research analysis on the figures you supplied, not investment
+advice.
 
 ### Counterparty screening (sealed answer)
 

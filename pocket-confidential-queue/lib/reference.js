@@ -1,0 +1,181 @@
+// Public reference bundle for the job's private-treasury handler (v2.1 A1 + A2). The queue reads
+// our own public services on the internal Docker network and hands the same bundle to the job for
+// every customer, so nothing here depends on, or reveals, any customer's treasury:
+//
+//   tcs6:       every public TCS-6 report (net realizable treasury, D1-D6 and overall score),
+//               from the TCS-6 backend's public routes, so the job can rank a sealed treasury.
+//   token_risk: sale quotes ($10k / $100k / $1M) and control verdicts from Crypto Signals'
+//               token-risk route for a fixed public token set: the tokens in the TCS-6 treasuries
+//               (taken from the witness claims TCS-6 already sends here). The queue never asks
+//               about a customer's token: the job looks tokens up in this bundle.
+//
+// Refreshed every 12 hours (a failed part keeps its last good copy); kept on disk.
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+
+const SCHEMA = "pocket-confidential-reference/0.1";
+const REFRESH_MS = 12 * 3600_000;
+const RETRY_MS = 30 * 60_000;
+const TIMEOUT_MS = 15_000;
+const TOKEN_CHAINS = new Set(["ethereum", "arbitrum", "base", "optimism", "polygon"]);
+const ADDR = /^0x[0-9a-f]{40}$/;
+const UNIVERSE_KEEP_MS = 14 * 24 * 3600_000;
+const MAX_UNIVERSE = 400;
+const BATCH = 10; // token-risk takes 1-10 tokens per call
+
+const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+function defaultBases(network) {
+  const suffix = network === "beta" ? "-beta" : "";
+  return {
+    tcs6: process.env.CQ_TCS6_URL || `http://treasury-capital-score${suffix}-backend:8080`,
+    crypto: process.env.CQ_SIGNAL_CRYPTO_URL || `http://pmic-crypto-signals${suffix}-backend:8080`,
+  };
+}
+
+// One public report -> the fields the job ranks against. Nothing else from the report is kept.
+function peerFrom(entity, report) {
+  const dims = {};
+  for (const d of report.dimensions || []) dims[d.id] = num(d.score);
+  return {
+    entity_id: String(entity.entity_id),
+    peer_cohort: entity.peer_cohort || null,
+    analysis_status: String(report.analysis_status || "insufficient_data"),
+    as_of: report.as_of || null,
+    nrt_usd: num(report.headline && report.headline.net_realizable_treasury_usd),
+    overall_score: num(report.overall_score && report.overall_score.score),
+    dimensions: dims,
+  };
+}
+
+// One token-risk result -> asset, verdict and the three sale quotes.
+function quoteFrom(r) {
+  const exit = (r.checks || []).find((c) => c.id === "exit_at_size");
+  const sizes = exit && exit.data && Array.isArray(exit.data.sizes)
+    ? exit.data.sizes.filter((s) => num(s.usd) !== null && num(s.price_impact_pct) !== null).map((s) => ({ usd: s.usd, price_impact_pct: s.price_impact_pct }))
+    : null;
+  return {
+    asset: String(r.asset).toLowerCase(),
+    symbol: r.symbol || null,
+    verdict: String(r.verdict || "unknown"),
+    flags: Array.isArray(r.flags) ? r.flags.slice(0, 10).map(String) : [],
+    observed_at: r.observed_at || null,
+    sizes: sizes && sizes.length ? sizes : null,
+  };
+}
+
+function createReference({ network = "main", dataDir = null, bases = defaultBases(network), fetchImpl = fetch, now = () => Date.now() } = {}) {
+  const file = dataDir ? path.join(dataDir, "reference.json") : null;
+  const uniFile = dataDir ? path.join(dataDir, "reference-universe.json") : null;
+  let bundle = null;
+  let universe = {}; // "chain:0x..." -> last seen (ms)
+  let lastTry = 0;
+  let force = false; // rebuild at the next get() (first token set arrived, or refreshNow)
+  let refreshing = null;
+  try { if (file) bundle = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* none yet */ }
+  try { if (uniFile) universe = JSON.parse(fs.readFileSync(uniFile, "utf8")) || {}; } catch { /* none yet */ }
+
+  const save = (f, obj) => {
+    if (!f) return;
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    const tmp = `${f}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(obj));
+    fs.renameSync(tmp, f);
+  };
+
+  async function post(url, body) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), TIMEOUT_MS);
+    try {
+      const r = await fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: c.signal });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+
+  async function fetchPeers() {
+    const list = await post(`${bases.tcs6}/v1/tcs6/entities`, {});
+    const peers = [];
+    for (const e of (list.entities || []).filter((x) => x.scoreable && x.report)) {
+      try { peers.push(peerFrom(e, await post(`${bases.tcs6}/v1/tcs6/score`, { entity_id: e.entity_id }))); } catch { /* one missing report is not fatal */ }
+    }
+    if (!peers.length) throw new Error("no public TCS-6 reports");
+    return { fetched_at: new Date(now()).toISOString(), method_version: list.method_version || null, peers };
+  }
+
+  async function fetchQuotes() {
+    const cut = now() - UNIVERSE_KEEP_MS;
+    const assets = Object.entries(universe).filter(([, t]) => t >= cut).sort((a, b) => b[1] - a[1]).slice(0, MAX_UNIVERSE).map(([a]) => a).sort();
+    if (!assets.length) throw new Error("no public token set yet (it comes with the TCS-6 witness claims)");
+    const rows = [];
+    let replica = null;
+    for (let i = 0; i < assets.length; i += BATCH) {
+      const tokens = assets.slice(i, i + BATCH).map((a) => { const [chain, address] = a.split(":"); return { chain, address }; });
+      const out = await post(`${bases.crypto}/v1/token-risk`, { tokens });
+      if (out.replica) replica = { version: num(out.replica.version), built_at: out.replica.built_at || null };
+      for (const r of out.results || []) if (r.asset && (r.status === "ok" || r.status === "stale")) rows.push(quoteFrom(r));
+    }
+    return { fetched_at: new Date(now()).toISOString(), replica, tokens_asked: assets.length, rows };
+  }
+
+  async function refresh() {
+    lastTry = now();
+    const [tcs6, token_risk] = await Promise.all([
+      fetchPeers().catch((e) => { console.error(JSON.stringify({ event: "reference.tcs6_failed", error: String(e.message).slice(0, 160) })); return bundle ? bundle.tcs6 : null; }),
+      fetchQuotes().catch((e) => { console.error(JSON.stringify({ event: "reference.quotes_failed", error: String(e.message).slice(0, 160) })); return bundle ? bundle.token_risk : null; }),
+    ]);
+    if (!tcs6 && !token_risk) throw new Error("neither part of the reference is available");
+    const body = { schema: SCHEMA, built_at: new Date(now()).toISOString(), network, tcs6, token_risk };
+    bundle = { ...body, sha256: sha256(JSON.stringify(body)) };
+    save(file, bundle);
+    return bundle;
+  }
+
+  return {
+    // Public treasury tokens from a witness task set (TCS-6 claims). Only chain + token address
+    // are kept, and only on the chains token-risk quotes.
+    noteClaims(claims) {
+      let added = 0;
+      for (const c of claims || []) {
+        const chain = String((c && c.chain) || "").toLowerCase();
+        const token = String((c && c.token) || "").toLowerCase();
+        if (!TOKEN_CHAINS.has(chain) || !ADDR.test(token)) continue;
+        const k = `${chain}:${token}`;
+        if (!universe[k]) added++;
+        universe[k] = now();
+      }
+      const cut = now() - UNIVERSE_KEEP_MS;
+      for (const [k, t] of Object.entries(universe)) if (t < cut) delete universe[k];
+      try { save(uniFile, universe); } catch { /* memory copy still works */ }
+      // A first token set, or new tokens: rebuild soon rather than at the next 12-hour mark.
+      if (added && (!bundle || !bundle.token_risk)) { force = true; lastTry = 0; }
+      return added;
+    },
+    start(everyMs = RETRY_MS) {
+      const tick = () => { this.get().catch(() => {}); };
+      tick();
+      const t = setInterval(tick, everyMs);
+      t.unref();
+      return () => clearInterval(t);
+    },
+    async get() {
+      const age = bundle ? now() - Date.parse(bundle.built_at) : Infinity;
+      if ((force || age >= REFRESH_MS) && now() - lastTry >= RETRY_MS && !refreshing) {
+        force = false;
+        refreshing = refresh().catch((e) => { console.error(JSON.stringify({ event: "reference.refresh_failed", error: String(e.message).slice(0, 200) })); return null; }).finally(() => { refreshing = null; });
+      }
+      if (!bundle && refreshing) await refreshing;
+      return bundle;
+    },
+    refreshNow() { force = true; lastTry = 0; return this.get(); },
+    peek() {
+      return bundle ? { built_at: bundle.built_at, sha256: bundle.sha256, peers: bundle.tcs6 ? bundle.tcs6.peers.length : 0, quotes: bundle.token_risk ? bundle.token_risk.rows.length : 0, universe: Object.keys(universe).length } : { built_at: null, universe: Object.keys(universe).length };
+    },
+  };
+}
+
+module.exports = { createReference, peerFrom, quoteFrom, defaultBases, SCHEMA };
