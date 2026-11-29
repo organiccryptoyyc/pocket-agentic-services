@@ -118,9 +118,9 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
   let refreshing = null;
   let universe = {}; // "chain:0x..." -> last seen (ms)
   try { if (file) bundle = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* none yet */ }
-  // A bundle saved by an older queue lacks the parts added since (watch, 0.7.0): rebuild it now
+  // A saved bundle without the watch part (an older queue, or a failed first build): rebuild it once
   // rather than at its 12-hour mark.
-  if (bundle && !("watch" in bundle)) force = true;
+  if (bundle && !bundle.watch) force = true;
   try { if (uniFile) universe = JSON.parse(fs.readFileSync(uniFile, "utf8")) || {}; } catch { /* none yet */ }
 
   const save = (f, obj) => {
@@ -167,22 +167,33 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
   }
 
   async function fetchWatch() {
-    const packs = {};
+    // Each pack lists the companies a vertical covers in its public POST /v1/verticals; the briefs
+    // carry each company's name and ticker, and SEC filing events its CIK.
+    const covered = {};
     for (const p of ["company", "pharma"]) {
-      try { packs[p] = (await post(`${bases[p]}/v1/entities`, {})).entities || []; } catch (e) { packs[p] = null; console.error(JSON.stringify({ event: "reference.watch_entities_failed", pack: p, error: String(e.message).slice(0, 160) })); }
+      try {
+        const vs = (await post(`${bases[p]}/v1/verticals`, {})).verticals || [];
+        covered[p] = new Map(vs.map((v) => [v.id, Array.isArray(v.entities) ? v.entities.map(String) : []]));
+      } catch (e) { covered[p] = null; console.error(JSON.stringify({ event: "reference.watch_verticals_failed", pack: p, error: String(e.message).slice(0, 160) })); }
     }
     const companies = {};
     let asked = 0, ok = 0;
     for (const w of WATCH) {
-      for (const e of packs[w.pack] || []) {
-        const id = String(e.entity_id || "").toLowerCase();
+      for (const raw of (covered[w.pack] && covered[w.pack].get(w.vertical)) || []) {
+        const id = raw.toLowerCase();
         if (!/^[a-z0-9.-]{1,20}$/.test(id)) continue;
-        const c = companies[id] || (companies[id] = { entity_id: id, name: clip(e.name, 120), ticker: clip(e.ticker, 12), cik: e.cik ? String(e.cik) : null, briefs: [] });
+        const c = companies[id] || (companies[id] = { entity_id: id, name: null, ticker: null, cik: null, briefs: [] });
         asked++;
-        try { c.briefs.push(watchFrom(w, await post(`${bases[w.pack]}/v1/brief`, { vertical: w.vertical, entity_id: id }))); ok++; }
-        catch { c.briefs.push({ service: w.service, vertical: w.vertical, status: "unavailable", score: null, label: null, concern: false, trend: null, horizon: null, as_of: null, summary: null, events: [] }); }
+        try {
+          const b = await post(`${bases[w.pack]}/v1/brief`, { vertical: w.vertical, entity_id: id });
+          if (b.entity && b.entity.entity_id === id) { c.name = c.name || clip(b.entity.name, 120); c.ticker = c.ticker || clip(b.entity.ticker, 12); }
+          const cik = (Array.isArray(b.recent_events) ? b.recent_events : []).map((e) => e && e.detail && e.detail.cik).find((x) => /^\d{1,10}$/.test(String(x || "")));
+          if (cik && !c.cik) c.cik = String(cik).replace(/^0+/, "");
+          c.briefs.push(watchFrom(w, b)); ok++;
+        } catch { c.briefs.push({ service: w.service, vertical: w.vertical, status: "unavailable", score: null, label: null, concern: false, trend: null, horizon: null, as_of: null, summary: null, events: [] }); }
       }
     }
+    for (const c of Object.values(companies)) if (!c.ticker) c.ticker = c.entity_id.toUpperCase();
     if (!ok) throw new Error("no PMIC company or pharma briefs");
     return { fetched_at: new Date(now()).toISOString(), briefs_asked: asked, briefs_ok: ok, companies: Object.values(companies).sort((a, b) => a.entity_id.localeCompare(b.entity_id)) };
   }

@@ -452,16 +452,18 @@ test("reference watch part: per-company PMIC briefs for every covered company, t
   const brief = (vertical, id) => ({
     status: "ok", score: vertical === "insider-activity" ? 10 : 70, label: vertical === "insider-activity" ? "unusually active" : (vertical === "public-attention" ? "spiking" : "quiet"), trend: "steady", horizon: "365d",
     summary: "s".repeat(900), inputs: [{ value: { as_of: "2026-11-20" } }, { value: { as_of: "2026-11-24" } }],
-    recent_events: Array.from({ length: 8 }, (_, i) => ({ event_type: "insider_form4", event_time: `2026-11-2${i}`, title: `4 filed ${i}`, source_url: "https://www.sec.gov/x", detail: { big: "x".repeat(500) } })),
+    recent_events: Array.from({ length: 8 }, (_, i) => ({ event_type: "insider_form4", event_time: `2026-11-2${i}`, title: `4 filed ${i}`, source_url: "https://www.sec.gov/x", detail: { cik: "0000078003", big: "x".repeat(500) } })),
     drivers: [{ big: "y".repeat(500) }],
   });
   const fetchImpl = async (url, init) => {
     const u = String(url);
     const body = JSON.parse(init.body);
     asked.push({ u, body });
-    if (u === "http://company/v1/entities") return new Response(JSON.stringify({ entities: [{ entity_id: "pfe", name: "Pfizer Inc.", ticker: "PFE", cik: "78003" }, { entity_id: "aapl", name: "Apple Inc.", ticker: "AAPL" }] }));
-    if (u === "http://pharma/v1/entities") return new Response(JSON.stringify({ entities: [{ entity_id: "pfe", name: "Pfizer Inc.", ticker: "PFE" }] }));
-    if (u.endsWith("/v1/brief")) return body.vertical === "settlement-fails" && body.entity_id === "aapl" ? new Response("{}", { status: 503 }) : new Response(JSON.stringify(brief(body.vertical, body.entity_id)));
+    const vlist = (ids, ents) => new Response(JSON.stringify({ verticals: [...ids.map((id) => ({ id, needs_entity_id: true, entities: ents })), { id: "drug-market", needs_entity_id: false }] }));
+    if (u === "http://company/v1/verticals") return vlist(["fundamentals", "filing-risk", "insider-activity", "public-attention", "settlement-fails"], ["pfe", "aapl"]);
+    if (u === "http://pharma/v1/verticals") return vlist(["company-safety", "clinical-pipeline"], ["pfe"]);
+    const ent = { pfe: { entity_id: "pfe", name: "Pfizer Inc.", ticker: "PFE" }, aapl: { entity_id: "aapl", name: "Apple Inc.", ticker: "AAPL" } }[body.entity_id];
+    if (u.endsWith("/v1/brief")) return body.vertical === "settlement-fails" && body.entity_id === "aapl" ? new Response("{}", { status: 503 }) : new Response(JSON.stringify({ ...brief(body.vertical, body.entity_id), entity: ent }));
     return new Response("{}", { status: 404 });
   };
   const t = Date.parse("2026-11-29T08:00:00Z");
@@ -474,6 +476,7 @@ test("reference watch part: per-company PMIC briefs for every covered company, t
   assert.strictEqual(w.briefs_asked, 10);
   assert.strictEqual(w.briefs_ok, 9);
   const pfe = w.companies.find((c) => c.entity_id === "pfe");
+  assert.deepStrictEqual([pfe.name, pfe.ticker, pfe.cik], ["Pfizer Inc.", "PFE", "78003"]);
   const ins = pfe.briefs.find((b) => b.vertical === "insider-activity");
   assert.strictEqual(ins.concern, true);
   assert.strictEqual(pfe.briefs.find((b) => b.vertical === "public-attention").concern, true);
@@ -496,7 +499,7 @@ test("reference: a bundle saved before the watch part existed is rebuilt at star
   let briefs = 0;
   const fetchImpl = async (url, init) => {
     const u = String(url);
-    if (u === "http://company/v1/entities") return new Response(JSON.stringify({ entities: [{ entity_id: "aapl", name: "Apple Inc.", ticker: "AAPL" }] }));
+    if (u === "http://company/v1/verticals") return new Response(JSON.stringify({ verticals: ["filing-risk", "insider-activity", "public-attention", "settlement-fails"].map((id) => ({ id, entities: ["aapl"] })) }));
     if (u.endsWith("/v1/brief")) { briefs++; return new Response(JSON.stringify({ status: "ok", score: 70, label: "quiet" })); }
     return new Response("{}", { status: 404 });
   };
