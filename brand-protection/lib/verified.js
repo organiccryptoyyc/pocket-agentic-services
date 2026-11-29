@@ -1,4 +1,4 @@
-// The shared `verified` block (pocket-agentic-envelope/1, docs/envelope/ in the repo) for brand-protection.
+// The shared `verified` block (pocket-agentic-envelope/2, docs/envelope/ in the repo) for brand-protection.
 // Additive: built from the report or evidence record the route already returns.
 //   scan, lookalikes: subject brand:bp:<brand_id>, linked to its official domains (agent-trust answers about them);
 //     findings are observations, not a verdict, so not_scored; each finding's sources live in /v1/brand/evidence.
@@ -16,6 +16,15 @@ const KINDS = {
   http: { publisher: "Homepage fetch (live)", tier: 2, what: "homepage" },
   ct: { publisher: "Certificate Transparency log", tier: 1, what: "certificate log entry" },
 };
+
+// v2: method, scope and limitations. refresh_after stays null: the scan cycle is set by the collector, not here.
+const NOT_FRAUD = "A lookalike domain is an observation, not a finding of fraud or infringement; detection depends on the candidate names generated and the lookups that answered.";
+const v2 = (route, version, scope, stale = null) => ({
+  method: { id: `brand-protection${route.replace("/v1/brand/", "-")}`, version },
+  freshness: { stale },
+  coverage: { scope },
+  limitations: [NOT_FRAUD],
+});
 
 function brandSubject(doc) {
   return {
@@ -41,8 +50,11 @@ const num = (x) => (typeof x === "number" ? x : 0);
 function forReport(route, out, version, nowMs) {
   const findings = out.findings_total;
   const high = (out.findings || []).filter((f) => f.risk_level === "high").length;
+  const c = out.coverage || {};
   return C.build({
     service: SERVICE, version, route, nowMs,
+    ...v2(route, version, `Lookalike domains of one brand's official domains (${out.scan_type || "unknown"} scan).`),
+    coverage: { scope: `Lookalike domains of one brand's official domains (${out.scan_type || "unknown"} scan).`, sources_unavailable: typeof c.dns_errors === "number" ? c.dns_errors : null },
     subject: brandSubject(out),
     as_of: out.as_of,
     assessment: C.notScored(`${findings} finding${findings === 1 ? "" : "s"}${high ? `, ${high} high risk in this page` : ""}`),
@@ -56,6 +68,8 @@ function forEvidence(out, version, nowMs) {
   const sources = out.sources || [];
   return C.build({
     service: SERVICE, version, route: "/v1/brand/evidence", nowMs,
+    ...v2("/v1/brand/evidence", version, "The stored lookups (DNS, registry, TLS, homepage, certificate log) for one lookalike domain."),
+    coverage: { scope: "The stored lookups (DNS, registry, TLS, homepage, certificate log) for one lookalike domain.", sources_unavailable: sources.filter((s) => !s.ok).length },
     subject: {
       kind: "domain", id: C.domainId(out.domain), name: out.domain,
       identifiers: { domain: out.domain, evidence_id: out.evidence_id },

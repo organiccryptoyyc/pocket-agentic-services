@@ -1,4 +1,4 @@
-// The shared `verified` block (pocket-agentic-envelope/1, docs/envelope/ in the repo) for agent-trust.
+// The shared `verified` block (pocket-agentic-envelope/2, docs/envelope/ in the repo) for agent-trust.
 // Additive: built from the response each route already returns. Each live lookup the route made (RDAP, DNS, the
 // TLS handshake, the screening list, the explorer or RPC) becomes one evidence item, retrieved when the answer was
 // computed (the cache time, not the response time).
@@ -15,6 +15,43 @@ const rdap = (d, at) => C.evidence({ source_ref: `rdap:${d}`, title: `RDAP regis
 const dns = (d, at) => C.evidence({ source_ref: `dns:${d}`, title: `DNS records for ${d} (MX, TXT, A, _dmarc)`, publisher: "Public DNS (live lookup)", retrieved_at: at, observation_time: at, source_tier: 1, rights_status: OK });
 const tls = (d, at) => C.evidence({ source_ref: `tls:${d}:443`, title: `TLS certificate presented by ${d}:443`, publisher: "TLS handshake (live)", url: `https://${d}/`, retrieved_at: at, observation_time: at, source_tier: 1, rights_status: OK });
 
+// v2 per route: the method, how long the answer is cached (refresh_after = as_of + cache time), scope and
+// limitations. Cache times are the ones server.js passes to cached().
+const NOT_PROOF = "A low score or a warning describes public signals; it is not proof of fraud or wrongdoing, and a high score is not a guarantee.";
+const V2 = {
+  "/v1/domain-trust": { cache_s: 3600, scope: "One domain: registration (RDAP) and DNS records. No connection to the site.", lim: [NOT_PROOF] },
+  "/v1/brand-verify": { cache_s: 900, scope: "One domain: the TLS certificate it presents and its registration, compared with the brand name given.", lim: [NOT_PROOF] },
+  "/v1/seller-trust": { cache_s: 900, scope: "One seller URL: registration, DNS and TLS of its host.", lim: [NOT_PROOF] },
+  "/v1/sanctions-check": { cache_s: 21600, scope: "One name or address searched as text in the U.S. Consolidated Screening List.", lim: ["No match is not a clearance: names are matched as text and wallets are not clustered."] },
+  "/v1/reputation": { cache_s: 300, scope: "One EVM address on one chain: on-chain history, verified source and ENS name.", lim: [NOT_PROOF] },
+  "/v1/preflight": { cache_s: null, scope: "Every check that applies to the one counterparty given (domain or URL, address and chain, name).", lim: [NOT_PROOF, "unknown never counts as pass; not_available checks are left out of the verdict."] },
+};
+const ACTION = {
+  pass: ["no_action", "No check failed or warned. Apply your own policy before acting."],
+  warn: ["review", "At least one check warned. Read the warning checks before acting."],
+  fail: ["escalate", "A check failed. Do not rely on this counterparty without a human review."],
+  unknown: ["review", "At least one check could not be completed, so this is not a pass. Retry or review."],
+};
+const SELLER = { trusted: "pass", proceed_with_caution: "warn", high_risk: "fail" };
+
+function v2Extras(route, out, at, version) {
+  const x = V2[route];
+  const decision = route === "/v1/preflight" ? out.verdict : route === "/v1/seller-trust" ? SELLER[out.recommendation] || null : null;
+  const a = decision && ACTION[decision];
+  const refresh = x.cache_s ? new Date(Date.parse(at) + x.cache_s * 1000).toISOString() : null;
+  const unavailable = route === "/v1/preflight" ? (out.checks || []).filter((c) => c.result === "unknown").length : null;
+  return {
+    decision,
+    extras: {
+      method: { id: `agent-trust${route.replace("/v1/", "-")}`, version },
+      freshness: { refresh_after: refresh, stale: out.cache ? !!out.cache.stale : null },
+      coverage: { scope: x.scope, sources_unavailable: unavailable },
+      limitations: x.lim,
+      recommended_action: a ? C.action(a[0], a[1]) : null,
+    },
+  };
+}
+
 function domainSubject(d) {
   return { kind: "domain", id: C.domainId(d), name: d, identifiers: { domain: d } };
 }
@@ -29,7 +66,9 @@ function domainGaps(r) {
 // out: the response the route already built (withMeta applied). Returns out plus `verified`.
 function withVerified(route, out, version, nowMs = Date.now()) {
   const at = new Date(nowMs - ((out.cache && out.cache.age_ms) || 0)).toISOString();
-  const base = { service: SERVICE, version, route, as_of: at, nowMs };
+  if (!V2[route]) return out;
+  const { decision, extras } = v2Extras(route, out, route === "/v1/preflight" && out.as_of ? out.as_of : at, version);
+  const base = { service: SERVICE, version, route, as_of: at, nowMs, ...extras };
   let v;
   if (route === "/v1/domain-trust") {
     v = C.build({ ...base, subject: domainSubject(out.domain),
@@ -42,7 +81,7 @@ function withVerified(route, out, version, nowMs = Date.now()) {
   } else if (route === "/v1/seller-trust") {
     const h = out.hostname;
     v = C.build({ ...base, subject: { ...domainSubject(h), identifiers: { domain: h, url: out.url } },
-      assessment: C.assessment({ status: "ok", native_status: out.recommendation, score: out.seller_trust_score, scale: C.SCALE_0_100, label: out.recommendation }),
+      assessment: C.assessment({ status: "ok", native_status: out.recommendation, score: out.seller_trust_score, scale: C.SCALE_0_100, label: out.recommendation, decision }),
       evidence: [rdap(h, at), dns(h, at), tls(h, at)],
       gaps: domainGaps({ certificate: out.certificate_trust && out.certificate_trust.certificate }) });
   } else if (route === "/v1/sanctions-check") {
@@ -92,7 +131,7 @@ function withVerified(route, out, version, nowMs = Date.now()) {
       .map((c) => C.gap(c.id, c.summary, c.result === "unknown" ? "the verdict cannot be pass while this check is unknown" : "left out of the verdict"));
     if (s.address) gaps.push(C.gap("sanctions_address_scope", "exact-address match on the OFAC SDN list; no wallet clustering", "funds one hop away from a listed wallet are not flagged"));
     v = C.build({ ...base, as_of: out.as_of, subject,
-      assessment: C.assessment({ status: out.verdict === "unknown" ? "insufficient_data" : "ok", native_status: out.verdict, label: out.verdict }),
+      assessment: C.assessment({ status: out.verdict === "unknown" ? "insufficient_data" : "ok", native_status: out.verdict, label: out.verdict, decision }),
       evidence: ev, gaps });
   } else {
     return out;

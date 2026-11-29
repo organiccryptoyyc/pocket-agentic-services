@@ -726,6 +726,9 @@ test("token risk: covered, not_covered (queued) and out_of_scope tokens; bad inp
   assert.equal(r.json.verified.route, "/v1/token-risk");
   const single = await call("pmic-crypto-signals", "POST", "/v1/token-risk", { tokens: [{ chain: "base", address: "0x" + "b1".repeat(20) }] });
   assert.equal(single.json.verified.subject.kind, "asset");
+  assert.deepEqual(validate(schema, single.json.verified), [], "one-token block (asset subject) is schema-valid (v2 adds asset)");
+  assert.equal(single.json.verified.method.id, "pmic-crypto-token-risk");
+  assert.ok(single.json.verified.limitations.length >= 2);
   assert.equal(single.json.verified.assessment.label, "high");
   // The uncovered token is now in the hub's queue for the Pi's next run.
   const q = dbLib.open({ dataDir: HUB_DIR });

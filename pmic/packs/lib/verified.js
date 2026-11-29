@@ -1,4 +1,4 @@
-// The shared `verified` block (pocket-agentic-envelope/1, docs/envelope/ in the repo) for the PMIC packs.
+// The shared `verified` block (pocket-agentic-envelope/2, docs/envelope/ in the repo) for the PMIC packs.
 // Additive: built from the answer the route already returns, plus two hub lookups the pack already caches
 // (entities for the company's SEC CIK, sources for publisher names and tiers).
 //   brief:    a company brief is about the company (company:sec-cik:<cik>, else company:pmic:<id>); every other
@@ -21,6 +21,21 @@ const GAP_FLAGS = {
   stale_data: ["at least one input is older than its usual release cycle", "may not reflect the latest release"],
   cross_source_mismatch: ["an input disagrees with its cross-check source", "read that input with care"],
   single_source: ["no second source to cross-check", "not independently confirmed"],
+};
+
+// v2: method, scope, limitations; stale only from the brief's own stale_data flags (null where nothing is checked).
+const SIGNAL = "A PMIC score summarizes public data series against the vertical's own labels; it is not a forecast, and a high score can mean calm or heating depending on the vertical.";
+const FACTS = "Lists dated public records as published; it does not judge them.";
+const v2 = (ctx, route, method, scope, lims, stale = null) => ({
+  method: { id: method, version: ctx.version },
+  freshness: { stale },
+  coverage: { scope },
+  limitations: lims,
+});
+const briefStale = (out) => {
+  if ((out.risk_flags || []).includes("stale_data")) return true;
+  if ((out.inputs || []).some((m) => (m.risk_flags || []).includes("stale_data"))) return true;
+  return (out.inputs || []).length ? false : null;
 };
 
 const packTopic = (pack) => `pmic-${String(pack.service_id).replace(/^pmic-/, "").replace(/-signals$/, "")}`;
@@ -100,6 +115,7 @@ function forBrief(out, ctx, nowMs = Date.now()) {
   const subject = out.entity && out.entity.entity_id ? companySubject(out.entity, ctx.cik) : topicSubject(ctx.pack, out.vertical, out.title, ctx.countries);
   return C.build({
     service: ctx.pack.service_id, version: ctx.version, route: "/v1/brief", nowMs,
+    ...v2(ctx, "/v1/brief", `${ctx.pack.service_id}:${out.vertical}`, `One brief (${out.vertical}${out.horizon ? `, ${out.horizon}` : ""}) of ${ctx.pack.service_id}.`, [SIGNAL], briefStale(out)),
     subject, as_of: asOfBrief(out),
     assessment: briefAssessment(out),
     evidence: briefEvidence(out, ctx.sources), moreRoute: "/v1/catalog",
@@ -112,6 +128,7 @@ function forOverview(out, ctx, nowMs = Date.now()) {
   const thin = (out.briefs || []).filter((b) => b.status !== "ok").map((b) => C.gap(`briefs.${b.vertical}`, `${b.status}: not enough current data to score this brief`, "no score for it in this overview"));
   return C.build({
     service: ctx.pack.service_id, version: ctx.version, route: "/v1/overview", nowMs,
+    ...v2(ctx, "/v1/overview", null, `Every brief of ${ctx.pack.service_id} at once, without their inputs.`, [SIGNAL]),
     subject, as_of: null,
     assessment: C.notScored(`${out.count} brief${out.count === 1 ? "" : "s"}`),
     evidence: [],
@@ -125,6 +142,7 @@ function forEvents(out, ctx, nowMs = Date.now()) {
   const subject = ctx.entity ? companySubject(ctx.entity, ctx.cik) : topicSubject(ctx.pack, "events", `${ctx.pack.service_id} events`, null);
   return C.build({
     service: ctx.pack.service_id, version: ctx.version, route: "/v1/events", nowMs,
+    ...v2(ctx, "/v1/events", null, `Dated events from ${ctx.pack.service_id}'s public sources.`, [FACTS]),
     subject, as_of: C.newest(events.map((e) => e.event_time)),
     assessment: C.notScored(`${events.length} event${events.length === 1 ? "" : "s"}`),
     evidence: events.filter((e) => e.source_url).map((e) => {
@@ -140,6 +158,7 @@ function forAddress(out, ctx, nowMs = Date.now()) {
   const evm = out.type === "evm" && /^0x[0-9a-fA-F]{40}$/.test(a);
   return C.build({
     service: ctx.pack.service_id, version: ctx.version, route: "/v1/tools/address", nowMs,
+    ...v2(ctx, "/v1/tools/address", null, "The format of one address string; no on-chain read.", ["A valid format says nothing about who controls the address or whether it is safe."]),
     subject: { kind: "wallet", id: evm ? C.id("wallet", "evm-address", a.toLowerCase()) : C.id("wallet", String(out.type || "unknown").replace(/_/g, "-"), a), name: null, identifiers: { address: a, format: String(out.type || "unknown") } },
     as_of: null,
     assessment: C.notScored(out.valid ? "valid format" : "invalid format"),
@@ -160,6 +179,8 @@ function forEvidencePacket(out, ctx, nowMs = Date.now()) {
   if (out.complete === false && !gaps.length) gaps.push(C.gap("window", "the hub list limit was reached before the start of the window", "older items may be missing", "narrow the window or pass kinds"));
   return C.build({
     service: ctx.pack.service_id, version: ctx.version, route: "/v1/evidence-packet", nowMs,
+    ...v2(ctx, "/v1/evidence-packet", null, "Dated, cited regulatory and public events for one entity in one window.", [FACTS]),
+    coverage: { scope: "Dated, cited regulatory and public events for one entity in one window.", sources_unavailable: (out.coverage || []).filter((c) => c.status === "stale" || c.status === "failed").length },
     subject, as_of: C.newest(items.map((i) => i.date)),
     assessment: C.notScored(`${out.items_total} item${out.items_total === 1 ? "" : "s"}${out.window ? `, ${out.window.from} to ${out.window.to}` : ""}`),
     evidence: items.filter((i) => i.url).map((i) => {
@@ -188,6 +209,7 @@ function forTokenRisk(out, ctx, nowMs = Date.now()) {
   }
   return C.build({
     service: ctx.pack.service_id, version: ctx.version, route: "/v1/token-risk", nowMs,
+    ...v2(ctx, "/v1/token-risk", "pmic-crypto-token-risk", "Control and exit risk of the tokens asked for, from on-chain reads at a stated block.", ["Control facts (admin, owner, mint rights) describe what a key can do, not what it will do."]),
     subject, as_of: C.newest(covered.map((r) => r.observed_at)),
     assessment: one ? C.assessment({ status: "ok", native_status: one.verdict, label: one.verdict }) : C.notScored(`${covered.length} of ${rows.length} tokens covered`),
     evidence: covered.map((r) => C.evidence({ source_ref: `onchain:${r.asset}@${r.block}`, title: `${r.symbol || r.asset}: on-chain reads at block ${r.block}`,

@@ -263,6 +263,24 @@ async function main() {
     assert.strictEqual(v.service_version, require("../package.json").version);
     assert.ok(v.evidence.length >= 1, `${route}: evidence listed`);
   }
+  // 2.0.0: envelope v2 fields.
+  for (const r of [dt, st, sc, ethRep, pfClean, pfListed, coPf]) {
+    const v = r.body.verified;
+    assert.strictEqual(v.schema, "pocket-agentic-envelope/2");
+    assert.ok(v.method.id.startsWith("agent-trust-"), "method id");
+    assert.ok(v.limitations.length >= 2, "family + route limitations");
+    assert.ok(v.coverage.scope, "scope");
+  }
+  for (const r of [pfClean, pfListed, coPf]) {
+    assert.strictEqual(r.body.verified.assessment.decision, r.body.verdict);
+    assert.strictEqual(r.body.verified.recommended_action.authorizes_execution, false);
+    assert.strictEqual(r.body.verified.coverage.sources_unavailable, r.body.checks.filter((c) => c.result === "unknown").length);
+  }
+  assert.strictEqual(pfListed.body.verified.recommended_action.code, "escalate");
+  assert.strictEqual(st.body.verified.assessment.decision, { trusted: "pass", proceed_with_caution: "warn", high_risk: "fail" }[st.body.recommendation]);
+  assert.strictEqual(dt.body.verified.assessment.decision, null);
+  assert.strictEqual(dt.body.verified.recommended_action, null);
+  assert.ok(dt.body.verified.freshness.refresh_after, "domain-trust refresh_after from its 1 h cache");
   assert.strictEqual(dt.body.verified.subject.id, "domain:dns:example.com");
   assert.strictEqual(dt.body.verified.assessment.score, dt.body.trust_score);
   assert.strictEqual(st.body.verified.assessment.label, st.body.recommendation);

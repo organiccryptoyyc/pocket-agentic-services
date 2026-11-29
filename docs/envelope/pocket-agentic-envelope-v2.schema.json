@@ -269,8 +269,8 @@
     },
     "subject_id": {
       "type": "string",
-      "pattern": "^(protocol|company|drug|brand|domain|wallet|market|topic|jurisdiction|network_actor|transaction):[a-z0-9][a-z0-9._-]*:[^\\s]+$",
-      "description": "<kind>:<namespace>:<value>. Lowercase kind and namespace; the value keeps the case its namespace defines (CAIP-10 addresses, SEC CIKs with leading zeros). v2 adds `transaction:<caip2>:<sha256 of the canonical call>` for a proposed on-chain action."
+      "pattern": "^(protocol|company|drug|brand|domain|wallet|market|topic|jurisdiction|network_actor|asset|transaction):[a-z0-9][a-z0-9._-]*:[^\\s]+$",
+      "description": "<kind>:<namespace>:<value>. Lowercase kind and namespace; the value keeps the case its namespace defines (CAIP-10 addresses, SEC CIKs with leading zeros). v2 adds `transaction:<caip2>:<sha256 of the canonical call>` for a proposed on-chain action. v2 also adds `asset:caip19:<eip155:chain/erc20:address>` for a token (pmic-crypto token-risk)."
     },
     "subject": {
       "type": "object",
@@ -295,6 +295,7 @@
             "topic",
             "jurisdiction",
             "network_actor",
+            "asset",
             "transaction"
           ]
         },
