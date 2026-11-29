@@ -3,6 +3,31 @@
 Status: **step 1 done (spec and mapping, owner decisions 2026-11-11); step 2 (dossier pilot, 1.7.0) built, Beta next.** Nothing here is deployed, and no service response
 changes until a service's own Beta release adds the field (see [Rollout](#rollout)).
 
+## Version 2 (`pocket-agentic-envelope/2`, built 2026-11-29, not deployed)
+
+From the 2026-11-29 project review: every v1 field stays as it is, and seven fields are added so an agent can tell
+**risk, confidence, coverage, freshness and attestation validity apart** (they are never combined into one number)
+and can never mistake an assessment for permission. Schema: [`pocket-agentic-envelope-v2.schema.json`](pocket-agentic-envelope-v2.schema.json);
+the shared builder [`verified-core.js`](verified-core.js) now emits v2; `validate.mjs` checks either version by the
+block's `schema` value.
+
+| Field | What | Who fills it |
+|---|---|---|
+| `request_id` | `req_<uuid v4>`, new on every response (a cached answer gets a new one) | core |
+| `method` | `{id, version}` of the methodology behind the assessment (null on fact-only routes) | service |
+| `assessment.decision` | `pass` / `warn` / `fail` / `unknown` / null. Only where the service decides (agent-trust preflight, seller-trust); unknown never counts as pass | service |
+| `freshness` | `oldest_observation`, `newest_observation` (from the evidence times), `refresh_after` (from the service's update cycle), `stale` (true only when the service itself flags an input) | core + service |
+| `coverage` | `sources_cited` (evidence items before the 50 cap), `sources_unavailable` (null when not counted), `scope` | core + service |
+| `limitations` | At least one line. The first is always the family line: informational only, not authorization to sign, pay or execute, not advice | core + service |
+| `recommended_action` | `{code: no_action|review|recheck_later|escalate, text, authorizes_execution: false}` or null; `authorizes_execution` is `false` by schema | service |
+
+v2 also adds the subject kind `transaction` (`transaction:<caip2>:<sha256 of the canonical call>`) and the link
+relations `target_contract`, `token`, `sender`, `recipient`, `spender`, for the action-preflight Gateway.
+
+**Rollout:** all services in one batch (Beta, owner review, MainNet), because each vendors the same core and the
+portal descriptors change their schema enum from `/1` to `/2` (PNF note). Plan:
+`Downloads/PMIC-verified-layer-deployment/Agent-intelligence-30-day-plan.md`.
+
 ## What it is
 
 Every service in this repo answers a different question, but every answer has the same four parts:

@@ -1,14 +1,21 @@
-// Validates envelope JSON files against pocket-agentic-envelope-v1.schema.json.
+// Validates envelope JSON files against pocket-agentic-envelope-v1 or -v2 .schema.json (picked by the `schema` field).
 // No dependencies: implements only the JSON Schema keywords that schema uses
 // (type, const, enum, pattern, minLength, minimum, maximum, maxItems, required,
-// properties, additionalProperties, items, oneOf, $ref to #/$defs).
+// minItems, properties, additionalProperties, items, oneOf, $ref to #/$defs).
 // Usage: node docs/envelope/validate.mjs [file.json ...]   (default: examples/*.json)
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const schema = JSON.parse(readFileSync(join(here, "pocket-agentic-envelope-v1.schema.json"), "utf8"));
+const load = (f) => JSON.parse(readFileSync(join(here, f), "utf8"));
+export const schemas = {
+  "pocket-agentic-envelope/1": load("pocket-agentic-envelope-v1.schema.json"),
+  "pocket-agentic-envelope/2": load("pocket-agentic-envelope-v2.schema.json"),
+};
+const schema = schemas["pocket-agentic-envelope/1"];
+// The schema an envelope claims (v1 when it claims none we know, so a wrong const is still reported).
+export const schemaFor = (env) => schemas[env && env.schema] || schema;
 
 const typeOf = (v) =>
   v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v;
@@ -17,13 +24,13 @@ const typeOk = (want, v) => {
   return [].concat(want).some((w) => w === t || (w === "number" && t === "integer"));
 };
 
-export function validate(node, value, path = "$", errors = []) {
+export function validate(node, value, path = "$", errors = [], root = node) {
   if (node.$ref) {
     const name = node.$ref.replace("#/$defs/", "");
-    return validate(schema.$defs[name], value, path, errors);
+    return validate(root.$defs[name], value, path, errors, root);
   }
   if (node.oneOf) {
-    const passing = node.oneOf.filter((n) => validate(n, value, path, []).length === 0);
+    const passing = node.oneOf.filter((n) => validate(n, value, path, [], root).length === 0);
     if (passing.length !== 1) errors.push(`${path}: matches ${passing.length} of oneOf (needs exactly 1)`);
     return errors;
   }
@@ -43,15 +50,16 @@ export function validate(node, value, path = "$", errors = []) {
   }
   if (Array.isArray(value)) {
     if ("maxItems" in node && value.length > node.maxItems) errors.push(`${path}: more than ${node.maxItems} items`);
-    if (node.items) value.forEach((v, i) => validate(node.items, v, `${path}[${i}]`, errors));
+    if ("minItems" in node && value.length < node.minItems) errors.push(`${path}: fewer than ${node.minItems} items`);
+    if (node.items) value.forEach((v, i) => validate(node.items, v, `${path}[${i}]`, errors, root));
   }
   if (typeOf(value) === "object") {
     for (const k of node.required || []) if (!(k in value)) errors.push(`${path}: missing ${k}`);
     const props = node.properties || {};
     for (const [k, v] of Object.entries(value)) {
-      if (props[k]) validate(props[k], v, `${path}.${k}`, errors);
+      if (props[k]) validate(props[k], v, `${path}.${k}`, errors, root);
       else if (node.additionalProperties === false) errors.push(`${path}: unexpected field ${k}`);
-      else if (typeof node.additionalProperties === "object") validate(node.additionalProperties, v, `${path}.${k}`, errors);
+      else if (typeof node.additionalProperties === "object") validate(node.additionalProperties, v, `${path}.${k}`, errors, root);
     }
   }
   return errors;
@@ -64,7 +72,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     : readdirSync(join(here, "examples")).filter((f) => f.endsWith(".json")).map((f) => join(here, "examples", f));
   let bad = 0;
   for (const f of files) {
-    const errs = validate(schema, JSON.parse(readFileSync(f, "utf8")));
+    const env = JSON.parse(readFileSync(f, "utf8"));
+    const errs = validate(schemaFor(env), env);
     console.log(`${errs.length ? "FAIL" : "ok  "} ${f.split(/[\\/]/).pop()}${errs.length ? "\n  " + errs.join("\n  ") : ""}`);
     if (errs.length) bad++;
   }
