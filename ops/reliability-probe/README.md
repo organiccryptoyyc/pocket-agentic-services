@@ -33,7 +33,23 @@ them. `version` stays `null` until a relay answers. No token is sent to any side
 Failure modes: `timeout`, `dns`, `tls`, `refused`, `reset`, `network`, `http_5xx`, `unexpected_status`,
 `unexpected_body`; relays add `relay_error`, `relay_tool_missing`.
 
-## Weekly paid relay (designed, switched off)
+## Weekly paid relay: live from the PC (owner decision 2026-11-30)
+
+The test-app keys live in Pocket Service Manager (PSM) on the owner's PC, so the weekly relay runs there and the Pi only
+files the results:
+
+1. Windows Task Scheduler runs `pc/weekly-relay.ps1` every Monday 10:00 UTC-6 (16:00 UTC) from its install folder
+   (`probe.py`, `targets.json`, `pc/pc_relay.py`, `pc/weekly-relay.ps1` and a `relay.json` made from
+   `pc/relay.pc.example.json`).
+2. If PSM is not open the week is skipped and logged; those pairs stay "not probed", never "failed".
+3. `probe.py relay-collect` makes one `GET /v1/version` relay per pair named in `relay.json`, through PSM
+   (`pc_relay.py`; PSM signs, nothing reads or prints a key), and writes the records to a file.
+4. The file is copied to the Pi's `~/reliability-probe-data/inbox/`. The next 5-minute run files it exactly like a
+   Pi-side relay (day log, `state/last_relay.json`, incidents) and moves it to `inbox/done/` (or `inbox/rejected/`
+   if any record is malformed). Latency includes the PSM round trip, so it is an availability check, not a speed
+   measurement.
+
+### Pi-side relay (alternative, switched off)
 
 `probe.py relay` (timer `reliability-relay.timer`, Mondays 15:20 UTC = 09:20 UTC-6) makes one relay per service per
 network, **only** if `relay.json` exists, has `"enabled": true`, and names a test app for that pair. Plain Python can't

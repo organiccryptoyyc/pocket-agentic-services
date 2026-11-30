@@ -396,6 +396,13 @@ def load_relay_config(path):
 
 
 def run_relays(targets, data_dir, relay_config_path, now, runner=subprocess.run):
+    records = collect_relays(targets, relay_config_path, now, runner)
+    store_relays(targets, data_dir, records, now)
+    return records
+
+
+def collect_relays(targets, relay_config_path, now, runner=subprocess.run):
+    """Makes the paid relays and returns the records; writes nothing (the PC side of the weekly relay)."""
     cfg, problem = load_relay_config(relay_config_path)
     if problem:
         print("relay: " + problem)
@@ -441,9 +448,17 @@ def run_relays(targets, data_dir, relay_config_path, now, runner=subprocess.run)
                 rec["failure"] = "relay_tool_missing"
                 rec["detail"] = redact(e)
             records.append(rec)
+    return records
+
+
+def store_relays(targets, data_dir, records, now):
+    """Files relay records: day log (by each record's own date), last_relay.json, incidents."""
     if records:
-        append_lines(os.path.join(data_dir, "jsonl", now.strftime("%Y-%m-%d") + ".jsonl"),
-                     [json.dumps(r, sort_keys=True) for r in records])
+        by_day = {}
+        for r in records:
+            by_day.setdefault(r["ts"][:10], []).append(json.dumps(r, sort_keys=True))
+        for day, lines in sorted(by_day.items()):
+            append_lines(os.path.join(data_dir, "jsonl", day + ".jsonl"), lines)
         last = read_json(os.path.join(data_dir, "state", "last_relay.json"), {})
         for r in records:
             prev = last.get("%s|%s" % (r["network"], r["target"]), {})
@@ -452,14 +467,44 @@ def run_relays(targets, data_dir, relay_config_path, now, runner=subprocess.run)
                 "version": r["version"] or prev.get("version"), "app": r["app"]}
         write_json(os.path.join(data_dir, "state", "last_relay.json"), last)
         update_incidents(targets, data_dir, records, now)
-    return records
+
+
+RELAY_FIELDS = {"ts", "network", "target", "kind", "url", "app", "http_status", "latency_ms", "ok", "failure", "version"}
+
+
+def valid_relay_record(r, targets):
+    """Inbox files come from the PC over scp: accept only well-formed relay records for known pairs."""
+    ids = {s["service_id"] for s in targets["services"]}
+    return (isinstance(r, dict) and RELAY_FIELDS <= set(r) and r["kind"] == "relay" and r["network"] in targets["networks"]
+            and r["target"] in ids and isinstance(r["ok"], bool) and isinstance(r["ts"], str)
+            and re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", r["ts"]) is not None)
+
+
+def ingest_inbox(targets, data_dir, now):
+    """Files relay results the PC dropped in <data>/inbox (weekly paid relay made through PSM on the PC).
+    Each file is a JSON list of relay records; it is moved to inbox/done (or inbox/rejected) afterwards."""
+    inbox = os.path.join(data_dir, "inbox")
+    taken = []
+    for path in sorted(glob.glob(os.path.join(inbox, "*.json"))):
+        doc = read_json(path, None)
+        good = [r for r in doc if valid_relay_record(r, targets)] if isinstance(doc, list) else []
+        dest = "done" if doc is not None and isinstance(doc, list) and len(good) == len(doc) else "rejected"
+        if dest == "done":
+            for r in good:
+                r["source"] = "pc-psm"
+            store_relays(targets, data_dir, good, now)
+            taken.extend(good)
+        os.makedirs(os.path.join(inbox, dest), exist_ok=True)
+        os.replace(path, os.path.join(inbox, dest, os.path.basename(path)))
+    return taken
 
 
 # ---------- CLI ----------
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=["run", "relay", "summarize"])
+    ap.add_argument("command", choices=["run", "relay", "relay-collect", "summarize"])
+    ap.add_argument("--out", help="relay-collect: where to write the records (JSON list)")
     ap.add_argument("--targets", default=DEFAULT_TARGETS)
     ap.add_argument("--data-dir", default=os.environ.get("RELIABILITY_DATA_DIR", DEFAULT_DATA_DIR))
     ap.add_argument("--relay-config", default=DEFAULT_RELAY_CONFIG)
@@ -470,7 +515,18 @@ def main(argv=None):
         return 2
     now = dt.datetime.now(UTC).replace(microsecond=0)
     t0 = time.monotonic()
+    if args.command == "relay-collect":
+        recs = collect_relays(targets, args.relay_config, now)
+        if not args.out:
+            print("relay-collect needs --out", file=sys.stderr)
+            return 2
+        write_json(args.out, recs)
+        print("relay-collect %s: %d relays, %d failed" % (iso(now), len(recs), len([r for r in recs if not r["ok"]])))
+        return 0
     if args.command == "run":
+        got = ingest_inbox(targets, args.data_dir, now)
+        if got:
+            print("inbox: filed %d relay records from the PC" % len(got))
         recs = run_round(targets, args.data_dir, now)
         bad = [r for r in recs if not r["ok"]]
         print("run %s: %d checks, %d failed%s" % (iso(now), len(recs), len(bad),

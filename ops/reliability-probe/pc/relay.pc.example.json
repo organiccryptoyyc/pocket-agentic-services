@@ -1,0 +1,10 @@
+{
+  "_readme": "PC side of the weekly paid relay. Copy to relay.json next to weekly-relay.ps1 (relay.json is gitignored). The command runs from that folder (Task Scheduler 'Start in'); pc_relay.py asks Pocket Service Manager to sign each relay with the named PSM test app. Names only: no keys. apps maps network -> service_id -> PSM wallet name; a pair with no app stays not probed.",
+  "enabled": true,
+  "timeout_s": 150,
+  "command": ["python", "-I", "pc_relay.py", "{network}", "{app}", "{service_id}", "{method}", "{path}"],
+  "apps": {
+    "beta": {"agent-trust": "<psm wallet name>"},
+    "main": {}
+  }
+}

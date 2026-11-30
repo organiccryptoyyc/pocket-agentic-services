@@ -312,3 +312,61 @@ class TestCli(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PcRelayInboxTests(unittest.TestCase):
+    """2026-11-30: the weekly paid relay runs on the PC (PSM signs); the Pi files the records from its inbox."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.targets = TARGETS
+        self.now = probe.dt.datetime(2026, 12, 7, 15, 0, 0, tzinfo=probe.UTC)
+
+    def rec(self, **kw):
+        r = {"ts": "2026-12-07T14:00:00Z", "network": "beta", "target": "agent-trust", "kind": "relay", "url": "relay:GET /v1/version",
+             "app": "test-app", "http_status": None, "latency_ms": 900, "ok": True, "failure": None, "version": "1.9.0"}
+        r.update(kw)
+        return r
+
+    def drop(self, name, doc):
+        os.makedirs(os.path.join(self.dir, "inbox"), exist_ok=True)
+        with open(os.path.join(self.dir, "inbox", name), "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+
+    def test_collect_writes_nothing(self):
+        cfg = os.path.join(self.dir, "relay.json")
+        with open(cfg, "w", encoding="utf-8") as f:
+            json.dump({"enabled": True, "command": ["x", "{network}", "{app}", "{service_id}", "{method}", "{path}"], "apps": {"beta": {"agent-trust": "app1"}}}, f)
+        fake = lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout='{"service":"agent-trust","version":"1.9.0"}', stderr="")
+        recs = probe.collect_relays(self.targets, cfg, self.now, runner=fake)
+        self.assertEqual(len(recs), 1)
+        self.assertTrue(recs[0]["ok"])
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "state")))
+
+    def test_inbox_files_good_records_and_moves_the_file(self):
+        self.drop("relay-1.json", [self.rec(), self.rec(network="main", ok=False, failure="relay_error", version=None)])
+        got = probe.ingest_inbox(self.targets, self.dir, self.now)
+        self.assertEqual(len(got), 2)
+        last = probe.read_json(os.path.join(self.dir, "state", "last_relay.json"), {})
+        self.assertTrue(last["beta|agent-trust"]["ok"])
+        self.assertFalse(last["main|agent-trust"]["ok"])
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "inbox", "done", "relay-1.json")))
+        lines = open(os.path.join(self.dir, "jsonl", "2026-12-07.jsonl"), encoding="utf-8").read().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(json.loads(lines[0])["source"], "pc-psm")
+
+    def test_inbox_rejects_a_file_with_any_bad_record(self):
+        self.drop("relay-2.json", [self.rec(), self.rec(target="not-a-service")])
+        self.drop("relay-3.json", {"not": "a list"})
+        self.assertEqual(probe.ingest_inbox(self.targets, self.dir, self.now), [])
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "inbox", "rejected", "relay-2.json")))
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "inbox", "rejected", "relay-3.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "state", "last_relay.json")))
+
+    def test_relayed_pair_counts_as_probed_in_the_summary(self):
+        self.drop("relay-4.json", [self.rec()])
+        probe.ingest_inbox(self.targets, self.dir, self.now)
+        probe.summarize(self.targets, self.dir, self.now)
+        st = probe.read_json(os.path.join(self.dir, "status.json"), {})
+        self.assertEqual(st["services"]["agent-trust"]["beta"]["health"], "relay")
+        self.assertFalse(any(n["service_id"] == "agent-trust" and n["network"] == "beta" for n in st["not_probed"]))
