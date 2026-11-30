@@ -1,0 +1,27 @@
+{
+  "name": "pocket-agent-intel-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for organiccryptoyyc's Pocket Network services: action preflight before an agent signs, counterparty preflight, and the workflow recipes, paid per call in USDC on Base through the Pocket Agentic Portal (x402).",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "pocket-agent-intel-mcp": "src/bin.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@x402/evm": "2.31.0",
+    "@x402/fetch": "2.31.0",
+    "viem": "2.57.20",
+    "zod": "4.6.7"
+  }
+}

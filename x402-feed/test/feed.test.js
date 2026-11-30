@@ -15,6 +15,11 @@ test("only allowlisted service routes are forwarded", () => {
   assert.ok(!("pocket-confidential" in ROUTES) && !("pmic-hub" in ROUTES));
 });
 
+test("agent-trust action-preflight is forwarded (2026-11-30); signing-key and other GETs are not", () => {
+  assert.deepEqual(parseTarget("/v1/agent-trust/action-preflight"), { service: "agent-trust", path: "action-preflight" });
+  assert.equal(parseTarget("/v1/agent-trust/signing-key"), null);
+});
+
 test("Beta reads Beta backends", () => {
   assert.equal(backendHost("agent-trust"), "agent-trust-beta-backend");
 });

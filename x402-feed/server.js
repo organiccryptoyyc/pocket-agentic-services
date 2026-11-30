@@ -12,7 +12,7 @@
 const http = require("http");
 const crypto = require("crypto");
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const NETWORK = process.env.FEED_NETWORK === "main" ? "main" : "beta";
 const SUFFIX = NETWORK === "main" ? "" : "-beta";
 const TOKEN = process.env.FEED_TOKEN || "";
@@ -29,7 +29,7 @@ const ROUTES = {
   "treasury-capital-score": ["tcs6/score", "tcs6/entities"],
   "capital-integrity-dossier": ["dossier/plan", "dossier/section", "dossier/entities", "dossier/availability"],
   "brand-protection": ["brand/scan", "brand/lookalikes", "brand/evidence"], // brand/photo held until Nodle replies
-  "agent-trust": ["domain-trust", "brand-verify", "seller-trust", "sanctions-check", "reputation", "preflight"],
+  "agent-trust": ["domain-trust", "brand-verify", "seller-trust", "sanctions-check", "reputation", "preflight", "action-preflight"], // action-preflight 2026-11-30
   "prediction-market-intel": ["top-markets", "market-momentum", "rotation-diff", "market-quality"],
   "pmic-company-signals": [...PMIC_COMMON, "events", "evidence-packet"],
   "pmic-pharma-signals": [...PMIC_COMMON, "events", "evidence-packet"],

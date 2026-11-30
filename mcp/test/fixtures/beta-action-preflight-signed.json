@@ -1,0 +1,430 @@
+{
+ "service": "agent-trust",
+ "fetched_at": "2026-11-30T04:47:30.952Z",
+ "transaction": {
+  "chain": "eth",
+  "chain_id": 1,
+  "from": "0x000000000000000000000000000000000000dead",
+  "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  "value": "0",
+  "data_bytes": 68,
+  "call_hash": "sha256:603d8c6980c9b2717335628d39a035adf35a84fbfe8625d0895912f907967136"
+ },
+ "decoded": {
+  "kind": "erc20_transfer",
+  "selector": "0xa9059cbb",
+  "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  "recognized": true,
+  "recipient": "0x2222222222222222222222222222222222222222",
+  "amount": "1000000",
+  "unlimited": false
+ },
+ "intent": {
+  "action": "transfer",
+  "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  "recipient": "0x2222222222222222222222222222222222222222",
+  "spender": null,
+  "amount": "1000000",
+  "contract": null
+ },
+ "mandate": {
+  "status": "outside",
+  "policy_id": "0xabababababababababababababababababababababababababababababababab",
+  "mandate_hash": "sha256:aecc7568aada0a63f31a84e25e5ab382c4c6b65110796ee727ce3de25dc6fd0f",
+  "basis": "the decoded call and the simulated flows",
+  "rules": [
+   {
+    "rule": "valid_window",
+    "result": "inside",
+    "detail": "the mandate is valid now"
+   },
+   {
+    "rule": "agent",
+    "result": "inside",
+    "detail": "the sender is the mandated agent"
+   },
+   {
+    "rule": "action",
+    "result": "inside",
+    "detail": "erc20 transfer is an allowed action (transfer)"
+   },
+   {
+    "rule": "allowed_contracts",
+    "result": "inside",
+    "detail": "the target 0xa0b8...eb48 is an allowed contract"
+   },
+   {
+    "rule": "allowed_recipients",
+    "result": "outside",
+    "detail": "sends to or approves addresses outside the mandate: 0x2222...2222 (judged on the decoded call and the simulated flows)",
+    "erc8196_error": "PolicyViolation"
+   },
+   {
+    "rule": "max_token_amount:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "result": "inside",
+    "detail": "within 5000000 of 0xa0b8...eb48 (judged on the decoded call and the simulated flows)"
+   }
+  ],
+  "onchain": null,
+  "violations": [
+   {
+    "rule": "allowed_recipients",
+    "erc8196_error": "PolicyViolation",
+    "detail": "sends to or approves addresses outside the mandate: 0x2222...2222 (judged on the decoded call and the simulated flows)"
+   }
+  ],
+  "enforcement": "Checked, not enforced: the wallet or a policy contract (e.g. ERC-8196) must enforce the mandate."
+ },
+ "components": [
+  {
+   "component": "token_risk",
+   "service": "pmic-crypto-signals",
+   "route": "/v1/token-risk",
+   "verified": {
+    "schema": "pocket-agentic-envelope/2",
+    "request_id": "req_ea5b38a1-3a13-468b-8e16-fe61858fbebf",
+    "service": "pmic-crypto-signals",
+    "service_version": "0.6.0",
+    "route": "/v1/token-risk",
+    "method": {
+     "id": "pmic-crypto-token-risk",
+     "version": "0.6.0"
+    },
+    "subject": {
+     "kind": "asset",
+     "id": "asset:caip19:eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "name": "USDC",
+     "identifiers": {
+      "chain": "ethereum",
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+     },
+     "links": []
+    },
+    "as_of": "2026-11-30T01:39:49Z",
+    "generated_at": "2026-11-30T04:47:30.804Z",
+    "assessment": {
+     "status": "ok",
+     "native_status": "high",
+     "score": null,
+     "scale": null,
+     "label": "high",
+     "confidence": null,
+     "coverage_pct": null,
+     "decision": null
+    },
+    "freshness": {
+     "oldest_observation": "2026-11-30T01:39:49Z",
+     "newest_observation": "2026-11-30T01:39:49Z",
+     "refresh_after": null,
+     "stale": null
+    },
+    "coverage": {
+     "sources_cited": 1,
+     "sources_unavailable": null,
+     "scope": "Control and exit risk of the tokens asked for, from on-chain reads at a stated block."
+    },
+    "evidence": [
+     {
+      "source_ref": "onchain:ethereum:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48@26524852",
+      "title": "USDC: on-chain reads at block 26524852",
+      "publisher": "Pocket Network public RPC (on-chain reads on the operator's collector)",
+      "url": null,
+      "retrieved_at": "2026-11-30T01:39:49Z",
+      "observation_time": "2026-11-30T01:39:49Z",
+      "source_tier": 1,
+      "rights_status": "permitted_for_derived_output"
+     }
+    ],
+    "evidence_more": null,
+    "gaps": [],
+    "limitations": [
+     "Informational only: not authorization to sign, pay or execute anything (a wallet or policy engine decides), and not investment, legal or compliance advice.",
+     "Control facts (admin, owner, mint rights) describe what a key can do, not what it will do."
+    ],
+    "recommended_action": null,
+    "attestation_ref": null
+   }
+  }
+ ],
+ "simulation": {
+  "status": "success",
+  "block": 26525793,
+  "gas_used": 45148,
+  "revert_reason": null,
+  "outflows": [
+   {
+    "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "from": "0x000000000000000000000000000000000000dead",
+    "to": "0x2222222222222222222222222222222222222222",
+    "amount": "1000000"
+   }
+  ],
+  "inflows": [],
+  "approvals": []
+ },
+ "verdict": "fail",
+ "notes": [
+  "USDC exception: Circle's USDC can be upgraded or frozen by its issuer through a single admin key with no delay, and its token-risk verdict says so. For USDC only (Circle's native contract on eth, base, arbitrum and polygon) that risk is reported but does not lower the verdict. It is a stated policy choice, not a finding that the issuer risk is absent.",
+  "Checked, not enforced: the wallet or a policy contract (e.g. ERC-8196) must enforce the mandate."
+ ],
+ "verdict_rule": "fail if any definitive check fails; warn if a heuristic check fails or any check warns; unknown if any check could not answer (unknown never counts as a pass); otherwise pass. not_available checks are left out.",
+ "reasons": [
+  "mandate: fail - outside the mandate: sends to or approves addresses outside the mandate: 0x2222...2222 (judged on the decoded call and the simulated flows)"
+ ],
+ "counts": {
+  "pass": 8,
+  "warn": 0,
+  "fail": 1,
+  "unknown": 0,
+  "not_available": 0
+ },
+ "checks": [
+  {
+   "id": "call_decoded",
+   "result": "pass",
+   "method": "definitive",
+   "summary": "decoded as erc20 transfer",
+   "data": {
+    "kind": "erc20_transfer",
+    "selector": "0xa9059cbb"
+   }
+  },
+  {
+   "id": "simulation",
+   "result": "pass",
+   "method": "definitive",
+   "summary": "succeeds at block 26525793 (latest), using 45148 gas; state can change before it lands",
+   "data": {
+    "block": 26525793,
+    "gas_used": 45148
+   }
+  },
+  {
+   "id": "intent_match",
+   "result": "pass",
+   "method": "definitive",
+   "summary": "the decoded call matches the stated intent"
+  },
+  {
+   "id": "unexpected_outflows",
+   "result": "pass",
+   "method": "definitive",
+   "summary": "1 simulated outflow, all covered by the intent"
+  },
+  {
+   "id": "mandate",
+   "result": "fail",
+   "method": "definitive",
+   "summary": "outside the mandate: sends to or approves addresses outside the mandate: 0x2222...2222 (judged on the decoded call and the simulated flows)",
+   "data": {
+    "status": "outside",
+    "mandate_hash": "sha256:aecc7568aada0a63f31a84e25e5ab382c4c6b65110796ee727ce3de25dc6fd0f",
+    "policy_id": "0xabababababababababababababababababababababababababababababababab"
+   }
+  },
+  {
+   "id": "sanctions_target",
+   "result": "pass",
+   "method": "definitive",
+   "summary": "not listed on the OFAC SDN list of 2026-11-23. This is an exact-address match only: no wallet clustering, so funds one hop away are not covered",
+   "data": {
+    "list": "OFAC SDN (Digital Currency Address ids)",
+    "publish_date": "2026-11-23",
+    "listed_addresses": 1082,
+    "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+   }
+  },
+  {
+   "id": "sanctions_recipient",
+   "result": "pass",
+   "method": "definitive",
+   "summary": "not listed on the OFAC SDN list of 2026-11-23. This is an exact-address match only: no wallet clustering, so funds one hop away are not covered",
+   "data": {
+    "list": "OFAC SDN (Digital Currency Address ids)",
+    "publish_date": "2026-11-23",
+    "listed_addresses": 1082,
+    "address": "0x2222222222222222222222222222222222222222"
+   }
+  },
+  {
+   "id": "counterparty_reputation",
+   "result": "pass",
+   "method": "heuristic",
+   "summary": "reputation 44.9/100 on eth (full coverage)",
+   "data": {
+    "chain": "eth",
+    "reputation_score": 44.9,
+    "coverage": "full",
+    "is_contract": false,
+    "is_scam": false,
+    "address": "0x2222222222222222222222222222222222222222"
+   }
+  },
+  {
+   "id": "token_risk",
+   "result": "pass",
+   "method": "heuristic",
+   "summary": "token control or exit risk is high for USDC: an upgradeable proxy; upgrades go through a single key (EOA), with no delay; counted as a pass under the USDC exception (see notes)",
+   "data": {
+    "verdict": "high",
+    "symbol": "USDC",
+    "block": 26524852,
+    "observed_at": "2026-11-30T01:39:49Z",
+    "flags": [
+     "upgradeability:fail",
+     "owner_control:warn",
+     "privileged_powers:warn"
+    ],
+    "exception": {
+     "policy": "usdc-exception/1",
+     "decided": "2026-11-30",
+     "underlying_result": "fail",
+     "note": "USDC exception: Circle's USDC can be upgraded or frozen by its issuer through a single admin key with no delay, and its token-risk verdict says so. For USDC only (Circle's native contract on eth, base, arbitrum and polygon) that risk is reported but does not lower the verdict. It is a stated policy choice, not a finding that the issuer risk is absent."
+    }
+   }
+  }
+ ],
+ "as_of": "2026-11-30T04:47:30.952Z",
+ "duration_ms": 156,
+ "disclaimer": "An assessment, not an authorization: a wallet or policy engine decides whether to sign. The simulation runs on the latest block; state can change before the transaction lands, and a clean simulation does not guarantee safety. Sanctions screening is exact-address on the OFAC SDN list. Not legal, financial or compliance advice.",
+ "signature": {
+  "scheme": "agent-trust-signature/1",
+  "alg": "Ed25519",
+  "key_id": "agent-trust-4d357cb7360fbd36",
+  "public_key_hex": "51c16dfa6141d7d05c667f2f493b5917d70193700b8f464ad592b4e42e1e0e74",
+  "signed_at": "2026-11-30T04:47:30.952Z",
+  "payload_hash": "sha256:4f288349da462fec73f64e15d6bef7e01f92c3f11991a7eaaa39466de6143e1e",
+  "value": "yYU2ECtKr-Dqu5EzKjQJfvJKIyX9PphQVPbCbjG7Aj3USOoVQg_qysstbrgbBpP-ASdpUZTNSKi-NbUJumJFDg",
+  "value_encoding": "base64url"
+ },
+ "verified": {
+  "schema": "pocket-agentic-envelope/2",
+  "request_id": "req_2cd82241-d4d7-43f5-a59b-5e89b72c17b1",
+  "service": "agent-trust",
+  "service_version": "1.10.0",
+  "route": "/v1/action-preflight",
+  "method": {
+   "id": "agent-trust-action-preflight",
+   "version": "1.10.0"
+  },
+  "subject": {
+   "kind": "transaction",
+   "id": "transaction:eip155:1:603d8c6980c9b2717335628d39a035adf35a84fbfe8625d0895912f907967136",
+   "name": "erc20 transfer",
+   "identifiers": {
+    "chain": "eth",
+    "from": "0x000000000000000000000000000000000000dead",
+    "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "call_hash": "sha256:603d8c6980c9b2717335628d39a035adf35a84fbfe8625d0895912f907967136"
+   },
+   "links": [
+    {
+     "rel": "sender",
+     "id": "wallet:caip10:eip155:1:0x000000000000000000000000000000000000dead",
+     "service": "agent-trust"
+    },
+    {
+     "rel": "target_contract",
+     "id": "wallet:caip10:eip155:1:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "service": "agent-trust"
+    },
+    {
+     "rel": "recipient",
+     "id": "wallet:caip10:eip155:1:0x2222222222222222222222222222222222222222",
+     "service": "agent-trust"
+    },
+    {
+     "rel": "token",
+     "id": "asset:caip19:eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "service": "pmic-crypto-signals"
+    }
+   ]
+  },
+  "as_of": "2026-11-30T04:47:30.952Z",
+  "generated_at": "2026-11-30T04:47:30.953Z",
+  "assessment": {
+   "status": "ok",
+   "native_status": "fail",
+   "score": null,
+   "scale": null,
+   "label": "fail",
+   "confidence": null,
+   "coverage_pct": null,
+   "decision": "fail"
+  },
+  "freshness": {
+   "oldest_observation": "2026-11-30T04:47:30.952Z",
+   "newest_observation": "2026-11-30T04:47:30.952Z",
+   "refresh_after": null,
+   "stale": null
+  },
+  "coverage": {
+   "sources_cited": 4,
+   "sources_unavailable": 0,
+   "scope": "One proposed EVM transaction: its decoded call, a simulation on the latest block, the stated intent, and screening of every counterparty and the token."
+  },
+  "evidence": [
+   {
+    "source_ref": "rpc:eth:eth_simulateV1@26525793",
+    "title": "Simulation of the call on eth at block 26525793 (eth_simulateV1, transfer tracing)",
+    "publisher": "Pocket Network public RPC",
+    "url": "https://eth.api.pocket.network",
+    "retrieved_at": "2026-11-30T04:47:30.952Z",
+    "observation_time": "2026-11-30T04:47:30.952Z",
+    "source_tier": 1,
+    "rights_status": "permitted_for_derived_output"
+   },
+   {
+    "source_ref": "ofac-sdn",
+    "title": "OFAC Specially Designated Nationals list, digital currency address ids",
+    "publisher": "U.S. Treasury, Office of Foreign Assets Control",
+    "url": "https://ofac.treasury.gov/specially-designated-nationals-and-blocked-persons-list-sdn-human-readable-lists",
+    "retrieved_at": "2026-11-30T04:47:30.952Z",
+    "observation_time": "2026-11-30T04:47:30.952Z",
+    "source_tier": 1,
+    "rights_status": "permitted_for_derived_output"
+   },
+   {
+    "source_ref": "rpc:eth:reputation",
+    "title": "On-chain activity of the main counterparty",
+    "publisher": "Blockscout, or Pocket Network public RPC as fallback",
+    "url": "https://eth.api.pocket.network",
+    "retrieved_at": "2026-11-30T04:47:30.952Z",
+    "observation_time": "2026-11-30T04:47:30.952Z",
+    "source_tier": 1,
+    "rights_status": "permitted_for_derived_output"
+   },
+   {
+    "source_ref": "pmic-crypto-signals:token-risk:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "title": "Token control and exit risk (on-chain reads on the operator's collector)",
+    "publisher": "pmic-crypto-signals (Pocket service, same operator)",
+    "url": null,
+    "retrieved_at": "2026-11-30T04:47:30.952Z",
+    "observation_time": "2026-11-30T04:47:30.952Z",
+    "source_tier": 2,
+    "rights_status": "permitted_for_derived_output"
+   }
+  ],
+  "evidence_more": null,
+  "gaps": [],
+  "limitations": [
+   "Informational only: not authorization to sign, pay or execute anything (a wallet or policy engine decides), and not investment, legal or compliance advice.",
+   "A simulation runs on the latest block: state can change before the transaction lands, and a clean simulation does not guarantee safety.",
+   "Sanctions screening is an exact-address match on the OFAC SDN list; no wallet clustering.",
+   "A low score or a warning describes public signals; it is not proof of fraud or wrongdoing, and a high score is not a guarantee.",
+   "USDC exception: Circle's USDC can be upgraded or frozen by its issuer through a single admin key with no delay, and its token-risk verdict says so. For USDC only (Circle's native contract on eth, base, arbitrum and polygon) that risk is reported but does not lower the verdict. It is a stated policy choice, not a finding that the issuer risk is absent.",
+   "Checked, not enforced: the wallet or a policy contract (e.g. ERC-8196) must enforce the mandate."
+  ],
+  "recommended_action": {
+   "code": "escalate",
+   "text": "A check failed. Do not rely on this counterparty without a human review.",
+   "authorizes_execution": false
+  },
+  "attestation_ref": {
+   "attestation_id": "sha256:603d8c6980c9b2717335628d39a035adf35a84fbfe8625d0895912f907967136",
+   "key_id": "agent-trust-4d357cb7360fbd36",
+   "payload_hash": "sha256:4f288349da462fec73f64e15d6bef7e01f92c3f11991a7eaaa39466de6143e1e",
+   "verification_status": "valid"
+  }
+ }
+}
