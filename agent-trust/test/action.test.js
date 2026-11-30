@@ -143,3 +143,33 @@ test("no key configured: signature null, attestation_ref missing", async () => {
   assert.equal(full.signature, null);
   assert.equal(full.verified.attestation_ref.verification_status, "missing");
 });
+
+test("USDC exception (1.8.1): high token risk on Circle's USDC counts as pass, with a note everywhere", async () => {
+  const out = await run({ chain: "eth", from: FROM, to: USDC, data: transferData(BOB, 5), intent: { action: "transfer", token: USDC, recipient: BOB, amount: "5" } },
+    runners({ sim: simOk([transferLog(USDC, FROM, BOB, 5)]), tokenVerdict: "high" }));
+  const t = byId(out, "token_risk");
+  assert.equal(out.verdict, "pass", out.reasons.join("\n"));
+  assert.equal(t.result, "pass");
+  assert.match(t.summary, /high for USDC.*USDC exception/);
+  assert.equal(t.data.verdict, "high");
+  assert.equal(t.data.exception.policy, "usdc-exception/1");
+  assert.equal(t.data.exception.underlying_result, "fail");
+  assert.deepEqual(out.notes, [action.USDC_NOTE]);
+  const v = withVerified("/v1/action-preflight", { service: "agent-trust", ...out, signature: null }, "1.8.1").verified;
+  assert.ok(v.limitations.includes(action.USDC_NOTE));
+});
+
+test("USDC exception is USDC only: same address on another chain, or another high-risk token, still warns; other fails still fail", async () => {
+  const onBase = await run({ chain: "base", from: FROM, to: USDC, data: transferData(BOB, 5) }, runners({ sim: simOk([transferLog(USDC, FROM, BOB, 5)]), tokenVerdict: "high" }));
+  assert.equal(byId(onBase, "token_risk").result, "fail");
+  assert.equal(onBase.verdict, "warn");
+  assert.deepEqual(onBase.notes, []);
+  const other = "0x5555555555555555555555555555555555555555";
+  const r = runners({ sim: simOk([transferLog(other, FROM, BOB, 5)]), tokenVerdict: "elevated" });
+  r.tokenRisk = async () => ({ results: [{ input: { address: other }, verdict: "elevated", symbol: "XYZ" }] });
+  const o = await run({ chain: "eth", from: FROM, to: other, data: transferData(BOB, 5) }, r);
+  assert.equal(byId(o, "token_risk").result, "warn");
+  const sdn = await run({ chain: "eth", from: FROM, to: USDC, data: transferData(LISTED, 1), intent: { action: "transfer", token: USDC, recipient: LISTED, amount: "1" } },
+    runners({ sim: simOk([transferLog(USDC, FROM, LISTED, 1)]), listed: [LISTED], tokenVerdict: "high" }));
+  assert.equal(sdn.verdict, "fail");
+});

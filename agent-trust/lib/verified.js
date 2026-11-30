@@ -47,7 +47,7 @@ function v2Extras(route, out, at, version) {
       method: { id: `agent-trust${route.replace("/v1/", "-")}`, version },
       freshness: { refresh_after: refresh, stale: out.cache ? !!out.cache.stale : null },
       coverage: { scope: x.scope, sources_unavailable: unavailable },
-      limitations: x.lim,
+      limitations: route === "/v1/action-preflight" && out.notes && out.notes.length ? [...x.lim, ...out.notes] : x.lim,
       recommended_action: a ? C.action(a[0], a[1]) : null,
     },
   };

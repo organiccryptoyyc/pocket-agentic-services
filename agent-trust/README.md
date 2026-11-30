@@ -86,7 +86,7 @@ isn't registered and for a TLD whose registry publishes no RDAP (for example `.c
 `domain_registration` check is `unknown` (so the verdict is `unknown`, never a pass). A 404 for a covered TLD is
 still "not registered".
 
-## Action preflight (`POST /v1/action-preflight`, 1.8.0)
+## Action preflight (`POST /v1/action-preflight`, 1.8.0; USDC exception 1.8.1)
 
 Check a transaction an agent is about to sign, against what the agent says it is doing. One call:
 
@@ -102,6 +102,14 @@ Check a transaction an agent is about to sign, against what the agent says it is
    exit risk (pmic-crypto-signals `/v1/token-risk`, when `TOKEN_RISK_URL` is set) and the seller `url` if given (the
    `/v1/preflight` domain checks, prefixed `seller_`).
 5. One **verdict** with the `/v1/preflight` rule, and a **signature**.
+
+**USDC exception (1.8.1, owner decision 2026-11-30).** Circle's USDC is upgradeable and freezable through a single
+admin key with no delay, so its token risk is high and every USDC action would otherwise come back `warn`. For
+USDC only, matched by Circle's native contract address per chain (eth `0xa0b8…eb48`, base `0x8335…2913`, arbitrum
+`0xaf88…5831`, polygon `0x3c49…3359`), a high or elevated token risk is still shown in full but counts as a pass.
+Every answer that uses it says so: the `token_risk` summary, `token_risk.data.exception` (`usdc-exception/1`, with
+the result it would otherwise have had), a top-level `notes` entry and an added `verified.limitations` line. Any
+other token, the same address on another chain, and every other check (sanctions, intent, simulation) are unchanged.
 
 ```json
 {"chain": "eth", "from": "0x…signer", "to": "0xa0b8…eb48", "data": "0xa9059cbb…",

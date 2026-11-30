@@ -233,7 +233,20 @@ function approvalScopeCheck(d, s) {
     : check("approval_scope", "pass", "definitive", "the allowance is limited to the stated amount", { data: { spender: d.spender || null, amount: d.amount !== undefined ? String(d.amount) : null } });
 }
 
-function tokenRiskCheck(tr, token) {
+// USDC exception (owner decision 2026-11-30): Circle's native USDC is upgradeable through a single admin key with no
+// delay, so its token-risk verdict is high. For USDC only, matched by contract address per chain, a high or elevated
+// token risk is shown in full but does not lower the action verdict, and every answer that uses the exception says so
+// (check summary, data.exception, top-level notes and the verified block's limitations). Nothing else is exempt.
+const USDC_EXCEPTION = {
+  eth: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  base: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  arbitrum: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+  polygon: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+};
+const USDC_NOTE = "USDC exception: Circle's USDC can be upgraded or frozen by its issuer through a single admin key with no delay, and its token-risk verdict says so. For USDC only (Circle's native contract on eth, base, arbitrum and polygon) that risk is reported but does not lower the verdict. It is a stated policy choice, not a finding that the issuer risk is absent.";
+const isUsdcException = (chain, token) => !!chain && USDC_EXCEPTION[chain] === token;
+
+function tokenRiskCheck(tr, token, chain) {
   if (!tr) return check("token_risk", "not_available", "heuristic", "the token-risk lookup is not configured on this backend");
   const row = (tr.results || []).find((r) => lower((r.input && r.input.address) || r.token) === token) || (tr.results || [])[0];
   if (!row || !row.verdict) return check("token_risk", "not_available", "heuristic", `this token is not covered yet${row && row.status === "not_covered" ? " (queued for the next run)" : ""}`);
@@ -241,6 +254,9 @@ function tokenRiskCheck(tr, token) {
   // The first failing (else warning) check of the token-risk answer says why.
   const worst = (row.checks || []).find((c) => c.result === "fail") || (row.checks || []).find((c) => c.result === "warn");
   const why = worst && worst.summary ? `: ${String(worst.summary).slice(0, 140)}` : "";
+  if ((row.verdict === "high" || row.verdict === "elevated") && isUsdcException(chain, token)) {
+    return check("token_risk", "pass", "heuristic", `token control or exit risk is ${row.verdict} for ${row.symbol || "USDC"}${why}; counted as a pass under the USDC exception (see notes)`, { data: { ...data, exception: { policy: "usdc-exception/1", decided: "2026-11-30", underlying_result: row.verdict === "high" ? "fail" : "warn", note: USDC_NOTE } } });
+  }
   if (row.verdict === "high") return check("token_risk", "fail", "heuristic", `token control or exit risk is high${row.symbol ? ` for ${row.symbol}` : ""}${why}`, { data });
   if (row.verdict === "elevated") return check("token_risk", "warn", "heuristic", `token control or exit risk is elevated${row.symbol ? ` for ${row.symbol}` : ""}${why}`, { data });
   if (row.verdict === "unknown") return check("token_risk", "unknown", "heuristic", "token control and exit could not be read", { data });
@@ -301,7 +317,7 @@ async function runActionPreflight(input, runners, { budgetMs = 10_000, now = () 
     c.data = { ...(c.data || {}), address: primary };
     checks.push(c);
   } else checks.push(check("counterparty_reputation", "unknown", "heuristic", `the reputation lookup failed: ${String(rep.e && rep.e.message).slice(0, 120)}`, { data: { address: primary } }));
-  if (token) checks.push(trk === null ? tokenRiskCheck(null, token) : trk.v ? tokenRiskCheck(trk.v, token) : check("token_risk", "unknown", "heuristic", `the token-risk lookup failed: ${String(trk.e && trk.e.message).slice(0, 120)}`));
+  if (token) checks.push(trk === null ? tokenRiskCheck(null, token) : trk.v ? tokenRiskCheck(trk.v, token, input.chain) : check("token_risk", "unknown", "heuristic", `the token-risk lookup failed: ${String(trk.e && trk.e.message).slice(0, 120)}`));
   if (sellerOut) {
     if (sellerOut.v) for (const c of sellerOut.v.checks || []) checks.push({ ...c, id: `seller_${c.id}` });
     else checks.push(check("seller", "unknown", "heuristic", `the seller URL checks failed: ${String(sellerOut.e && sellerOut.e.message).slice(0, 120)}`));
@@ -317,6 +333,7 @@ async function runActionPreflight(input, runners, { budgetMs = 10_000, now = () 
     intent: input.intent ? Object.fromEntries(Object.entries(input.intent).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v])) : null,
     simulation: s ? { status: s.status, block: s.block, gas_used: s.gas_used, revert_reason: s.revert_reason, outflows: s.outflows, inflows: s.inflows, approvals: s.approvals } : null,
     verdict,
+    notes: checks.some((c) => c.data && c.data.exception) ? [USDC_NOTE] : [],
     verdict_rule: "fail if any definitive check fails; warn if a heuristic check fails or any check warns; unknown if any check could not answer (unknown never counts as a pass); otherwise pass. not_available checks are left out.",
     reasons: reasons.length ? reasons : ["every check that applies passed"],
     counts: Object.fromEntries(["pass", "warn", "fail", "unknown", "not_available"].map((k) => [k, checks.filter((c) => c.result === k).length])),
@@ -327,4 +344,4 @@ async function runActionPreflight(input, runners, { budgetMs = 10_000, now = () 
   };
 }
 
-module.exports = { parseAction, decodeCall, readSimulation, intentChecks, approvalScopeCheck, tokenRiskCheck, runActionPreflight, canonicalCall, CHAIN_IDS, UNLIMITED, ETH_PSEUDO, TOPIC_TRANSFER, TOPIC_APPROVAL };
+module.exports = { parseAction, decodeCall, readSimulation, intentChecks, approvalScopeCheck, tokenRiskCheck, runActionPreflight, canonicalCall, USDC_EXCEPTION, USDC_NOTE, CHAIN_IDS, UNLIMITED, ETH_PSEUDO, TOPIC_TRANSFER, TOPIC_APPROVAL };

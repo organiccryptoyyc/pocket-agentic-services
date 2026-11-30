@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Agent Trust and Compliance API",
-    "version": "1.8.0",
+    "version": "1.8.1",
     "description": "agent-trust on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every check is a real live call (RDAP, DNS, a live TLS handshake, the U.S. Consolidated Screening List, the public Blockscout explorer, or Pocket Network's public RPC) made at request time. POST /v1/preflight runs every check that applies to one counterparty and returns one verdict. Since 1.8.0: POST /v1/action-preflight checks a proposed on-chain transaction against the agent's stated intent (decode, simulate, compare, screen) and returns a signed verdict; GET /v1/signing-key returns the public key."
   },
   "servers": [
@@ -665,7 +665,7 @@
     "/v1/action-preflight": {
       "post": {
         "summary": "Check a proposed on-chain action before signing it",
-        "description": "Since 1.8.0. Send the transaction an agent is about to sign and, optionally, what it means to do. One call decodes the call, simulates it with eth_simulateV1 on Pocket's own RPC for that chain (latest block, transfer tracing), compares the stated intent with both the decoded call and the assets the simulation actually moved or approved, screens every counterparty address against the OFAC SDN list (exact match), reads the main counterparty's on-chain reputation, the token's control and exit risk (pmic-crypto-signals), and the seller URL if given (the /v1/preflight domain checks). One verdict, same rule as /v1/preflight: fail if any definitive check fails; warn if a heuristic check fails or any check warns; unknown if any check could not answer; otherwise pass. The answer is signed (Ed25519, `signature`; public key at GET /v1/signing-key). It is an assessment, never an authorization: a wallet or policy engine decides. State can change before the transaction lands; a clean simulation does not guarantee safety.",
+        "description": "Since 1.8.0. Send the transaction an agent is about to sign and, optionally, what it means to do. One call decodes the call, simulates it with eth_simulateV1 on Pocket's own RPC for that chain (latest block, transfer tracing), compares the stated intent with both the decoded call and the assets the simulation actually moved or approved, screens every counterparty address against the OFAC SDN list (exact match), reads the main counterparty's on-chain reputation, the token's control and exit risk (pmic-crypto-signals), and the seller URL if given (the /v1/preflight domain checks). One verdict, same rule as /v1/preflight: fail if any definitive check fails; warn if a heuristic check fails or any check warns; unknown if any check could not answer; otherwise pass. Since 1.8.1, USDC exception: for Circle's native USDC contract only (eth, base, arbitrum, polygon), a high or elevated token risk is reported in full but counts as a pass; the answer then says so in token_risk.data.exception, a top-level notes entry and verified.limitations. The answer is signed (Ed25519, `signature`; public key at GET /v1/signing-key). It is an assessment, never an authorization: a wallet or policy engine decides. State can change before the transaction lands; a clean simulation does not guarantee safety.",
         "requestBody": {
           "required": true,
           "content": {
