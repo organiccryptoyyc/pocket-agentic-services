@@ -22,9 +22,9 @@
     {
       "kind": "openapi",
       "api": "agent-trust-domain-trust",
-      "url": "https://raw.githubusercontent.com/organiccryptoyyc/pocket-agentic-services/06288a4f99aba4aca7ddacb2f55311870ea9264d/agent-trust/openapi.json",
-      "sha256": "e370aecaf927026eb9ed6a1c0d2340ec9cc26a20d1b5815934bfabd0b27d73b4",
-      "notes": "Covers all six resources in one document."
+      "url": "https://raw.githubusercontent.com/organiccryptoyyc/pocket-agentic-services/e438e5fb49bf8cb82947d39ad9878b0956b8a564/agent-trust/openapi.json",
+      "sha256": "d309c80ef97421a62471a47e151631a94f67d48906918304bbb60100606ec9ee",
+      "notes": "Covers all seven resources in one document."
     }
   ],
   "access": "public",
@@ -32,9 +32,9 @@
   "serving": {
     "backend": "The agent-trust Node.js HTTP server (no external dependencies) behind a RelayMiner, REST backend at http://<container>:8080. It calls rdap.org and data.iana.org (RDAP bootstrap), the domain under test (DNS and TLS on :443), data.trade.gov, www.treasury.gov (OFAC SDN list), eth.blockscout.com, sourcify.dev and Pocket Network's public RPC, so it needs broad outbound HTTPS, DNS and TLS.",
     "implementations": [
-      "agent-trust >= 1.4"
+      "agent-trust >= 1.8"
     ],
-    "docs": "https://github.com/organiccryptoyyc/pocket-agentic-services/tree/06288a4f99aba4aca7ddacb2f55311870ea9264d/agent-trust",
+    "docs": "https://github.com/organiccryptoyyc/pocket-agentic-services/tree/e438e5fb49bf8cb82947d39ad9878b0956b8a564/agent-trust",
     "min_disk_gb": 1,
     "min_ram_gb": 1,
     "healthcheck": [
@@ -80,6 +80,6 @@
     ],
     "notes": "Request bodies are capped at 1 MiB; responses are usually a few KB. Each upstream call has an 8 s timeout with one retry, so use a relay timeout of 30 s. /v1/sanctions-check needs TRADE_GOV_SUBSCRIPTION_KEY (free from developer.trade.gov); without it, it returns 422 not_configured, never a false clean result. Gateway operators: configure as type passthrough with rpc_types [\"rest\"]."
   },
-  "docs": "https://github.com/organiccryptoyyc/pocket-agentic-services/blob/06288a4f99aba4aca7ddacb2f55311870ea9264d/agent-trust/README.md",
+  "docs": "https://github.com/organiccryptoyyc/pocket-agentic-services/blob/e438e5fb49bf8cb82947d39ad9878b0956b8a564/agent-trust/README.md",
   "updated": "2026-11-30"
 }
