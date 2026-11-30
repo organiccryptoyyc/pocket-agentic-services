@@ -1,0 +1,736 @@
+{
+ "source": "treasury-capital-score/data/registry.json",
+ "registry_as_of": "2026-10-03T16:00:00Z",
+ "addresses": 103,
+ "chains": {
+  "eth": {
+   "0x464c71f6c2f760dda6093dcb91c24c39e5d6e18c": {
+    "entity_id": "aave",
+    "name": "Aave Protocol / Aave DAO",
+    "role": "collector",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x25f2226b597e8f9514b3f68f00f494cf4f286491": {
+    "entity_id": "aave",
+    "name": "Aave Protocol / Aave DAO",
+    "role": "ecosystem_reserve",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x5300a1a15135ea4dc7ad5a167152c01efc9b192a": {
+    "entity_id": "aave",
+    "name": "Aave Protocol / Aave DAO",
+    "role": "governance_executor_lvl1",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0xa950524441892a31ebddf91d3ceefa04bf454466": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "vow_surplus_buffer",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xbe286431454714f511008713973d3b053a2d38f3": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "pause",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x3300f198988e4c9c63f75df86de36421f06af8c4": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "genesis_agent_subproxy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x1369f7b2b38c76b6478c0f0e66d94923421891ba": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "genesis_agent_subproxy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x8be042581f581e3620e29f213ea8b94afa1c8071": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "genesis_agent_subproxy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x08978e3700859e476201c1d7438b3427e3c81140": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "genesis_agent_subproxy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x64a2b7cfa832fe83be6a7c1a67521b350519b9c1": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "genesis_agent_subproxy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x355cd90ecb1b409fdf8b64c4473c3b858da2c310": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "genesis_agent_subproxy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x24fdcd3bfa5c2553e05b2f9ad0365ebc296278d3": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "genesis_agent_subproxy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xf33b14329e7115dd0b40dbb2985e1a0df10e3faa": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "genesis_agent_subproxy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x9fe628bfc33f0352bb1f93168881a9ef93c8d2cf": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "genesis_agent_subproxy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x210cfcf53d1f9648c1c4dcaee677f0cb06914364": {
+    "entity_id": "maker-sky",
+    "name": "Maker Protocol / Sky Protocol",
+    "role": "core_council_buffer",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x6d903f6003cca6255d85cca4d3b5e5146dc33925": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "governance_timelock",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x309a862bbc1a00e45506cb8a802d1ff10004c8c0": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "governor",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0xc3d688b66703497daa19211eedff47f25384cdc3": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "comet_usdc_reserves",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x5d409e56d886231adaf00c8775665ad0f9897b56": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "comet_usds_reserves",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x3afdc9bca9213a35503b077a6072f3d0d5ab0840": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "comet_usdt_reserves",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xe85dc543813b8c2cfeaac371517b925a166a9293": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "comet_wbtc_reserves",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xa17581a9e3356d9a858b789d68b4d866e593ae94": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "comet_weth_reserves",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x3d0bb1ccab520a66e607822fc55bc921738fafe3": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "comet_wsteth_reserves",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xdcb34b56842f853a69e86de5a0c22c49d97c130c": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "treasury_escrow",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x8baccca3e83843555867b3865d7689d099406567": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "tmc_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x3d6eef6a92b15361697698695334e98c5db91d6b": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "aera_vault",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xeb6332bbb14b1488efb3a395b8ebf6a6904c4241": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "avantgarde_vault",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xefed08b791423c7d7937507cf840e86a7ddc11c1": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "treasury_timelock",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0xbbf3f1421d886e9b2c5d716b5192ac998af2012c": {
+    "entity_id": "compound",
+    "name": "Compound Protocol / Compound DAO",
+    "role": "community_multisig_pause_guardian",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x3e40d73eb977dc6a537af587d48316fee66e9c8c": {
+    "entity_id": "lido",
+    "name": "Lido Protocol / Lido DAO",
+    "role": "aragon_agent_treasury",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x8b3f33234abd88493c0cd28de33d583b70bede35": {
+    "entity_id": "lido",
+    "name": "Lido Protocol / Lido DAO",
+    "role": "reserve_fund",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xa02fc823cce0d016bd7e17ac684c9abab2d6d647": {
+    "entity_id": "lido",
+    "name": "Lido Protocol / Lido DAO",
+    "role": "treasury_management_committee",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x2e59a20f205bb85a89c53f1936454680651e618e": {
+    "entity_id": "lido",
+    "name": "Lido Protocol / Lido DAO",
+    "role": "aragon_voting",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0xce0425301c85c5ea2a0873a2dee44d78e02d2316": {
+    "entity_id": "lido",
+    "name": "Lido Protocol / Lido DAO",
+    "role": "dual_governance_timelock",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0xf0211b7660680b49de1a7e9f25c65660f0a13fea": {
+    "entity_id": "lido",
+    "name": "Lido Protocol / Lido DAO",
+    "role": "easy_track",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x6508ef65b0bd57eabd0f1d52685a70433b2d290b": {
+    "entity_id": "curve",
+    "name": "Curve Finance / Curve DAO",
+    "role": "dao_treasury",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xe3997288987e6297ad550a69b31439504f513267": {
+    "entity_id": "curve",
+    "name": "Curve Finance / Curve DAO",
+    "role": "community_fund",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xcba28b38103307ec8da98377fff9816c164f9afa": {
+    "entity_id": "morpho",
+    "name": "Morpho Protocol / Morpho Governance",
+    "role": "governance_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x93a62da5a14c80f265dabc077fcee437b1a0efde": {
+    "entity_id": "yearn-finance",
+    "name": "Yearn Finance Protocol / Yearn Governance",
+    "role": "treasury",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xfeb4acf3df3cdea7399794d0869ef76a6efaff52": {
+    "entity_id": "yearn-finance",
+    "name": "Yearn Finance Protocol / Yearn Governance",
+    "role": "governance_multisig_ychad",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x88ba032be87d5ef1fbe87336b7090767f367bf73": {
+    "entity_id": "yearn-finance",
+    "name": "Yearn Finance Protocol / Yearn Governance",
+    "role": "timelock",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x1a9c8182c09f50c8318d769245bea52c32be35bc": {
+    "entity_id": "uniswap",
+    "name": "Uniswap Protocol / Uniswap Governance",
+    "role": "governance_timelock",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x3bdc69c4e5e13e52a65f5583c23efb9636b469d6": {
+    "entity_id": "rocket-pool",
+    "name": "Rocket Pool Protocol / Rocket Pool pDAO",
+    "role": "rocket_vault_balance",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xca771eda0c70aa7d053ab1b25004559b918fe662": {
+    "entity_id": "cow-dao",
+    "name": "CoW Protocol / CoW DAO",
+    "role": "dao_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x616de58c011f8736fa20c7ae5352f7f6fb9f0669": {
+    "entity_id": "cow-dao",
+    "name": "CoW Protocol / CoW DAO",
+    "role": "core_treasury_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x7f8987d6a8bee31bd7be80e877732579e2582a28": {
+    "entity_id": "cow-dao",
+    "name": "CoW Protocol / CoW DAO",
+    "role": "legal_defense_reserve",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x7951c7ef839e26f63da87a42c9a87986507f1c07": {
+    "entity_id": "1inch",
+    "name": "1inch Network / 1inch DAO",
+    "role": "dao_treasury_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xa62d2a75eb39c12e908e9f6bf50f189641692f2e": {
+    "entity_id": "1inch",
+    "name": "1inch Network / 1inch DAO",
+    "role": "reality_module",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x71e47a4429d35827e0312aa13162197c23287546": {
+    "entity_id": "threshold-network",
+    "name": "Threshold Network / Threshold DAO",
+    "role": "committee_treasury_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x87f005317692d05baa4193ab0c961c69e175f45f": {
+    "entity_id": "threshold-network",
+    "name": "Threshold Network / Threshold DAO",
+    "role": "governor_bravo_timelock",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x9f6e831c8f8939dc0c830c6e492e7cef4f9c2f5f": {
+    "entity_id": "threshold-network",
+    "name": "Threshold Network / Threshold DAO",
+    "role": "council_multisig",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0xd101f2b25bcbf992bdf55db67c104fe7646f5447": {
+    "entity_id": "threshold-network",
+    "name": "Threshold Network / Threshold DAO",
+    "role": "tokenholder_governor",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x926df14a23be491164dcf93f4c468a50ef659d5b": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "treasury",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x9d5df30f475cea915b1ed4c0cca59255c897b61b": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "twg_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x6db248100cf4908429ab671f33d105311ed7fef8": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "twg_leverage_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x87c37f2d588bd353a6334349cd86e471d0ec75bb": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "twap_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xbeccb6bb0aa4ab551966a7e4b97cec74bb359bf6": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "governor_mills",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x941c2699ec7e55a50bde030d8e1e70649839259d": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "governance_guardian",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x4b6c63e6a94ef26e2df60b89372db2d8e211f1b7": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "policy_committee",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x8f97cca30dbe80e7a8b462f1dd1a51c32accdfc8": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "fed_chair",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x90a48d5cf7343b08da12e067680b4c6dbfe551be": {
+    "entity_id": "shapeshift",
+    "name": "ShapeShift DAO",
+    "role": "dao_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x99f4176ee457afedffcb1839c7ab7a030a5e4a92": {
+    "entity_id": "synthetix",
+    "name": "Synthetix / Synthetix DAO",
+    "role": "treasury_council_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xc7c5afdb61e08be3e2fb09098412b5706eb5c550": {
+    "entity_id": "euler",
+    "name": "Euler / Euler DAO",
+    "role": "dao_treasury",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x25aa4a183800ecab962d84ccc7ada58d4e126992": {
+    "entity_id": "euler",
+    "name": "Euler / Euler DAO",
+    "role": "legacy_treasury",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x7b065fcb0760df0cea8cfd144e08554f3cea73d1": {
+    "entity_id": "gearbox",
+    "name": "Gearbox Protocol / Gearbox DAO",
+    "role": "treasury_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x3e965117a51186e41c2bb58b729a1e518a715e5f": {
+    "entity_id": "gearbox",
+    "name": "Gearbox Protocol / Gearbox DAO",
+    "role": "fee_receiver_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xd0a7a8b98957b9cd3cfb9c0425abe44551158e9e": {
+    "entity_id": "badger",
+    "name": "Badger DAO",
+    "role": "treasury_vault_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xdff2aea378e41632e45306a6de26a7e0fd93ab07": {
+    "entity_id": "silo-finance",
+    "name": "Silo Finance / Silo DAO",
+    "role": "treasury",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x9e2b6378ee8ad2a4a95fe481d63caba8fb0ebbf9": {
+    "entity_id": "alchemix",
+    "name": "Alchemix / Alchemix DAO",
+    "role": "dev_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x8392f6669292fa56123f71949b52d883ae57e225": {
+    "entity_id": "alchemix",
+    "name": "Alchemix / Alchemix DAO",
+    "role": "timelock_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xb7c79b70900d04ae7c5f18e9eb17178b437523c9": {
+    "entity_id": "alchemix",
+    "name": "Alchemix / Alchemix DAO",
+    "role": "ecosystem_vault",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x3216d2a52f0094aa860ca090bc5c335de36e6273": {
+    "entity_id": "alchemix",
+    "name": "Alchemix / Alchemix DAO",
+    "role": "sdt_controller",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0xbe2ab3d3d8f6a32b96414ebbd865dbd276d3d899": {
+    "entity_id": "origin-protocol",
+    "name": "Origin Protocol / Origin DAO",
+    "role": "admin_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xbb077e716a5f1f1b63ed5244ebff5214e50fec8c": {
+    "entity_id": "origin-protocol",
+    "name": "Origin Protocol / Origin DAO",
+    "role": "buyback_operator",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x35918cde7233f2dd33fa41ae3cb6ae0e42e0e69f": {
+    "entity_id": "origin-protocol",
+    "name": "Origin Protocol / Origin DAO",
+    "role": "timelock",
+    "perimeter": "control_only",
+    "scoreable": true
+   },
+   "0x4ff1b9d9ba8558f5eafcec096318ea0d8b541971": {
+    "entity_id": "origin-protocol",
+    "name": "Origin Protocol / Origin DAO",
+    "role": "protocol_nav_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xfe89cc7abb2c4183683ab71653c4cdc9b02d44b7": {
+    "entity_id": "ens",
+    "name": "ENS DAO (Ethereum Name Service)",
+    "role": "dao_timelock",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x4f2083f5fbede34c2714affb3105539775f7fe64": {
+    "entity_id": "ens",
+    "name": "ENS DAO (Ethereum Name Service)",
+    "role": "foundation_administered_endowment",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x253553366da8546fc250f225fe3d25d0c782303b": {
+    "entity_id": "ens",
+    "name": "ENS DAO (Ethereum Name Service)",
+    "role": "registrar_controller",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x283af0b28c62c092c9727f1ee09c02ca627eb7f5": {
+    "entity_id": "ens",
+    "name": "ENS DAO (Ethereum Name Service)",
+    "role": "registrar_controller_legacy",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x02d61347e5c6ea5604f3f814c5b5498421cebdeb": {
+    "entity_id": "ens",
+    "name": "ENS DAO (Ethereum Name Service)",
+    "role": "dao_twap_safe",
+    "perimeter": "include",
+    "scoreable": true
+   }
+  },
+  "base": {
+   "0xba9424d650a4f5c80a0da641254d1acce2a37057": {
+    "entity_id": "aave",
+    "name": "Aave Protocol / Aave DAO",
+    "role": "collector",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xcba28b38103307ec8da98377fff9816c164f9afa": {
+    "entity_id": "morpho",
+    "name": "Morpho Protocol / Morpho Governance",
+    "role": "governance_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x586cf50c2874f3e3997660c0fd0996b090fb9764": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "twg_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x9c9aa90363630d4ab1d9dbf416cc3bbc8d3ed502": {
+    "entity_id": "shapeshift",
+    "name": "ShapeShift DAO",
+    "role": "dao_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x24e9cbb9ddda1247ae4b4eeee3c569a2190ac401": {
+    "entity_id": "alchemix",
+    "name": "Alchemix / Alchemix DAO",
+    "role": "dao_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x92a19381444a001d62ce67baff066fa1111d7202": {
+    "entity_id": "origin-protocol",
+    "name": "Origin Protocol / Origin DAO",
+    "role": "admin_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xbb077e716a5f1f1b63ed5244ebff5214e50fec8c": {
+    "entity_id": "origin-protocol",
+    "name": "Origin Protocol / Origin DAO",
+    "role": "buyback_operator",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x4ff1b9d9ba8558f5eafcec096318ea0d8b541971": {
+    "entity_id": "origin-protocol",
+    "name": "Origin Protocol / Origin DAO",
+    "role": "protocol_nav_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x9f6cb720a9abc0496f75bcc715733aa95772ec3a": {
+    "entity_id": "xmaquina",
+    "name": "XMAQUINA / MachineDAO",
+    "role": "dao_treasury_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xfea21e0500022f34de0a02ae3a7d04df923ed020": {
+    "entity_id": "xmaquina",
+    "name": "XMAQUINA / MachineDAO",
+    "role": "aragon_voting_dao",
+    "perimeter": "include",
+    "scoreable": true
+   }
+  },
+  "arbitrum": {
+   "0x053d55f9b5af8694c503eb288a1b7e552f590710": {
+    "entity_id": "aave",
+    "name": "Aave Protocol / Aave DAO",
+    "role": "collector",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x233ca46d4882609c53fcbd2fcfaae92d2ea89538": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "twg_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x23dedab98d7828afbd2b7ab8c71089f2c517774a": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "twg_multisig_2",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x38276553f8fbf2a027d901f8be45f00373d8dd48": {
+    "entity_id": "shapeshift",
+    "name": "ShapeShift DAO",
+    "role": "dao_safe",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x4bd1cdaab4254fc43ef6424653ca2375b4c94c0e": {
+    "entity_id": "gmx",
+    "name": "GMX / GMX DAO",
+    "role": "dao_treasury",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xc6378ddf536410c14666dc59bc92b5ebc0f2f79e": {
+    "entity_id": "gmx",
+    "name": "GMX / GMX DAO",
+    "role": "pol_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xdff2aea378e41632e45306a6de26a7e0fd93ab07": {
+    "entity_id": "silo-finance",
+    "name": "Silo Finance / Silo DAO",
+    "role": "treasury",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x7e108711771dfdb10743f016d46d75a9379ca043": {
+    "entity_id": "alchemix",
+    "name": "Alchemix / Alchemix DAO",
+    "role": "dao_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xfd1383fb4ee74ed9d83f2cbc67507ba6eac2896a": {
+    "entity_id": "origin-protocol",
+    "name": "Origin Protocol / Origin DAO",
+    "role": "admin_safe",
+    "perimeter": "include",
+    "scoreable": true
+   }
+  },
+  "polygon": {
+   "0xe8599f3cc5d38a9ad6f3684cd5cea72f10dbc383": {
+    "entity_id": "aave",
+    "name": "Aave Protocol / Aave DAO",
+    "role": "collector",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0x5d18b089e838dffbb417a87874435175f3a9b000": {
+    "entity_id": "inverse-finance",
+    "name": "Inverse Finance / Inverse DAO",
+    "role": "twg_multisig",
+    "perimeter": "include",
+    "scoreable": true
+   },
+   "0xb5f944600785724e31edb90f9dfa16dbf01af000": {
+    "entity_id": "shapeshift",
+    "name": "ShapeShift DAO",
+    "role": "dao_safe",
+    "perimeter": "include",
+    "scoreable": true
+   }
+  }
+ }
+}

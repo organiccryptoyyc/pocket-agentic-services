@@ -18,7 +18,7 @@ const checks = require("./lib/checks");
 const { cached } = require("./lib/net");
 
 const SERVICE = "agent-trust";
-const VERSION = "1.9.0";
+const VERSION = "1.10.0";
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -402,6 +402,8 @@ const signer = createSigner();
 // pmic-crypto-signals' token-risk route on the internal network. Unset: token_risk reports not_available.
 const TOKEN_RISK_URL = (process.env.TOKEN_RISK_URL || "").replace(/\/$/, "");
 const TOKEN_RISK_CHAIN = { eth: "ethereum", base: "base", arbitrum: "arbitrum", polygon: "polygon" };
+// 1.10.0: TCS-6 on the internal network, for treasury context. Unset: treasury_context reports not_available.
+const TCS6_URL = (process.env.TCS6_URL || "").replace(/\/$/, "");
 
 async function simulate(chain, call) {
   const host = checks.POCKET_RPC_HOSTS[chain];
@@ -423,11 +425,22 @@ async function tokenRisk(chain, token) {
   return res.body;
 }
 
+async function treasuryScore(entityId) {
+  const res = await fetchJSON(`${TCS6_URL}/v1/tcs6/score`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entity_id: entityId }) }, 6000);
+  if (!res.ok) throw new Error(`TCS-6 answered HTTP ${res.status}`);
+  return res.body;
+}
+
+// 1.10.0: plain eth_call on Pocket RPC for the mandate's on-chain reads (ERC-8196 policy, ERC-8126 score).
+const ethCall = (chain, to, data) => checks.rpcCall(checks.POCKET_RPC_HOSTS[chain], "eth_call", [{ to, data }, "latest"]);
+
 const actionRunners = {
   simulate,
   sanctionsAddress: preflightRunners.sanctionsAddress,
   reputation: preflightRunners.reputation,
   tokenRisk: TOKEN_RISK_URL ? tokenRisk : null,
+  treasuryScore: TCS6_URL ? treasuryScore : null,
+  ethCall,
   preflight: (body) => preflight.runPreflight(preflight.parseInput(body, checks.isValidDomain), preflightRunners),
 };
 

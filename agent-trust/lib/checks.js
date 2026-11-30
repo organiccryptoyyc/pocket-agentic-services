@@ -419,6 +419,7 @@ module.exports = {
   CHAIN_IDS,
   BLOCKSCOUT_HOSTS,
   POCKET_RPC_HOSTS,
+  rpcCall,
   SUPPORTED_CHAINS,
   EVM_ADDRESS_RE,
 };

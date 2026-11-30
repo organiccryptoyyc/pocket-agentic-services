@@ -20,6 +20,8 @@ const crypto = require("crypto");
 const { ClientError } = require("./http");
 const preflight = require("./preflight");
 const mandateLib = require("./mandate");
+// 1.10.0: registered DAO treasuries (built from the TCS-6 registry by tools/build-treasuries.js).
+const TREASURIES = require("./treasuries.json");
 
 const CHAIN_IDS = { eth: 1, base: 8453, arbitrum: 42161, polygon: 137 };
 const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -265,6 +267,29 @@ function tokenRiskCheck(tr, token, chain) {
   return check("token_risk", "pass", "heuristic", `token control and exit risk is low${row.symbol ? ` for ${row.symbol}` : ""}`, { data });
 }
 
+// 1.10.0: when the call touches a registered DAO treasury, attach its TCS-6 score as context. It never changes the
+// verdict: a weak treasury is not a reason to block a transfer, but an agent dealing with one should know.
+function treasuryMatches(chain, addresses) {
+  const table = (TREASURIES.chains || {})[chain] || {};
+  const seen = new Map();
+  for (const a of addresses) {
+    const t = a && table[a];
+    if (t && !seen.has(t.entity_id)) seen.set(t.entity_id, { ...t, address: a });
+  }
+  return [...seen.values()].slice(0, 2);
+}
+
+function treasuryCheck(t, r) {
+  const who = `${short(t.address)} is ${t.name}'s treasury (${t.role || t.perimeter}, TCS-6 registry)`;
+  const data = { entity_id: t.entity_id, address: t.address, role: t.role, perimeter: t.perimeter };
+  if (!t.scoreable) return check("treasury_context", "pass", "heuristic", `${who}; it is listed but not scored. Context only: does not change the verdict`, { data });
+  if (!r || r.e) return check("treasury_context", "not_available", "heuristic", `${who}; its TCS-6 score could not be read${r && r.e ? `: ${String(r.e.message || r.e).slice(0, 100)}` : ""}`, { data });
+  const o = r.v.overall_score || {};
+  const score = o.score === null || o.score === undefined ? "no score" : `${o.score}/100`;
+  return check("treasury_context", "pass", "heuristic", `${who}; TCS-6 ${score}, ${r.v.analysis_status || o.status || "status unknown"}, coverage ${o.coverage_pct ?? "?"}%, as of ${r.v.as_of || "?"}. Context only: does not change the verdict`,
+    { data: { ...data, score: o.score ?? null, status: r.v.analysis_status || o.status || null, coverage_pct: o.coverage_pct ?? null, as_of: r.v.as_of || null, report_id: r.v.report_id || null } });
+}
+
 // --- run ---------------------------------------------------------------------------
 
 const sha256hex = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -289,23 +314,30 @@ async function runActionPreflight(input, runners, { budgetMs = 10_000, now = () 
   const token = d.token || null;
   const parties = [...new Set([input.to, d.recipient, d.spender, d.owner].filter(Boolean))];
 
-  const [sim, rep, trk, sellerOut, ...sdn] = await Promise.all([
+  const mandateReads = input.mandate && runners.ethCall ? timed(() => mandateLib.readMandateChain(input.mandate, input.chain, runners.ethCall)) : Promise.resolve(null);
+  const [sim, rep, trk, sellerOut, mreads, ...sdn] = await Promise.all([
     timed(() => runners.simulate(input.chain, callObj)),
     timed(() => runners.reputation(input.chain, primary)),
     token && runners.tokenRisk ? timed(() => runners.tokenRisk(input.chain, token)) : Promise.resolve(null),
     input.url ? timed(() => runners.preflight({ url: input.url })) : Promise.resolve(null),
+    mandateReads,
     ...parties.map((a) => timed(() => runners.sanctionsAddress(a, Math.max(0, budgetMs - 500)))),
   ]);
 
   const s = sim.v ? readSimulation(sim.v, input.from) : null;
   // Outflow recipients the call did not name are screened too (one extra round, bounded).
   const extraParties = s ? [...new Set(s.outflows.map((r) => r.to).filter((a) => !parties.includes(a)))].slice(0, 5) : [];
-  const sdn2 = await Promise.all(extraParties.map((a) => timed(() => runners.sanctionsAddress(a, 2000))));
+  const treasuries = treasuryMatches(input.chain, [input.to, d.recipient, d.spender, d.owner, ...extraParties]);
+  const [sdn2, tres] = await Promise.all([
+    Promise.all(extraParties.map((a) => timed(() => runners.sanctionsAddress(a, 2000)))),
+    Promise.all(treasuries.map((t) => (t.scoreable && runners.treasuryScore ? timed(() => runners.treasuryScore(t.entity_id)) : Promise.resolve(null)))),
+  ]);
 
   const checks = [decodeCheck(d), simulationCheck(s || {}, sim.e ? String(sim.e.message || sim.e).slice(0, 160) : null)];
   checks.push(...intentChecks(input.intent, d, s, input));
   // Mandate (1.9.0): inside or outside, rule by rule; an outside mandate is a definitive fail.
-  const mandateEval = input.mandate ? mandateLib.evaluateMandate(input.mandate, input, d, s, now()) : null;
+  const chainReads = mreads ? (mreads.v || { error: String((mreads.e && mreads.e.message) || mreads.e).slice(0, 160) }) : null;
+  const mandateEval = input.mandate ? mandateLib.evaluateMandate(input.mandate, input, d, s, now(), chainReads) : null;
   if (mandateEval) checks.push(mandateLib.mandateCheck(mandateEval));
   const scope = approvalScopeCheck(d, s);
   if (scope) checks.push(scope);
@@ -323,11 +355,16 @@ async function runActionPreflight(input, runners, { budgetMs = 10_000, now = () 
     checks.push(c);
   } else checks.push(check("counterparty_reputation", "unknown", "heuristic", `the reputation lookup failed: ${String(rep.e && rep.e.message).slice(0, 120)}`, { data: { address: primary } }));
   if (token) checks.push(trk === null ? tokenRiskCheck(null, token) : trk.v ? tokenRiskCheck(trk.v, token, input.chain) : check("token_risk", "unknown", "heuristic", `the token-risk lookup failed: ${String(trk.e && trk.e.message).slice(0, 120)}`));
+  treasuries.forEach((t, i) => checks.push(treasuryCheck(t, tres[i])));
   if (sellerOut) {
     if (sellerOut.v) for (const c of sellerOut.v.checks || []) checks.push({ ...c, id: `seller_${c.id}` });
     else checks.push(check("seller", "unknown", "heuristic", `the seller URL checks failed: ${String(sellerOut.e && sellerOut.e.message).slice(0, 120)}`));
   }
 
+  // 1.10.0: each upstream service's own verified block, as it answered (not re-signed, not altered).
+  const components = [];
+  if (trk && trk.v && trk.v.verified) components.push({ component: "token_risk", service: "pmic-crypto-signals", route: "/v1/token-risk", verified: trk.v.verified });
+  treasuries.forEach((t, i) => { if (tres[i] && tres[i].v && tres[i].v.verified) components.push({ component: "treasury_context", service: "treasury-capital-score", route: "/v1/tcs6/score", entity_id: t.entity_id, verified: tres[i].v.verified }); });
   const verdict = preflight.verdictOf(checks);
   const order = { fail: 0, warn: 1, unknown: 2, pass: 3, not_available: 4 };
   const reasons = checks.filter((c) => c.result !== "pass" && c.result !== "not_available").sort((a, b) => order[a.result] - order[b.result]).map((c) => `${c.id}: ${c.result} - ${c.summary}`);
@@ -337,6 +374,7 @@ async function runActionPreflight(input, runners, { budgetMs = 10_000, now = () 
     decoded: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v])),
     intent: input.intent ? Object.fromEntries(Object.entries(input.intent).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v])) : null,
     mandate: mandateEval,
+    components,
     simulation: s ? { status: s.status, block: s.block, gas_used: s.gas_used, revert_reason: s.revert_reason, outflows: s.outflows, inflows: s.inflows, approvals: s.approvals } : null,
     verdict,
     notes: [...(checks.some((c) => c.data && c.data.exception) ? [USDC_NOTE] : []), ...(mandateEval ? [mandateEval.enforcement] : [])],

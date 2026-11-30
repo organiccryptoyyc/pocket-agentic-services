@@ -86,7 +86,7 @@ isn't registered and for a TLD whose registry publishes no RDAP (for example `.c
 `domain_registration` check is `unknown` (so the verdict is `unknown`, never a pass). A 404 for a covered TLD is
 still "not registered".
 
-## Action preflight (`POST /v1/action-preflight`, 1.8.0; USDC exception 1.8.1; mandate 1.9.0)
+## Action preflight (`POST /v1/action-preflight`, 1.8.0; USDC exception 1.8.1; mandate 1.9.0; on-chain mandate and treasury context 1.10.0)
 
 Check a transaction an agent is about to sign, against what the agent says it is doing. One call:
 
@@ -133,6 +133,18 @@ name, `mandate_hash`) and a `mandate` check; outside is a definitive fail. Field
 | `max_token_amount` `{token: base units}` | extension; per transaction, also caps approval size |
 | `allow_unlimited_approval` | extension; without it an unlimited approval is outside |
 | `maxValuePerDay`, `minVerificationScore` | accepted, reported `not_evaluated` (need spend history / an ERC-8126 score) |
+
+**Read on chain (1.10.0).** Name the contracts and the answer reads them on the transaction's chain through Pocket
+RPC: `policy_wallet` + `policy_id` (bytes32) reads the ERC-8196 `getPolicy` (active, agent, `maxValuePerTx`,
+`validUntil`; the chain's values win), and `erc8126_registry` + `agent_id` + `min_verification_score` reads the
+ERC-8126 `getLatestRiskScore` (0 = lowest risk). `max_value_per_day` is checked against a `spent_last_24h` the caller
+declares, and the rule says it was declared, not verified. A read that fails is `not_evaluated`, never inside.
+
+**Treasury context (1.10.0).** When the target, recipient, spender or a simulated outflow is a DAO treasury in the
+TCS-6 registry (103 addresses on eth, base, arbitrum and polygon, `lib/treasuries.json`, rebuilt with
+`node tools/build-treasuries.js`), a `treasury_context` check names it and carries its TCS-6 score, status and
+coverage. Context only: it never changes the verdict. Upstream services' own `verified` blocks (token risk, TCS-6)
+are returned unchanged under `components`.
 
 Absent or empty lists do not restrict. The mandate is **checked, not enforced**: the wallet or a policy contract
 enforces it, and every answer with a mandate says so in `notes` and `verified.limitations`.
