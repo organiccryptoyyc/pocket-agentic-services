@@ -237,9 +237,12 @@ function tokenRiskCheck(tr, token) {
   if (!tr) return check("token_risk", "not_available", "heuristic", "the token-risk lookup is not configured on this backend");
   const row = (tr.results || []).find((r) => lower((r.input && r.input.address) || r.token) === token) || (tr.results || [])[0];
   if (!row || !row.verdict) return check("token_risk", "not_available", "heuristic", `this token is not covered yet${row && row.status === "not_covered" ? " (queued for the next run)" : ""}`);
-  const data = { verdict: row.verdict, symbol: row.symbol || null, block: row.block || null, observed_at: row.observed_at || null };
-  if (row.verdict === "high") return check("token_risk", "fail", "heuristic", `token control or exit risk is high${row.symbol ? ` for ${row.symbol}` : ""}`, { data });
-  if (row.verdict === "elevated") return check("token_risk", "warn", "heuristic", `token control or exit risk is elevated${row.symbol ? ` for ${row.symbol}` : ""}`, { data });
+  const data = { verdict: row.verdict, symbol: row.symbol || null, block: row.block || null, observed_at: row.observed_at || null, flags: row.flags || [] };
+  // The first failing (else warning) check of the token-risk answer says why.
+  const worst = (row.checks || []).find((c) => c.result === "fail") || (row.checks || []).find((c) => c.result === "warn");
+  const why = worst && worst.summary ? `: ${String(worst.summary).slice(0, 140)}` : "";
+  if (row.verdict === "high") return check("token_risk", "fail", "heuristic", `token control or exit risk is high${row.symbol ? ` for ${row.symbol}` : ""}${why}`, { data });
+  if (row.verdict === "elevated") return check("token_risk", "warn", "heuristic", `token control or exit risk is elevated${row.symbol ? ` for ${row.symbol}` : ""}${why}`, { data });
   if (row.verdict === "unknown") return check("token_risk", "unknown", "heuristic", "token control and exit could not be read", { data });
   return check("token_risk", "pass", "heuristic", `token control and exit risk is low${row.symbol ? ` for ${row.symbol}` : ""}`, { data });
 }
