@@ -123,6 +123,9 @@ submit and each read is one paid relay; there is no subscription. If the signals
 
 ## How to verify a result
 
+The full offline procedure, with a `node:crypto`-only script, is in [`docs/VERIFY.md`](docs/VERIFY.md); the threat
+model, data flow, keys and what is not claimed are in [`docs/SECURITY.md`](docs/SECURITY.md).
+
 1. **Signature.** Check the Ed25519 signature over `{result, evidence}` with
    `evidence.job_ed25519_public_key`, and that `evidence.input_commitment` matches the request you sealed.
 2. **The key on chain.** Without a Liskov account, run PROOF's public recipe
