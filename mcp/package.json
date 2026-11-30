@@ -3,6 +3,21 @@
   "version": "0.1.0",
   "description": "MCP server for organiccryptoyyc's Pocket Network services: action preflight before an agent signs, counterparty preflight, and the workflow recipes, paid per call in USDC on Base through the Pocket Agentic Portal (x402).",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/organiccryptoyyc/pocket-agentic-services.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://github.com/organiccryptoyyc/pocket-agentic-services/tree/main/mcp",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "x402",
+    "pocket-network",
+    "agent",
+    "preflight",
+    "erc-8196"
+  ],
   "type": "module",
   "engines": {
     "node": ">=20.0.0"
