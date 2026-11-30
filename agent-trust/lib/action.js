@@ -19,6 +19,7 @@
 const crypto = require("crypto");
 const { ClientError } = require("./http");
 const preflight = require("./preflight");
+const mandateLib = require("./mandate");
 
 const CHAIN_IDS = { eth: 1, base: 8453, arbitrum: 42161, polygon: 137 };
 const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -94,7 +95,8 @@ function parseAction(body) {
     if (typeof b.url !== "string" || b.url.length > 2048) throw new ClientError(422, "invalid_input", "field 'url' must be an absolute http(s) URL");
     url = b.url.trim();
   }
-  return { chain, chain_id: CHAIN_IDS[chain], from, to, data: data.toLowerCase(), value, intent, url };
+  const mandate = mandateLib.parseMandate(b.mandate, CHAIN_IDS);
+  return { chain, chain_id: CHAIN_IDS[chain], from, to, data: data.toLowerCase(), value, intent, url, mandate };
 }
 
 // --- decode -----------------------------------------------------------------------
@@ -302,6 +304,9 @@ async function runActionPreflight(input, runners, { budgetMs = 10_000, now = () 
 
   const checks = [decodeCheck(d), simulationCheck(s || {}, sim.e ? String(sim.e.message || sim.e).slice(0, 160) : null)];
   checks.push(...intentChecks(input.intent, d, s, input));
+  // Mandate (1.9.0): inside or outside, rule by rule; an outside mandate is a definitive fail.
+  const mandateEval = input.mandate ? mandateLib.evaluateMandate(input.mandate, input, d, s, now()) : null;
+  if (mandateEval) checks.push(mandateLib.mandateCheck(mandateEval));
   const scope = approvalScopeCheck(d, s);
   if (scope) checks.push(scope);
   [...parties, ...extraParties].forEach((a, i) => {
@@ -331,9 +336,10 @@ async function runActionPreflight(input, runners, { budgetMs = 10_000, now = () 
     transaction: { chain: input.chain, chain_id: input.chain_id, from: input.from, to: input.to, value: input.value.toString(), data_bytes: (input.data.length - 2) / 2, call_hash: `sha256:${callHash}` },
     decoded: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v])),
     intent: input.intent ? Object.fromEntries(Object.entries(input.intent).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v])) : null,
+    mandate: mandateEval,
     simulation: s ? { status: s.status, block: s.block, gas_used: s.gas_used, revert_reason: s.revert_reason, outflows: s.outflows, inflows: s.inflows, approvals: s.approvals } : null,
     verdict,
-    notes: checks.some((c) => c.data && c.data.exception) ? [USDC_NOTE] : [],
+    notes: [...(checks.some((c) => c.data && c.data.exception) ? [USDC_NOTE] : []), ...(mandateEval ? [mandateEval.enforcement] : [])],
     verdict_rule: "fail if any definitive check fails; warn if a heuristic check fails or any check warns; unknown if any check could not answer (unknown never counts as a pass); otherwise pass. not_available checks are left out.",
     reasons: reasons.length ? reasons : ["every check that applies passed"],
     counts: Object.fromEntries(["pass", "warn", "fail", "unknown", "not_available"].map((k) => [k, checks.filter((c) => c.result === k).length])),

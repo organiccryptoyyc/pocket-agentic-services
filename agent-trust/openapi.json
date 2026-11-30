@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Agent Trust and Compliance API",
-    "version": "1.8.1",
-    "description": "agent-trust on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every check is a real live call (RDAP, DNS, a live TLS handshake, the U.S. Consolidated Screening List, the public Blockscout explorer, or Pocket Network's public RPC) made at request time. POST /v1/preflight runs every check that applies to one counterparty and returns one verdict. Since 1.8.0: POST /v1/action-preflight checks a proposed on-chain transaction against the agent's stated intent (decode, simulate, compare, screen) and returns a signed verdict; GET /v1/signing-key returns the public key."
+    "version": "1.9.0",
+    "description": "agent-trust on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every check is a real live call (RDAP, DNS, a live TLS handshake, the U.S. Consolidated Screening List, the public Blockscout explorer, or Pocket Network's public RPC) made at request time. POST /v1/preflight runs every check that applies to one counterparty and returns one verdict. Since 1.8.0: POST /v1/action-preflight checks a proposed on-chain transaction against the agent's stated intent (decode, simulate, compare, screen) and returns a signed verdict; GET /v1/signing-key returns the public key. Since 1.9.0: an optional mandate (ERC-8196 field names) is checked rule by rule; the answer says inside or outside and why."
   },
   "servers": [
     {
@@ -746,6 +746,125 @@
                   "url": {
                     "type": "string",
                     "description": "The seller or dApp URL the action came from (domain, TLS, seller trust and lookalike checks)."
+                  },
+                  "mandate": {
+                    "type": "object",
+                    "description": "Since 1.9.0. Optional: what the agent is allowed to do. The answer says inside or outside, rule by rule (mandate.rules, mandate.violations with the ERC-8196 error name), and an outside mandate fails the verdict. Checked, never enforced. Field names follow ERC-8196 (camelCase or snake_case); lists that are absent or empty do not restrict. maxValuePerDay and minVerificationScore are accepted and reported as not evaluated.",
+                    "properties": {
+                      "policy_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "e.g. the ERC-8196 bytes32 policyId (alias policyId)"
+                      },
+                      "agent_address": {
+                        "type": "string",
+                        "pattern": "^0x[0-9a-fA-F]{40}$",
+                        "description": "must equal from (alias agentAddress)"
+                      },
+                      "owner_address": {
+                        "type": "string",
+                        "pattern": "^0x[0-9a-fA-F]{40}$",
+                        "description": "echoed (alias ownerAddress)"
+                      },
+                      "agent_id": {
+                        "type": "string",
+                        "description": "ERC-8004 agent id, echoed (alias agentId)"
+                      },
+                      "chains": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "eth",
+                            "base",
+                            "arbitrum",
+                            "polygon"
+                          ]
+                        }
+                      },
+                      "allowed_actions": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "native_transfer, transfer (ERC-20 transfer or native send), transfer_from, approve, set_approval_for_all, call (alias allowedActions)"
+                      },
+                      "allowed_contracts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^0x[0-9a-fA-F]{40}$"
+                        },
+                        "maxItems": 200,
+                        "description": "the target must be one (alias allowedContracts)"
+                      },
+                      "blocked_contracts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^0x[0-9a-fA-F]{40}$"
+                        },
+                        "maxItems": 200,
+                        "description": "target, recipient or spender must not be one (alias blockedContracts)"
+                      },
+                      "allowed_methods": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^0x[0-9a-fA-F]{8}$"
+                        },
+                        "description": "4-byte selectors"
+                      },
+                      "allowed_tokens": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "0x token addresses or \"native\"; checked on the decoded token and every simulated outflow and approval"
+                      },
+                      "allowed_recipients": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^0x[0-9a-fA-F]{40}$"
+                        },
+                        "maxItems": 200,
+                        "description": "decoded recipient and spender and every simulated outflow recipient and approved spender"
+                      },
+                      "max_value_per_tx": {
+                        "type": "string",
+                        "description": "native value in wei (alias maxValuePerTx)"
+                      },
+                      "max_value_per_day": {
+                        "type": "string",
+                        "description": "accepted, not evaluated (alias maxValuePerDay)"
+                      },
+                      "max_token_amount": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "{token address or \"native\": max base units per transaction}; also caps approval size"
+                      },
+                      "allow_unlimited_approval": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "valid_after": {
+                        "type": "integer",
+                        "description": "unix seconds (alias validAfter)"
+                      },
+                      "valid_until": {
+                        "type": "integer",
+                        "description": "unix seconds (alias validUntil)"
+                      },
+                      "min_verification_score": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "ERC-8126 score; accepted, not evaluated (alias minVerificationScore)"
+                      }
+                    }
                   }
                 }
               },
@@ -766,7 +885,7 @@
         },
         "responses": {
           "200": {
-            "description": "transaction, decoded, intent, simulation (status, block, gas_used, revert_reason, outflows, inflows, approvals), verdict, reasons, counts, checks[] (id, result, method, summary, data), signature (scheme agent-trust-signature/1: Ed25519 over the canonical JSON of the response without signature and verified; payload_hash, key_id, public_key_hex, value base64url) and verified (pocket-agentic-envelope/2; subject transaction:eip155:<chain id>:<call hash>, decision = verdict, attestation_ref = the signature)."
+            "description": "transaction, decoded, intent, mandate (since 1.9.0: status inside/outside/not_evaluated, policy_id, mandate_hash, basis, rules[], violations[] with erc8196_error, enforcement; null without a mandate), notes, simulation (status, block, gas_used, revert_reason, outflows, inflows, approvals), verdict, reasons, counts, checks[] (id, result, method, summary, data), signature (scheme agent-trust-signature/1: Ed25519 over the canonical JSON of the response without signature and verified; payload_hash, key_id, public_key_hex, value base64url) and verified (pocket-agentic-envelope/2; subject transaction:eip155:<chain id>:<call hash>, decision = verdict, attestation_ref = the signature)."
           },
           "422": {
             "description": "Bad input or no source answered; JSON error with request_id and retryable."

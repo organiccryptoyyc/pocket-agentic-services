@@ -86,7 +86,7 @@ isn't registered and for a TLD whose registry publishes no RDAP (for example `.c
 `domain_registration` check is `unknown` (so the verdict is `unknown`, never a pass). A 404 for a covered TLD is
 still "not registered".
 
-## Action preflight (`POST /v1/action-preflight`, 1.8.0; USDC exception 1.8.1)
+## Action preflight (`POST /v1/action-preflight`, 1.8.0; USDC exception 1.8.1; mandate 1.9.0)
 
 Check a transaction an agent is about to sign, against what the agent says it is doing. One call:
 
@@ -114,6 +114,33 @@ other token, the same address on another chain, and every other check (sanctions
 ```json
 {"chain": "eth", "from": "0x…signer", "to": "0xa0b8…eb48", "data": "0xa9059cbb…",
  "intent": {"action": "transfer", "token": "0xa0b8…eb48", "recipient": "0x…bob", "amount": "1000000"}}
+```
+
+**Mandate (1.9.0).** Add an optional `mandate`: what the agent is allowed to do. The answer gets a `mandate`
+object (`status` inside / outside / not_evaluated, `rules[]` one per rule, `violations[]` with the ERC-8196 error
+name, `mandate_hash`) and a `mandate` check; outside is a definitive fail. Field names follow
+[ERC-8196](https://eips.ethereum.org/EIPS/eip-8196) (Final, CC0), camelCase or snake_case:
+
+| Field | Rule |
+|---|---|
+| `validAfter`, `validUntil` (unix s) | valid now (`PolicyExpired` after) |
+| `agentAddress` | equals `from` |
+| `allowedActions` | `native_transfer`, `transfer` (ERC-20 or native), `transfer_from`, `approve`, `set_approval_for_all`, `call` |
+| `allowedContracts`, `blockedContracts` | target allowed; target, recipient and spender not blocked |
+| `maxValuePerTx` (wei) | native value sent or simulated (`ValueExceedsLimit`) |
+| `chains`, `allowed_methods` (selectors) | extensions |
+| `allowed_tokens`, `allowed_recipients` | extensions; also checked on every simulated outflow and approval, so a hidden drain is caught |
+| `max_token_amount` `{token: base units}` | extension; per transaction, also caps approval size |
+| `allow_unlimited_approval` | extension; without it an unlimited approval is outside |
+| `maxValuePerDay`, `minVerificationScore` | accepted, reported `not_evaluated` (need spend history / an ERC-8126 score) |
+
+Absent or empty lists do not restrict. The mandate is **checked, not enforced**: the wallet or a policy contract
+enforces it, and every answer with a mandate says so in `notes` and `verified.limitations`.
+
+```json
+"mandate": {"policyId": "0xab…", "agentAddress": "0x…signer", "allowedActions": ["transfer"],
+            "allowedContracts": ["0xa0b8…eb48"], "allowed_recipients": ["0x…bob"],
+            "max_token_amount": {"0xa0b8…eb48": "10000000"}, "validUntil": 1798675200}
 ```
 
 **Signed.** Every answer carries `signature` (`agent-trust-signature/1`): Ed25519 over the canonical JSON (keys
