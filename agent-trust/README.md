@@ -110,7 +110,9 @@ Check a transaction an agent is about to sign, against what the agent says it is
 
 **Signed.** Every answer carries `signature` (`agent-trust-signature/1`): Ed25519 over the canonical JSON (keys
 sorted at every level, no whitespace) of the response without `signature` and `verified`, with `payload_hash`,
-`key_id` and `public_key_hex`. `GET /v1/signing-key` returns the public key. The key is created on first start in
+`key_id` and `public_key_hex`. `GET /v1/signing-key` returns the public key; both networks' public keys are also
+published in [`signing-keys.json`](signing-keys.json) (MainNet `agent-trust-c071c8caf370ca56`, Beta
+`agent-trust-4d357cb7360fbd36`), so check that `signature.key_id` matches it. The key is created on first start in
 the service's data volume (`AT_SIGNING_KEY_FILE`, mode 600) and never leaves it. To verify offline: drop
 `signature` and `verified`, canonicalize, compare SHA-256 with `payload_hash`, check the signature.
 

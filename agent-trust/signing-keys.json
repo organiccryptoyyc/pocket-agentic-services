@@ -1,0 +1,20 @@
+{
+  "scheme": "agent-trust-signature/1",
+  "alg": "Ed25519",
+  "signs": "canonical JSON (keys sorted at every level, no whitespace) of the /v1/action-preflight response without its signature and verified fields; payload_hash = sha256 of those bytes",
+  "served_at": "GET /v1/signing-key on each network",
+  "keys": {
+    "main": {
+      "key_id": "agent-trust-c071c8caf370ca56",
+      "public_key_hex": "da5d5f840311b7fbe12a1335c22fdbe94f554c2690fe33ceac66c55cd0d2eeeb",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA2l1fhAMRt/vhKhM1wi/b6U9VTCaQ/jPOrGbFXNDS7us=\n-----END PUBLIC KEY-----\n",
+      "created": "2026-11-30"
+    },
+    "beta": {
+      "key_id": "agent-trust-4d357cb7360fbd36",
+      "public_key_hex": "51c16dfa6141d7d05c667f2f493b5917d70193700b8f464ad592b4e42e1e0e74",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAUcFt+mFB19BcZn8vSTtZF9cBk3ALj0ZK1ZK05C4eDnQ=\n-----END PUBLIC KEY-----\n",
+      "created": "2026-11-30"
+    }
+  }
+}
