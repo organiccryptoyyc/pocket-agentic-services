@@ -24,6 +24,7 @@ const V2 = {
   "/v1/seller-trust": { cache_s: 900, scope: "One seller URL: registration, DNS and TLS of its host.", lim: [NOT_PROOF] },
   "/v1/sanctions-check": { cache_s: 21600, scope: "One name or address searched as text in the U.S. Consolidated Screening List.", lim: ["No match is not a clearance: names are matched as text and wallets are not clustered."] },
   "/v1/reputation": { cache_s: 300, scope: "One EVM address on one chain: on-chain history, verified source and ENS name.", lim: [NOT_PROOF] },
+  "/v1/action-preflight": { cache_s: null, scope: "One proposed EVM transaction: its decoded call, a simulation on the latest block, the stated intent, and screening of every counterparty and the token.", lim: ["A simulation runs on the latest block: state can change before the transaction lands, and a clean simulation does not guarantee safety.", "Sanctions screening is an exact-address match on the OFAC SDN list; no wallet clustering.", NOT_PROOF] },
   "/v1/preflight": { cache_s: null, scope: "Every check that applies to the one counterparty given (domain or URL, address and chain, name).", lim: [NOT_PROOF, "unknown never counts as pass; not_available checks are left out of the verdict."] },
 };
 const ACTION = {
@@ -36,10 +37,10 @@ const SELLER = { trusted: "pass", proceed_with_caution: "warn", high_risk: "fail
 
 function v2Extras(route, out, at, version) {
   const x = V2[route];
-  const decision = route === "/v1/preflight" ? out.verdict : route === "/v1/seller-trust" ? SELLER[out.recommendation] || null : null;
+  const decision = route === "/v1/preflight" || route === "/v1/action-preflight" ? out.verdict : route === "/v1/seller-trust" ? SELLER[out.recommendation] || null : null;
   const a = decision && ACTION[decision];
   const refresh = x.cache_s ? new Date(Date.parse(at) + x.cache_s * 1000).toISOString() : null;
-  const unavailable = route === "/v1/preflight" ? (out.checks || []).filter((c) => c.result === "unknown").length : null;
+  const unavailable = route === "/v1/preflight" || route === "/v1/action-preflight" ? (out.checks || []).filter((c) => c.result === "unknown").length : null;
   return {
     decision,
     extras: {
@@ -67,7 +68,7 @@ function domainGaps(r) {
 function withVerified(route, out, version, nowMs = Date.now()) {
   const at = new Date(nowMs - ((out.cache && out.cache.age_ms) || 0)).toISOString();
   if (!V2[route]) return out;
-  const { decision, extras } = v2Extras(route, out, route === "/v1/preflight" && out.as_of ? out.as_of : at, version);
+  const { decision, extras } = v2Extras(route, out, (route === "/v1/preflight" || route === "/v1/action-preflight") && out.as_of ? out.as_of : at, version);
   const base = { service: SERVICE, version, route, as_of: at, nowMs, ...extras };
   let v;
   if (route === "/v1/domain-trust") {
@@ -111,6 +112,28 @@ function withVerified(route, out, version, nowMs = Date.now()) {
         ? [C.evidence({ source_ref: `ens:${out.ens_name}`, title: `Ethereum ENS reverse record ${out.ens_name}, resolved forward to ${out.address}`, publisher: "ENS registry (Ethereum), via Pocket Network public RPC", url: `https://${POCKET_RPC_HOSTS.eth}`, retrieved_at: at, observation_time: at, source_tier: 1, rights_status: OK })]
         : [])],
       gaps: out.coverage === "full" ? [] : [C.gap("explorer_signals", "explorer signals (reputation flag, scam flag, public tags) are not available for this chain or the explorer did not answer; verified source comes from Sourcify and the name from ENS", `basic score, at most ${out.score_max_possible}`)] });
+  } else if (route === "/v1/action-preflight") {
+    const t = out.transaction || {};
+    const d = out.decoded || {};
+    const cid = t.chain_id;
+    const w = (a) => C.caip10(cid, a);
+    const links = [C.link("sender", w(t.from), SERVICE), C.link("target_contract", w(t.to), SERVICE)];
+    if (d.recipient && d.recipient !== t.to) links.push(C.link("recipient", w(d.recipient), SERVICE));
+    if (d.spender) links.push(C.link("spender", w(d.spender), SERVICE));
+    if (d.token) links.push(C.link("token", C.id("asset", "caip19", `eip155:${cid}/erc20:${d.token}`), "pmic-crypto-signals"));
+    const ev = [];
+    if (out.simulation) ev.push(C.evidence({ source_ref: `rpc:${t.chain}:eth_simulateV1@${out.simulation.block}`, title: `Simulation of the call on ${t.chain} at block ${out.simulation.block} (eth_simulateV1, transfer tracing)`, publisher: "Pocket Network public RPC", url: `https://${POCKET_RPC_HOSTS[t.chain]}`, retrieved_at: out.as_of, observation_time: out.as_of, source_tier: 1, rights_status: OK }));
+    ev.push(C.evidence({ source_ref: "ofac-sdn", title: "OFAC Specially Designated Nationals list, digital currency address ids", publisher: "U.S. Treasury, Office of Foreign Assets Control", url: "https://ofac.treasury.gov/specially-designated-nationals-and-blocked-persons-list-sdn-human-readable-lists", retrieved_at: out.as_of, observation_time: out.as_of, source_tier: 1, rights_status: OK }));
+    ev.push(C.evidence({ source_ref: `rpc:${t.chain}:reputation`, title: "On-chain activity of the main counterparty", publisher: t.chain === "eth" ? "Blockscout, or Pocket Network public RPC as fallback" : "Pocket Network public RPC", url: `https://${POCKET_RPC_HOSTS[t.chain]}`, retrieved_at: out.as_of, observation_time: out.as_of, source_tier: 1, rights_status: OK }));
+    if ((out.checks || []).some((c) => c.id === "token_risk" && c.result !== "not_available")) ev.push(C.evidence({ source_ref: `pmic-crypto-signals:token-risk:${d.token}`, title: "Token control and exit risk (on-chain reads on the operator's collector)", publisher: "pmic-crypto-signals (Pocket service, same operator)", retrieved_at: out.as_of, observation_time: out.as_of, source_tier: 2, rights_status: OK }));
+    const gaps = (out.checks || []).filter((c) => c.result === "unknown" || c.result === "not_available")
+      .map((c) => C.gap(c.id, c.summary, c.result === "unknown" ? "the verdict cannot be pass while this check is unknown" : "left out of the verdict"));
+    const sig = out.signature;
+    v = C.build({ ...base, as_of: out.as_of,
+      subject: { kind: "transaction", id: C.id("transaction", `eip155`, `${cid}:${String(t.call_hash || "").replace(/^sha256:/, "")}`), name: d.kind ? String(d.kind).replace(/_/g, " ") : null, identifiers: { chain: t.chain, from: t.from, to: t.to, call_hash: t.call_hash }, links },
+      assessment: C.assessment({ status: out.verdict === "unknown" ? "insufficient_data" : "ok", native_status: out.verdict, label: out.verdict, decision }),
+      evidence: ev, gaps,
+      attestation_ref: { attestation_id: t.call_hash || null, key_id: sig ? sig.key_id : null, payload_hash: sig ? sig.payload_hash : null, verification_status: sig ? "valid" : "missing" } });
   } else if (route === "/v1/preflight") {
     const s = out.subject || {};
     const cid = CHAIN_IDS[s.chain];

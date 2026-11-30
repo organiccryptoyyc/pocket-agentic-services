@@ -18,7 +18,7 @@ const checks = require("./lib/checks");
 const { cached } = require("./lib/net");
 
 const SERVICE = "agent-trust";
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -392,6 +392,55 @@ async function handlePreflight(body) {
 // Load the OFAC SDN address list in the background at start, so the first preflight has it.
 if (process.env.OFAC_SDN_WARM !== "0") sdn.ensure(0);
 
+
+// --- /v1/action-preflight (1.8.0): a proposed transaction, simulated and compared with its intent ------------
+
+const action = require("./lib/action");
+const { createSigner } = require("./lib/signer");
+const { withRetry } = require("./lib/net");
+const signer = createSigner();
+// pmic-crypto-signals' token-risk route on the internal network. Unset: token_risk reports not_available.
+const TOKEN_RISK_URL = (process.env.TOKEN_RISK_URL || "").replace(/\/$/, "");
+const TOKEN_RISK_CHAIN = { eth: "ethereum", base: "base", arbitrum: "arbitrum", polygon: "polygon" };
+
+async function simulate(chain, call) {
+  const host = checks.POCKET_RPC_HOSTS[chain];
+  const res = await withRetry(() => fetchJSON(`https://${host}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_simulateV1", params: [{ blockStateCalls: [{ calls: [call] }], traceTransfers: true, validation: false }, "latest"] }),
+  }));
+  if (!res.ok || res.body.error || !Array.isArray(res.body.result)) {
+    const detail = res.body && res.body.error ? JSON.stringify(res.body.error).slice(0, 160) : `HTTP ${res.status}`;
+    throw new Error(`Pocket RPC (${host}) eth_simulateV1 failed: ${detail}`);
+  }
+  return res.body.result;
+}
+
+async function tokenRisk(chain, token) {
+  const res = await fetchJSON(`${TOKEN_RISK_URL}/v1/token-risk`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tokens: [{ chain: TOKEN_RISK_CHAIN[chain], address: token }] }) }, 4000);
+  if (!res.ok) throw new Error(`token-risk answered HTTP ${res.status}`);
+  return res.body;
+}
+
+const actionRunners = {
+  simulate,
+  sanctionsAddress: preflightRunners.sanctionsAddress,
+  reputation: preflightRunners.reputation,
+  tokenRisk: TOKEN_RISK_URL ? tokenRisk : null,
+  preflight: (body) => preflight.runPreflight(preflight.parseInput(body, checks.isValidDomain), preflightRunners),
+};
+
+async function handleActionPreflight(body) {
+  const input = action.parseAction(body);
+  const out = await action.runActionPreflight(input, actionRunners);
+  return { service: SERVICE, fetched_at: new Date().toISOString(), ...out };
+}
+
+async function handleSigningKey() {
+  return { service: SERVICE, ...signer.publicInfo() };
+}
+
 // --- wiring ------------------------------------------------------------------
 
 // 1.4.0: POST /v1/preflight (lib/preflight.js): all checks on one counterparty, one verdict; adds the
@@ -407,7 +456,14 @@ const routes = new Map([
   ["POST /v1/sanctions-check", handleSanctionsCheck],
   ["POST /v1/reputation", handleReputation],
   ["POST /v1/preflight", handlePreflight],
-].map(([key, handler]) => [key, async (body) => withVerified(key.split(" ")[1], await handler(body), VERSION)]));
+  ["POST /v1/action-preflight", handleActionPreflight],
+  ["GET /v1/signing-key", handleSigningKey],
+].map(([key, handler]) => [key, async (body) => {
+  const route = key.split(" ")[1];
+  // 1.8.0: action-preflight answers are signed (lib/signer.js); `verified` points at the signature.
+  if (route === "/v1/action-preflight") return withVerified(route, signer.sign(await handler(body)), VERSION);
+  return withVerified(route, await handler(body), VERSION);
+}]));
 
 const server = createServer({ service: SERVICE, version: VERSION, versionPath: VERSION_PATH, healthPath: HEALTH_PATH, routes });
 const PORT = Number(process.env.PORT || 8080);

@@ -86,6 +86,38 @@ isn't registered and for a TLD whose registry publishes no RDAP (for example `.c
 `domain_registration` check is `unknown` (so the verdict is `unknown`, never a pass). A 404 for a covered TLD is
 still "not registered".
 
+## Action preflight (`POST /v1/action-preflight`, 1.8.0)
+
+Check a transaction an agent is about to sign, against what the agent says it is doing. One call:
+
+1. **Decode** the call: native send, ERC-20 `transfer` / `transferFrom` / `approve` / `increaseAllowance`, EIP-2612
+   `permit`, `setApprovalForAll`, or an unrecognized contract call (judged by its simulated effects only).
+2. **Simulate** it with `eth_simulateV1` on Pocket's own RPC for the chain (`eth`, `base`, `arbitrum`, `polygon`),
+   latest block, transfer tracing on: does it revert, which assets leave or reach `from`, which approvals it grants.
+3. **Compare** the optional `intent` (`action`: `native_transfer`, `transfer`, `approve`, `call`; `token`,
+   `recipient`, `spender`, `amount`, `contract`) with the decoded call **and** with what the simulation moved. An
+   outflow or approval the intent does not cover fails.
+4. **Screen** every counterparty (target, recipient, spender, owner, and up to 5 simulated outflow recipients)
+   against the OFAC SDN list (exact address), the main counterparty's on-chain reputation, the token's control and
+   exit risk (pmic-crypto-signals `/v1/token-risk`, when `TOKEN_RISK_URL` is set) and the seller `url` if given (the
+   `/v1/preflight` domain checks, prefixed `seller_`).
+5. One **verdict** with the `/v1/preflight` rule, and a **signature**.
+
+```json
+{"chain": "eth", "from": "0x…signer", "to": "0xa0b8…eb48", "data": "0xa9059cbb…",
+ "intent": {"action": "transfer", "token": "0xa0b8…eb48", "recipient": "0x…bob", "amount": "1000000"}}
+```
+
+**Signed.** Every answer carries `signature` (`agent-trust-signature/1`): Ed25519 over the canonical JSON (keys
+sorted at every level, no whitespace) of the response without `signature` and `verified`, with `payload_hash`,
+`key_id` and `public_key_hex`. `GET /v1/signing-key` returns the public key. The key is created on first start in
+the service's data volume (`AT_SIGNING_KEY_FILE`, mode 600) and never leaves it. To verify offline: drop
+`signature` and `verified`, canonicalize, compare SHA-256 with `payload_hash`, check the signature.
+
+**Limits.** An assessment, never an authorization: a wallet or policy engine decides whether to sign. The simulation
+runs on the latest block; state can change before the transaction lands, and a clean simulation does not guarantee
+safety. Sanctions screening is exact-address, with no wallet clustering.
+
 ## Operator setup: the sanctions-check API key
 
 `/v1/sanctions-check` requires `TRADE_GOV_SUBSCRIPTION_KEY` in the

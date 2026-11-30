@@ -1,16 +1,17 @@
 {
   "schema": "pocket-service-card/v1",
-  "description": "Agent Trust and Compliance: live checks an agent runs before it trusts a counterparty. POST /v1/preflight (url, domain, address, chain?, name?, since?): every check that applies plus the OFAC SDN wallet-address list and brand-lookalike findings, one verdict (pass, warn, fail, unknown); each check has result, method and evidence_hash. POST /v1/domain-trust (domain): RDAP and DNS, a 0-100 score. POST /v1/brand-verify (domain, brand_name?): live TLS. POST /v1/seller-trust (url): both combined. POST /v1/sanctions-check (address): the U.S. Consolidated Screening List. POST /v1/reputation (chain: eth, base, arbitrum or polygon; address): Blockscout for eth, else Pocket public RPC plus Sourcify and ENS (coverage basic, max 60). Scores are 0-100 with a reasons array. Lookups to private or loopback targets are refused. Every response is a JSON object.",
+  "description": "Agent Trust and Compliance: live checks an agent runs before it trusts a counterparty. POST /v1/preflight (url, domain, address, chain?, name?, since?): every check that applies plus the OFAC SDN wallet-address list and brand-lookalike findings, one verdict (pass, warn, fail, unknown); each check has result, method and evidence_hash. POST /v1/action-preflight (chain, from, to, data?, value?, intent?, url?): a proposed transaction decoded, simulated on Pocket RPC (eth_simulateV1), compared with the stated intent and screened (counterparties, token, seller); one signed verdict (GET /v1/signing-key). POST /v1/domain-trust (domain): RDAP and DNS, a 0-100 score. POST /v1/brand-verify (domain, brand_name?): live TLS. POST /v1/seller-trust (url): both combined. POST /v1/sanctions-check (address): the U.S. Consolidated Screening List. POST /v1/reputation (chain: eth, base, arbitrum or polygon; address): Blockscout for eth, else Pocket public RPC plus Sourcify and ENS (coverage basic, max 60). Scores are 0-100 with a reasons array. Lookups to private or loopback targets are refused. Every response is a JSON object.",
   "rpc_types": [
     {
       "type": "REST",
       "intent": "expected",
       "backend_hint": "agent-trust HTTP server on :8080; mount at /",
-      "notes": "Only POST /v1/preflight, /v1/domain-trust, /v1/brand-verify, /v1/seller-trust, /v1/sanctions-check, /v1/reputation and GET /v1/version, /v1/health are expected. Bad input returns 4xx with a JSON error object."
+      "notes": "Only POST /v1/preflight, /v1/action-preflight, /v1/domain-trust, /v1/brand-verify, /v1/seller-trust, /v1/sanctions-check, /v1/reputation and GET /v1/signing-key, /v1/version, /v1/health are expected. Bad input returns 4xx with a JSON error object."
     }
   ],
   "apis": [
     "agent-trust-preflight",
+    "agent-trust-action-preflight",
     "agent-trust-brand-verify",
     "agent-trust-domain-trust",
     "agent-trust-seller-trust",
@@ -39,25 +40,46 @@
     "healthcheck": [
       {
         "rpc_type": "REST",
-        "request": {"path": "/v1/version", "method": "GET"},
-        "expect": {"json_path": "$.service", "matches": "^agent-trust$"},
+        "request": {
+          "path": "/v1/version",
+          "method": "GET"
+        },
+        "expect": {
+          "json_path": "$.service",
+          "matches": "^agent-trust$"
+        },
         "notes": "Identity probe: pins the backend to this service."
       },
       {
         "rpc_type": "REST",
-        "request": {"path": "/v1/health", "method": "GET"},
-        "expect": {"json_path": "$.status", "matches": "^ok$"},
+        "request": {
+          "path": "/v1/health",
+          "method": "GET"
+        },
+        "expect": {
+          "json_path": "$.status",
+          "matches": "^ok$"
+        },
         "notes": "Readiness probe."
       },
       {
         "rpc_type": "REST",
-        "request": {"path": "/v1/domain-trust", "method": "POST", "body": {"domain": "example.com"}},
-        "expect": {"json_path": "$.trust_score", "matches": "^[0-9]+(\\.[0-9]+)?$"},
+        "request": {
+          "path": "/v1/domain-trust",
+          "method": "POST",
+          "body": {
+            "domain": "example.com"
+          }
+        },
+        "expect": {
+          "json_path": "$.trust_score",
+          "matches": "^[0-9]+(\\.[0-9]+)?$"
+        },
         "notes": "Functional probe: live RDAP and DNS for example.com; asserts the score is a number."
       }
     ],
     "notes": "Request bodies are capped at 1 MiB; responses are usually a few KB. Each upstream call has an 8 s timeout with one retry, so use a relay timeout of 30 s. /v1/sanctions-check needs TRADE_GOV_SUBSCRIPTION_KEY (free from developer.trade.gov); without it, it returns 422 not_configured, never a false clean result. Gateway operators: configure as type passthrough with rpc_types [\"rest\"]."
   },
   "docs": "https://github.com/organiccryptoyyc/pocket-agentic-services/blob/06288a4f99aba4aca7ddacb2f55311870ea9264d/agent-trust/README.md",
-  "updated": "2026-11-23"
+  "updated": "2026-11-30"
 }
