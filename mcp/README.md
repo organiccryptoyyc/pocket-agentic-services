@@ -21,12 +21,22 @@ tool's description states its total. An agent should tell the user the price and
 
 ## Install
 
+This server is not published on npm; install it from this repository. Any npm package with this name is not ours.
+
+```
+git clone https://github.com/organiccryptoyyc/pocket-agentic-services.git
+cd pocket-agentic-services/mcp
+npm install
+```
+
+Then point your MCP client at the cloned folder (use your own path):
+
 ```json
 {
   "mcpServers": {
     "pocket-agent-intel": {
-      "command": "npx",
-      "args": ["-y", "pocket-agent-intel-mcp"],
+      "command": "node",
+      "args": ["/path/to/pocket-agentic-services/mcp/src/bin.js"],
       "env": {
         "POCKET_PRIVATE_KEY": "0x... a Base wallet that holds a little USDC",
         "POCKET_MAX_PER_CALL_USD": "0.01",
