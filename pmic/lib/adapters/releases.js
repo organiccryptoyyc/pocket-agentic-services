@@ -8,7 +8,7 @@ const { SchemaError, ymd } = require("./common");
 
 const FEEDS = [
   { id: "bls", url: "https://www.bls.gov/schedule/news_release/bls.ics", cite: "https://www.bls.gov/schedule/news_release/" },
-  { id: "bea", url: "https://www.bea.gov/index.php/news/schedule/ics/online-calendar-subscription.ics", cite: "https://www.bea.gov/news/schedule" },
+  { id: "bea", url: "https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics", cite: "https://www.bea.gov/news/schedule" },
 ];
 const UA = "Mozilla/5.0 (compatible; PMIC-collector/1.0)";
 // Market-moving releases. Matched on the start of the title (BEA titles add the period).

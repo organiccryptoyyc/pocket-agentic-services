@@ -1,13 +1,13 @@
 // Senate Lobbying Disclosure Act API: filings posted per calendar month, read from the `count`
 // of a one-row page (filing_type RR = new registrations; no type = every filing). Works without a
 // key at a low rate limit (requests are spaced in lib/net.js); LDA_API_KEY raises it. Months
-// already read are kept and only the latest three re-read. If lda.senate.gov stops answering,
-// the same API path is tried on lda.gov.
+// already read are kept and only the latest three re-read. If lda.gov stops answering,
+// the legacy lda.senate.gov path is tried as a fallback.
 "use strict";
 
 const { SchemaError, parseJson, completeMonths, addMonths } = require("./common");
 
-const BASES = ["https://lda.senate.gov/api/v1", "https://lda.gov/api/v1"];
+const BASES = ["https://lda.gov/api/v1", "https://lda.senate.gov/api/v1"]; // lda.senate.gov retired after 2026-06-30
 const REFRESH_MONTHS = 3;
 
 function lastDay(m) {

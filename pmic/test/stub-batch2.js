@@ -170,9 +170,9 @@ function batch2(u, init, now, json) {
     const m = u.searchParams.get("min_date");
     return json({ api_version: "1.0", pagination: { per_page: 1, count: wave(Number(m.slice(5, 7)), 4000, 0.5), pages: 4000, last_indexes: {} }, results: [{}] });
   }
-  if (u.host === "lda.senate.gov") {
+  if (u.host === "lda.gov") {
     const m = u.searchParams.get("filing_dt_posted_after");
-    return json({ count: wave(Number(m.slice(5, 7)), u.searchParams.get("filing_type") ? 300 : 9000), next: "https://lda.senate.gov/api/v1/filings/?page=2", previous: null, results: [{}] });
+    return json({ count: wave(Number(m.slice(5, 7)), u.searchParams.get("filing_type") ? 300 : 9000), next: "https://lda.gov/api/v1/filings/?page=2", previous: null, results: [{}] });
   }
   if (u.host === "api.usaspending.gov") {
     const body = JSON.parse(init.body);

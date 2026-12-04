@@ -49,10 +49,11 @@ test("batch 4 sources collect against the stub", async () => {
   assert.ok(ev.every((x) => x.e === "us-federal"));
 });
 
-test("pokt asks for every week in one aliased query", () => {
+test("pokt asks for weekly block stats plus each week's last block in one query", () => {
   const { weeklyQuery } = require("../lib/adapters/pokt");
   const q = weeklyQuery(["2026-09-21", "2026-09-28"]);
-  assert.match(q, /w0: blocks\(filter:\{timestamp:\{greaterThanOrEqualTo:"2026-09-21T00:00:00",lessThan:"2026-09-28T00:00:00"\}\}\)/);
+  assert.match(q, /stats: getBlockStatsJson\(rangeStart:"2026-09-21T00:00:00Z", rangeEnd:"2026-10-05T00:00:00Z", bucket:"week"\)/);
+  assert.doesNotMatch(q, /aggregates/);
   assert.match(q, /l1: blocks\(filter:\{timestamp:\{lessThan:"2026-10-05T00:00:00"\}\}, orderBy: ID_DESC, first: 1\)/);
 });
 

@@ -12,6 +12,21 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Collector: three upstream changes (2026-12-04)
+
+- **Pocket indexer** (`pokt:*`, 8 series): data.pocket.network dropped the generic `blocks { aggregates { sum } }`
+  field (HTTP 400 since about 2026-11-30). Weekly relays now come from `getBlockStatsJson(bucket: "week")`
+  (same totals: checked against a block-by-block sum for one hour, exact match); the last-block staking counts
+  are unchanged. Live run returned weeks to 2026-11-23.
+- **BEA release calendar** (`releases:major_releases_next_30d`): the .ics moved from `/index.php/news/...` to
+  `/news/schedule/ics/online-calendar-subscription.ics` (old path HTTP 404).
+- **Senate lobbying filings** (`lda:*`): lda.senate.gov was retired after 2026-06-30, so `lda.gov` is now tried
+  first. lda.gov currently answers HTTP 403 (Akamai "Access Denied") to our IP from both the Pi and the PC,
+  although its docs allow anonymous calls; the two series stay `unavailable` (never guessed) until that clears
+  or a free LDA key is registered.
+- Not changed: OECD CLI (HTTP 500 on 2026-12-04 13:46Z, answers 200 from the Pi and the PC since) and five FRED
+  series (HTTP 404 at 13:30Z, 200 since) were upstream blips; the collector's backoff retries them.
+
 ## Packs 0.9.2 / 0.5.2 / 0.8.2 / 0.6.2: errors say how to fix the call (2026-11-21)
 
 The first 24 hours of route counts showed one automated caller walking the whole crypto API about

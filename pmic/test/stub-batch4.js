@@ -58,12 +58,20 @@ function batch4(u, init, now, json) {
   if (u.host === "data.pocket.network") {
     const q = JSON.parse(init.body).query;
     const data = {};
-    for (const m of q.matchAll(/(w|l)(\d+): blocks\(filter:\{timestamp:\{(?:greaterThanOrEqualTo:"([^"]+)",)?lessThan:"([^"]+)"/g)) {
+    const sm = /getBlockStatsJson\(rangeStart:"([^"]+)", rangeEnd:"([^"]+)", bucket:"week"\)/.exec(q);
+    if (sm) {
+      const rows = [];
+      for (let s = Date.parse(sm[1]); s < Date.parse(sm[2]); s += 7 * DAY) {
+        const wk = Math.round((t - (s + 7 * DAY)) / (7 * DAY));
+        rows.push({ bucket_start: new Date(s).toISOString().replace(".000Z", "+00:00"), estimated_relays: String(Math.round(1e10 * (1 + 0.1 * Math.sin(wk / 4)))), relays: String(Math.round(9e6 * (1 + 0.1 * Math.cos(wk / 4)))) });
+      }
+      data.stats = { data: rows.reverse(), range: { gaps: [] } };
+    }
+    for (const m of q.matchAll(/(l)(\d+): blocks\(filter:\{timestamp:\{lessThan:"([^"]+)"/g)) {
       const k = Number(m[2]);
-      const end = Date.parse(m[4] + "Z");
+      const end = Date.parse(m[3] + "Z");
       const wk = Math.round((t - end) / (7 * DAY));
-      if (m[1] === "w") data[`w${k}`] = { aggregates: { sum: { totalEstimatedRelays: String(Math.round(1e10 * (1 + 0.1 * Math.sin(wk / 4)))), totalRelays: String(Math.round(9e6 * (1 + 0.1 * Math.cos(wk / 4)))) } } };
-      else data[`l${k}`] = { nodes: [{ stakedSuppliers: 4400 + (wk % 50), stakedApps: 30 + (wk % 5), stakedSuppliersTokens: String((267e6 + wk * 1e5) * 1e6), stakedValidators: 22 + (wk % 3), stakedValidatorsTokens: String((104e6 - wk * 2e4) * 1e6), stakedGateways: 8 + (wk % 2) }] };
+      data[`l${k}`] = { nodes: [{ stakedSuppliers: 4400 + (wk % 50), stakedApps: 30 + (wk % 5), stakedSuppliersTokens: String((267e6 + wk * 1e5) * 1e6), stakedValidators: 22 + (wk % 3), stakedValidatorsTokens: String((104e6 - wk * 2e4) * 1e6), stakedGateways: 8 + (wk % 2) }] };
     }
     return json({ data });
   }

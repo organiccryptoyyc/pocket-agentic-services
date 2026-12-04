@@ -146,16 +146,16 @@ test("months already read are not re-read (CFPB, FEC, LDA), except the latest th
   const hosts = f.calls.map((c) => new URL(c.url).host);
   assert.equal(hosts.filter((h) => h === "www.consumerfinance.gov").length, 3);
   assert.equal(hosts.filter((h) => h === "api.open.fec.gov").length, 3);
-  assert.equal(hosts.filter((h) => h === "lda.senate.gov").length, 6, "two LDA series, three months each");
+  assert.equal(hosts.filter((h) => h === "lda.gov").length, 6, "two LDA series, three months each");
   assert.ok(f.calls.filter((c) => c.url.includes("api.open.fec.gov")).every((c) => c.url.includes("api_key=DEMO_KEY")), "DEMO_KEY without FEC_API_KEY");
   assert.equal(db.prepare("SELECT COUNT(*) n FROM fetch_logs WHERE url LIKE '%DEMO_KEY%'").get().n, 0, "the key is redacted in logs");
 });
 
-test("LDA falls back to lda.gov when lda.senate.gov fails; FDIC falls back to its old host", async () => {
-  const { summary, fetchImpl } = await run(["lda", "fdic"], { fail: (u) => u.host === "lda.senate.gov" || u.host === "api.fdic.gov" });
+test("LDA falls back to lda.senate.gov when lda.gov fails; FDIC falls back to its old host", async () => {
+  const { summary, fetchImpl } = await run(["lda", "fdic"], { fail: (u) => u.host === "lda.gov" || u.host === "api.fdic.gov" });
   // The stub answers neither fallback host, so both fail, but only after trying it.
   const hosts = new Set(fetchImpl.calls.map((c) => new URL(c.url).host));
-  assert.ok(hosts.has("lda.gov") && hosts.has("banks.data.fdic.gov"));
+  assert.ok(hosts.has("lda.senate.gov") && hosts.has("banks.data.fdic.gov"));
   assert.ok(summary.sources.every((s) => s.failed.length > 0));
 });
 
