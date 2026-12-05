@@ -1,4 +1,4 @@
-// Pocket Network (Shannon) indexer, data.pocket.network GraphQL, no key. One request per 20 weeks:
+// Pocket Network (Shannon) indexer, data.pocket.network GraphQL, no key. One request per 12 weeks:
 // per complete week, the estimated relays (the throughput figure PoktScan quotes) and claimed
 // relays from the indexer's weekly block stats (getBlockStatsJson; the indexer dropped the generic
 // blocks aggregates in Dec 2026), plus the staked supplier, application, validator and gateway
@@ -7,6 +7,7 @@
 
 const { SchemaError, parseJson, completeWeeks, ymd } = require("./common");
 
+const CHUNK = 12; // weeks per request: the indexer caps query complexity at 150 (20 weeks = 161)
 const URL_GQL = "https://data.pocket.network/graphql";
 const CITE = "https://poktscan.com";
 const addDays = (d, n) => ymd(new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000));
@@ -27,8 +28,8 @@ async function collect(series, ctx) {
     const weeks = completeWeeks(since, ctx.now);
     const rows = new Map();
     let sha = null;
-    for (let i = 0; i < weeks.length; i += 20) {
-      const chunk = weeks.slice(i, i + 20);
+    for (let i = 0; i < weeks.length; i += CHUNK) {
+      const chunk = weeks.slice(i, i + CHUNK);
       const r = await ctx.get(`pokt:weeks:${chunk[0]}`, URL_GQL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: weeklyQuery(chunk) }) });
       sha = r.sha256;
       const body = parseJson(r.text, "pokt graphql");

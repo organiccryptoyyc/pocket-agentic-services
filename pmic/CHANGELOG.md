@@ -17,7 +17,8 @@
 - **Pocket indexer** (`pokt:*`, 8 series): data.pocket.network dropped the generic `blocks { aggregates { sum } }`
   field (HTTP 400 since about 2026-11-30). Weekly relays now come from `getBlockStatsJson(bucket: "week")`
   (same totals: checked against a block-by-block sum for one hour, exact match); the last-block staking counts
-  are unchanged. Live run returned weeks to 2026-11-23.
+  are unchanged. The indexer also caps query complexity at 150 now, so 12 weeks per request (20 scored 161);
+  a live backfill from 2025-06 returned all 78 weeks.
 - **BEA release calendar** (`releases:major_releases_next_30d`): the .ics moved from `/index.php/news/...` to
   `/news/schedule/ics/online-calendar-subscription.ics` (old path HTTP 404).
 - **Senate lobbying filings** (`lda:*`): lda.senate.gov was retired after 2026-06-30, so `lda.gov` is now tried
