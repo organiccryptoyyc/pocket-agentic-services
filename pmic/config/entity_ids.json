@@ -1,0 +1,24 @@
+{
+  "_comment": "Master entity registry (Batch 1.1, 2026-12-06): identifiers that are not already in series.json, keyed by entity_id. lib/registry.js merges these with the catalog (entity_id, ticker, CIK, CUSIP, FDA firm names) so any identifier resolves to one entity_id: POST /v1/resolve on the hub. Every identifier here was read from its source on the date given in sources; never add one that was not.",
+  "sources": {
+    "lei": { "name": "GLEIF LEI records (api.gleif.org)", "licence": "CC0 1.0 (GLEIF LEI Data Terms of Use)", "terms_url": "https://www.gleif.org/en/meta/lei-data-terms-of-use", "retrieved_at": "2026-12-06", "check": "lei_check: gleif_isin_matches_cusip = GLEIF lists the US ISIN built from the company CUSIP under this LEI; legal_name_and_jurisdiction = GLEIF has no ISIN for the common stock, so the exact legal name and state of incorporation were matched" },
+    "registration": { "name": "GLEIF LEI records: registeredAt (GLEIF Registration Authority code) and registeredAs (the number in that register)", "licence": "CC0 1.0", "terms_url": "https://www.gleif.org/en/meta/lei-data-terms-of-use", "retrieved_at": "2026-12-06" }
+  },
+  "_planned": "fei (FDA Establishment Identifier), uei (SAM.gov Unique Entity ID) and chain addresses are supported schemes with no values yet: UEIs arrive with Batch 2.1 (SAM.gov public API), FEIs need an FDA source that publishes them per firm.",
+  "entities": {
+    "aapl": {"lei": "HWUPKR0MPOU8FGXBT394", "lei_legal_name": "Apple Inc.", "registration": {"authority": "RA000598", "number": "806592", "jurisdiction": "US-CA"}, "lei_check": "gleif_isin_matches_cusip"},
+    "msft": {"lei": "INR2EJN1ERAN0W5ZP974", "lei_legal_name": "MICROSOFT CORPORATION", "registration": {"authority": "RA000641", "number": "600 413 485", "jurisdiction": "US-WA"}, "lei_check": "gleif_isin_matches_cusip"},
+    "nvda": {"lei": "549300S4KLFTLO7GSQ80", "lei_legal_name": "NVIDIA CORPORATION", "registration": {"authority": "RA000602", "number": "2862596", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "amzn": {"lei": "ZXTILKJKG63JELOEG630", "lei_legal_name": "AMAZON.COM, INC.", "registration": {"authority": "RA000602", "number": "2620453", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "wmt": {"lei": "Y87794H0US1R65VBXU25", "lei_legal_name": "WALMART INC.", "registration": {"authority": "RA000602", "number": "732109", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "jpm": {"lei": "8I5DZWZKVSZI1NUHU748", "lei_legal_name": "JPMORGAN CHASE & CO.", "registration": {"authority": "RA000602", "number": "691011", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "bac": {"lei": "9DJT3UXIJIZJI4WXO774", "lei_legal_name": "BANK OF AMERICA CORPORATION", "registration": {"authority": "RA000602", "number": "2927442", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "xom": {"lei": "J3WHBG0MTS7O8ZVMDC91", "lei_legal_name": "EXXON MOBIL CORPORATION", "registration": {"authority": "RA000625", "number": "3793794100", "jurisdiction": "US-NJ"}, "lei_check": "legal_name_and_jurisdiction"},
+    "pfe": {"lei": "765LHXWGK1KXCLTFYQ30", "lei_legal_name": "PFIZER INC.", "registration": {"authority": "RA000602", "number": "383418", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "lly": {"lei": "FRDRIPF3EKNDJ2CQJL29", "lei_legal_name": "ELI LILLY AND COMPANY", "registration": {"authority": "RA000609", "number": "183025-143", "jurisdiction": "US-IN"}, "lei_check": "gleif_isin_matches_cusip"},
+    "jnj": {"lei": "549300G0CFPGEF6X2043", "lei_legal_name": "Johnson & Johnson", "registration": {"authority": "RA000625", "number": "5106301000", "jurisdiction": "US-NJ"}, "lei_check": "gleif_isin_matches_cusip"},
+    "unh": {"lei": "549300GHBMY8T5GXDE41", "lei_legal_name": "UNITEDHEALTH GROUP INCORPORATED", "registration": {"authority": "RA000602", "number": "5777355", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "nflx": {"lei": "549300Y7VHGU0I7CE873", "lei_legal_name": "NETFLIX, INC.", "registration": {"authority": "RA000602", "number": "2790864", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "dis": {"lei": "549300GZKULIZ0WOW665", "lei_legal_name": "THE WALT DISNEY COMPANY", "registration": {"authority": "RA000602", "number": "6931540", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"}
+  }
+}

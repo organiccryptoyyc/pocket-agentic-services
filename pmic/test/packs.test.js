@@ -334,7 +334,63 @@ test("pharma bundle: market and company briefs", async () => {
   assert.deepEqual(ids, ["openfda:LLY:adverse_event_reports_weekly", "openfda:LLY:approvals_weekly", "openfda:LLY:drug_recalls_weekly"], "recalls, adverse events and approvals are scored");
   assert.deepEqual(c.watch.map((m) => m.series_id), ["openfda:LLY:label_updates_weekly"]);
   assert.ok(Array.isArray(c.recent_events));
-  assert.equal((await call("pmic-pharma-signals", "POST", "/v1/brief", { vertical: "company-safety", entity_id: "aapl" })).json.error.code, "unknown_entity");
+  // aapl is in the registry but not in the pharma pack (2026-12-06: was unknown_entity).
+  const notCovered = (await call("pmic-pharma-signals", "POST", "/v1/brief", { vertical: "company-safety", entity_id: "aapl" })).json.error;
+  assert.equal(notCovered.code, "entity_not_covered");
+  assert.match(notCovered.message, /Apple/);
+  assert.deepEqual(notCovered.valid, ["pfe", "lly", "jnj"]);
+});
+
+// Batch 1.1 (2026-12-06): the master entity registry. Two packs resolve the same company, whichever
+// identifier the caller holds, to one entity_id and report the same LEI and CIK for it.
+test("entity registry: company and pharma packs resolve any identifier of Pfizer to pfe", async () => {
+  const hubCall = async (body) => {
+    const res = await fetch(`http://127.0.0.1:${HUB_PORT}/v1/resolve`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer hub-token" }, body: JSON.stringify(body) });
+    return { status: res.status, json: await res.json() };
+  };
+  const one = await hubCall({ id: "765LHXWGK1KXCLTFYQ30" });
+  assert.equal(one.status, 200);
+  assert.equal(one.json.entity_id, "pfe");
+  assert.equal(one.json.matched_on, "lei");
+  assert.equal(one.json.entity.identifiers.cik, "0000078003");
+  assert.equal(one.json.entity.identifiers.isin, "US7170811035");
+  assert.match(one.json.entity.identifier_sources.lei.licence, /CC0/);
+  const many = (await hubCall({ ids: ["PFE", "78003", "717081103", "US7170811035", "registration:RA000602:383418", "Pfizer Inc.", "Janssen", "TSLA"] })).json;
+  assert.deepEqual(many.resolved.map((r) => [r.entity_id, r.matched_on]), [["pfe", "entity_id"], ["pfe", "cik"], ["pfe", "cusip"], ["pfe", "isin"], ["pfe", "registration"], ["pfe", "name"], ["jnj", "name"]]);
+  assert.deepEqual(many.unresolved.map((r) => [r.input, r.code]), [["TSLA", "unknown_identifier"]]);
+  const bad = await hubCall({ id: "no such company" });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.json.error.code, "unknown_identifier");
+  assert.equal((await hubCall({ ids: [] })).status, 400);
+  assert.equal((await hubCall({ id: "x", scheme: "ssn" })).status, 400);
+
+  const ids = ["765LHXWGK1KXCLTFYQ30", "0000078003", "US7170811035", "Pfizer"];
+  for (const input of ids) {
+    const co = (await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "fundamentals", entity_id: input })).json;
+    const ph = (await call("pmic-pharma-signals", "POST", "/v1/brief", { vertical: "company-safety", entity_id: input })).json;
+    for (const [b, bundle] of [[co, "pmic-company-signals"], [ph, "pmic-pharma-signals"]]) {
+      checkBrief(b, bundle);
+      assert.equal(b.entity.entity_id, "pfe", `${bundle} ${input}`);
+      assert.deepEqual(b.entity.identifiers, { lei: "765LHXWGK1KXCLTFYQ30", cik: "0000078003", isin: "US7170811035" });
+      assert.equal(b.entity_resolution.entity_id, "pfe");
+      assert.equal(b.entity_resolution.input, input);
+    }
+  }
+  // The pack's own id answers as before, with no resolution block.
+  const plain = (await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "fundamentals", entity_id: "pfe" })).json;
+  assert.equal(plain.entity_resolution, undefined);
+  // Events, overview and evidence packet take the same identifiers.
+  const ev = (await call("pmic-pharma-signals", "POST", "/v1/events", { entity_id: "0000078003" })).json;
+  assert.ok(ev.events.every((e) => e.entity_id === "pfe"));
+  assert.equal(ev.entity_resolution.matched_on, "cik");
+  const ov = (await call("pmic-company-signals", "POST", "/v1/overview", { entity_id: "765LHXWGK1KXCLTFYQ30" })).json;
+  assert.equal(ov.entity.entity_id, "pfe");
+  assert.equal(ov.entity_resolution.matched_on, "lei");
+  const pk = (await call("pmic-pharma-signals", "POST", "/v1/evidence-packet", { entity_id: "US7170811035" })).json;
+  assert.equal(pk.subject.entity_id, "pfe");
+  assert.equal(pk.entity_resolution.matched_on, "isin");
+  // Unknown and not-covered stay 400s.
+  assert.equal((await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "fundamentals", entity_id: "549300XXXXXXXXXXXX00" })).json.error.code, "unknown_entity");
 });
 
 test("raw routes stay inside each bundle's scope; bad input is a 400", async () => {
