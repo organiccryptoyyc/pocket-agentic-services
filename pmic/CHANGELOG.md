@@ -12,6 +12,34 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Master entity registry; packs 0.11.0 / 0.11.0 / 0.10.0 / 0.8.0 / 0.7.0 (2026-12-06)
+
+Batch 1.1 of the vertical build-out plan: one entity_id for every identifier we hold.
+
+- **Hub**: new `POST /v1/resolve {id, scheme?} | {ids: [...], scheme?}` (`lib/registry.js`). An LEI, SEC CIK
+  (with or without leading zeros), CUSIP, US ISIN, ticker, company-register number
+  (`registration:<GLEIF RA code>:<number>`), FDA firm or sponsor name, or company name resolves to one entity_id.
+  A bare value is checked against each scheme's shape and check digits; `lei:`, `cik:` and the other prefixes pin the scheme.
+  A name shared by two entities answers `ambiguous_identifier` with the candidates, never a guess. One id: the entity
+  or a 400. A list (at most 100): resolved and unresolved side by side. Needs no database, so it answers before the
+  first collect. `POST /v1/entities` now carries each entity's `identifiers`.
+- **New config** `config/entity_ids.json`: for the 14 SEC companies, the LEI and the company-register number (GLEIF
+  `registeredAt`/`registeredAs`) read from api.gleif.org on 2026-12-06. GLEIF LEI data is CC0 1.0, confirmed on GLEIF's
+  LEI Data Terms of Use page. 13 of the 14 LEIs are cross-checked: GLEIF lists the ISIN built from our CUSIP under the
+  LEI. Exxon has no common-stock ISIN in GLEIF's mapping, so it is matched on exact legal name and New Jersey
+  incorporation (`lei_check` records which). The hub refuses to start if two entities claim one identifier or a
+  check digit fails.
+- **Packs** (all five; they share `packs/server.js`): `entity_id` takes the pack's own id or any identifier the
+  registry resolves. When resolution was needed, the answer adds `entity_resolution {input, entity_id, matched_on}`.
+  An identifier of a company the pack does not cover is now `entity_not_covered`, naming the company (was
+  `unknown_entity`). An identifier nobody knows is still `unknown_entity`. The `entity` block on company briefs adds
+  `identifiers {lei, cik, isin}`, so the Company and Pharma packs report the same LEI and CIK for Pfizer, Lilly and
+  J&J. Against a hub without `/v1/resolve`, a pack answers exactly as before.
+- **Listings**: openapi and portal descriptors describe the resolvable `entity_id` (the enum became a description
+  that lists the ids) and the `entity_resolution` field. Cards are unchanged: nothing to re-register.
+- Planned, not loaded: UEI (SAM.gov, Batch 2.1), FDA FEI and chain addresses are accepted schemes with no values yet.
+- Deploy: `pmic-hub` first (new route and config file), then the packs. Never register or stake `pmic-hub`.
+
 ## Collector: three upstream changes (2026-12-04)
 
 - **Pocket indexer** (`pokt:*`, 8 series): data.pocket.network dropped the generic `blocks { aggregates { sum } }`

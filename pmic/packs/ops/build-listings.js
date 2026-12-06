@@ -73,11 +73,15 @@ const CARD_TEXT = {
 // The answer to POST /v1/brief, as JSON Schema both the openapi spec and the portal descriptor carry.
 // Fields that can be null carry no type: OpenAPI 3.0's "nullable" is ignored by plain JSON Schema
 // validators (a gateway refused an insufficient_data brief with score null for it).
+// entity_id (2026-12-06, Batch 1.1): the pack's own id or any identifier the hub's entity registry resolves.
+const entityDesc = (ids) => `One of ${ids.join(", ")} (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered.`;
+
 const BRIEF = {
   type: "object",
   properties: {
     service: { type: "string" }, pack_version: { type: "string" }, vertical: { type: "string" }, title: { type: "string" }, question: { type: "string" },
-    entity: { description: "The company ({entity_id, name, ...}) on company briefs; absent otherwise." },
+    entity: { description: "The company ({entity_id, name, ticker, industry, identifiers {lei, cik, isin}}) on company briefs; absent otherwise." },
+    entity_resolution: { type: "object", description: "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, ...)." },
     horizon: { type: "string" }, status: { type: "string", enum: ["ok", "insufficient_data"] },
     score: { type: ["integer", "null"], minimum: 0, maximum: 100, description: "Integer 0-100, or null when status is insufficient_data." },
     label: { type: ["string", "null"], description: "The vertical's label for the score, or null with no score." }, trend: { type: "string" },
@@ -203,7 +207,7 @@ function portal(b) {
       description: "Body for POST /v1/brief (other routes take similar small bodies).",
       properties: {
         vertical: { type: "string", enum: b.verticals.map((v) => v.id), description: "Which brief. POST /v1/verticals describes each." },
-        ...(b.entities ? { entity_id: { type: "string", enum: b.entities, description: `Company (lower-case ticker); required for ${b.verticals.filter(needsEntity).map((v) => v.id).join(", ")}.` } } : {}),
+        ...(b.entities ? { entity_id: { type: "string", description: `${entityDesc(b.entities)} Required for ${b.verticals.filter(needsEntity).map((v) => v.id).join(", ")}.` } } : {}),
         horizon: { type: "string", enum: ["7d", "30d", "90d", "365d"], description: `Comparison window; default ${b.default_horizon}.` },
       },
       required: ["vertical"],
@@ -294,7 +298,7 @@ function openapi(b) {
   const ok = (ref) => ({ description: "OK", content: { "application/json": { schema: { $ref: `#/components/schemas/${ref}` } } } });
   const body = (props, required = []) => ({ required: true, content: { "application/json": { schema: { type: "object", properties: props, required } } } });
   const H = { type: "string", enum: ["7d", "30d", "90d", "365d"] };
-  const E = b.entities ? { entity_id: { type: "string", enum: b.entities } } : {};
+  const E = b.entities ? { entity_id: { type: "string", description: entityDesc(b.entities) } } : {};
   const paths = {
     "/v1/verticals": { post: { summary: "List the verticals this service sells.", requestBody: body({}), responses: { 200: ok("Object"), 400: err } } },
     "/v1/brief": { post: { summary: "One scored brief.", requestBody: body({ vertical: { type: "string", enum: b.verticals.map((v) => v.id) }, ...E, horizon: H, ...(b.verticals.some((v) => v.kind === "country_table") ? { countries: { type: "array", items: { type: "string" } } } : {}) }, ["vertical"]), responses: { 200: ok("Brief"), 400: err } } },
@@ -311,7 +315,7 @@ function openapi(b) {
     const P = b.evidence_packet;
     paths["/v1/evidence-packet"] = { post: {
       summary: "Every dated, cited regulatory event for one entity in a window of up to 366 days, newest first, with per-source coverage (checked_ok, empty, stale, failed), an evidence_hash per item and a packet_hash. Titles and the source's own field values only.",
-      requestBody: body({ entity_id: { type: "string", enum: P.entities }, from: { type: "string", format: "date", description: "Default: 365 days before 'to'." }, to: { type: "string", format: "date", description: "Default: today (UTC)." }, kinds: { type: "array", items: { type: "string" }, maxItems: 10, description: "Event kinds to keep, e.g. drug_recall; every packet lists kinds_found." }, q: { type: "string", maxLength: 80, description: "Word or phrase matched in titles and fields." }, max_items: { type: "integer", minimum: 1, maximum: 50 }, cursor: { type: "string", description: "next_cursor of the previous page." } }, ["entity_id"]),
+      requestBody: body({ entity_id: { type: "string", description: entityDesc(P.entities) }, from: { type: "string", format: "date", description: "Default: 365 days before 'to'." }, to: { type: "string", format: "date", description: "Default: today (UTC)." }, kinds: { type: "array", items: { type: "string" }, maxItems: 10, description: "Event kinds to keep, e.g. drug_recall; every packet lists kinds_found." }, q: { type: "string", maxLength: 80, description: "Word or phrase matched in titles and fields." }, max_items: { type: "integer", minimum: 1, maximum: 50 }, cursor: { type: "string", description: "next_cursor of the previous page." } }, ["entity_id"]),
       responses: { 200: ok("Object"), 400: err },
     } };
   }

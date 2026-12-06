@@ -6,6 +6,7 @@
 //
 //   POST /v1/verticals {}                                   what this service sells
 //   POST /v1/brief     {vertical, entity_id?, horizon?, countries?}   one scored brief
+//                      (entity_id: the pack's id, or an LEI, CIK, CUSIP, ISIN or name the hub registry resolves)
 //   POST /v1/overview  {entity_id?, horizon?}               every brief at once, compact
 //   POST /v1/signals   {source_id?, category?, entity_id?, horizon?, sort?, direction?, min_confidence?, limit?}
 //   POST /v1/signal    {series_id}        POST /v1/explain {series_id, horizon?}
@@ -104,16 +105,42 @@ function verticalOf(body) {
   return VERTICALS.get(id);
 }
 
-function entityOf(body, required) {
-  const e = body.entity_id;
-  if (e === undefined || e === null || e === "") {
-    if (required) throw new ClientError(400, "invalid_input", `field 'entity_id' is required: one of ${(PACK.entities || []).join(", ")}`, { field: "entity_id", valid: PACK.entities || [] });
-    return null;
+// entity_id takes this pack's own id (pfe) or any identifier the hub's registry knows: LEI, CIK, CUSIP,
+// ISIN, ticker, company-register number or name (Batch 1.1, 2026-12-06). A resolved id is reported back as
+// entity_resolution {input, entity_id, matched_on}, so the caller sees which entity answered.
+async function resolveId(value, allowed) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const own = value.trim().toLowerCase();
+  if (allowed.includes(own)) return { id: own, resolution: null };
+  let r = null;
+  try {
+    r = await hub("/v1/resolve", { ids: [value.trim()] });
+  } catch {
+    r = null; // a hub without /v1/resolve: the plain unknown_entity answer below
   }
-  const id = typeof e === "string" ? e.toLowerCase() : null;
-  if (!id || !(PACK.entities || []).includes(id)) throw new ClientError(400, "unknown_entity", `field 'entity_id' must be one of: ${(PACK.entities || []).join(", ")}`, { field: "entity_id", valid: PACK.entities || [] });
-  return id;
+  const hit = r && r.resolved && r.resolved[0];
+  const miss = r && r.unresolved && r.unresolved[0];
+  if (hit && allowed.includes(hit.entity_id)) return { id: hit.entity_id, resolution: { input: hit.input, entity_id: hit.entity_id, matched_on: hit.matched_on } };
+  if (hit) throw new ClientError(400, "entity_not_covered", `'${value}' is ${hit.entity.name} (entity_id '${hit.entity_id}'), which this service does not cover; it covers: ${allowed.join(", ")}`, { field: "entity_id", valid: allowed });
+  if (miss && miss.code === "ambiguous_identifier") {
+    const inPack = (miss.candidates || []).filter((c) => allowed.includes(c.entity_id));
+    throw new ClientError(400, "ambiguous_identifier", miss.message, { field: "entity_id", valid: inPack.length ? inPack.map((c) => c.entity_id) : allowed });
+  }
+  return undefined;
 }
+
+async function entityRef(body, required) {
+  const e = body.entity_id;
+  const valid = PACK.entities || [];
+  if (e === undefined || e === null || e === "") {
+    if (required) throw new ClientError(400, "invalid_input", `field 'entity_id' is required: one of ${valid.join(", ")}, or any LEI, CIK, CUSIP, ISIN or name of one`, { field: "entity_id", valid });
+    return { id: null, resolution: null };
+  }
+  const r = await resolveId(e, valid);
+  if (!r) throw new ClientError(400, "unknown_entity", `field 'entity_id' must be one of: ${valid.join(", ")} (or an LEI, CIK, CUSIP, ISIN or name of one)`, { field: "entity_id", valid });
+  return r;
+}
+const withResolution = (out, resolution) => (resolution ? { ...out, entity_resolution: resolution } : out);
 
 const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "peer_table";
 const sinceFor = (horizon) => new Date(Date.now() - Number(horizon.replace("d", "")) * DAY).toISOString().slice(0, 10);
@@ -125,7 +152,11 @@ async function entityInfo(id) {
     entityCache = { at: Date.now(), map: new Map(r.entities.map((e) => [e.entity_id, e])) };
   }
   const e = entityCache.map.get(id);
-  return e ? { entity_id: e.entity_id, name: e.name, ticker: e.ticker, industry: e.industry } : { entity_id: id };
+  if (!e) return { entity_id: id };
+  // The registry's identifiers (hub 2026-12-06+): the same LEI and CIK in every pack that serves this entity.
+  const x = e.identifiers;
+  const ids = x ? Object.fromEntries(Object.entries({ lei: x.lei, cik: x.cik, isin: x.isin }).filter(([, v]) => v)) : null;
+  return { entity_id: e.entity_id, name: e.name, ticker: e.ticker, industry: e.industry, ...(ids && Object.keys(ids).length ? { identifiers: ids } : {}) };
 }
 
 // ---- the shared `verified` block (lib/verified.js) ---------------------------------------
@@ -384,13 +415,14 @@ function verticalList() {
 
 async function overview(body) {
   const horizon = horizonOf(body);
-  const entity = entityOf(body, false);
+  const { id: entity, resolution } = await entityRef(body, false);
   const vs = PACK.verticals.filter((v) => (entity ? needsEntity(v) : !needsEntity(v)));
   if (!vs.length) throw new ClientError(400, "invalid_input", `send 'entity_id', one of: ${(PACK.entities || []).join(", ")}`, { field: "entity_id", valid: PACK.entities || [] });
   const briefs = await Promise.all(vs.map((v) => brief(v, { horizon, entity })));
   return {
     horizon,
     ...(entity ? { entity: briefs[0].entity } : {}),
+    ...(resolution ? { entity_resolution: resolution } : {}),
     count: briefs.length,
     briefs: briefs.map((b) => ({ vertical: b.vertical, title: b.title, status: b.status, score: b.score ?? null, label: b.label ?? null, trend: b.trend ?? null, change: b.change ?? null, summary: b.summary, risk_flags: b.risk_flags || [], confidence: b.confidence || null, ...(b.country_scores ? { country_scores: b.country_scores } : {}) })),
   };
@@ -402,9 +434,9 @@ const routes = new Map([
     const b = obj(raw);
     const v = verticalOf(b);
     req.usageTag = `vertical=${b.vertical}`;
-    const entity = entityOf(b, needsEntity(v));
+    const { id: entity, resolution } = await entityRef(b, needsEntity(v));
     const countries = countriesOf(b);
-    const out = wrap(await withAttestation(await brief(v, { horizon: horizonOf(b), entity, countries })));
+    const out = wrap(withResolution(await withAttestation(await brief(v, { horizon: horizonOf(b), entity, countries })), resolution));
     return withVerified(out, VF.forBrief, { entityId: entity, countries });
   }],
   ["POST /v1/overview", async (raw) => {
@@ -455,7 +487,7 @@ if (PACK.events_scope) {
     const b = obj(raw);
     const unknown = Object.keys(b).filter((k) => !EVENT_FIELDS.includes(k));
     if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/events takes ${EVENT_FIELDS.join(", ")}`);
-    const entity = entityOf(b, !PACK.events_scope.industry);
+    const { id: entity, resolution } = await entityRef(b, !PACK.events_scope.industry);
     if (entity) await entityInfo(entity).catch(() => null); // loads industry for the source list
     const res = await hub("/v1/events", { ...pick(b), ...PACK.events_scope, ...(entity ? { entity_id: entity } : {}) });
     let searched = null;
@@ -464,7 +496,7 @@ if (PACK.events_scope) {
     } catch (e) {
       console.error(JSON.stringify({ searched_error: String(e && e.message) }));
     }
-    const out = wrap({ ...res, ...(searched ? { searched } : {}) });
+    const out = wrap(withResolution({ ...res, ...(searched ? { searched } : {}) }, resolution));
     return withVerified(out, VF.forEvents, { entityId: entity });
   });
 }
@@ -473,7 +505,9 @@ if (PACK.evidence_packet) {
   // /v1/events and /v1/sources, so nothing on the hub changes.
   const EV = require("./lib/evidence");
   routes.set("POST /v1/evidence-packet", async (raw) => {
-    const input = EV.parseInput(obj(raw), PACK.evidence_packet);
+    const b = obj(raw);
+    const r = await resolveId(b.entity_id, PACK.evidence_packet.entities);
+    const input = EV.parseInput(r ? { ...b, entity_id: r.id } : b, PACK.evidence_packet);
     const entity = await entityInfo(input.entity);
     const ask = (extra) => hub("/v1/events", { entity_id: input.entity, since: input.from, limit: EV.HUB_LIMIT, ...extra }).then((r) => r.events);
     let lists = input.kinds ? await Promise.all(input.kinds.map((k) => ask({ event_type: k }))) : [await ask({})];
@@ -484,7 +518,7 @@ if (PACK.evidence_packet) {
     }
     const src = await hubOptional("/v1/sources", {});
     const health = new Map(((src && src.sources) || []).map((s) => [s.source_id, s]));
-    const out = wrap(EV.buildPacket({ input, entity, cfg: PACK.evidence_packet, lists, health, collector: (src && src.collector) || null }));
+    const out = wrap(withResolution(EV.buildPacket({ input, entity, cfg: PACK.evidence_packet, lists, health, collector: (src && src.collector) || null }), r && r.resolution));
     return withVerified(out, VF.forEvidencePacket, { entityId: entity.ticker ? input.entity : null });
   });
 }

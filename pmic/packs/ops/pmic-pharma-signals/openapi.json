@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Pharma Safety and Approval Signals",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "description": "Scored drug-market and company safety briefs from openFDA, FDA and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations."
   },
   "servers": [
@@ -74,11 +74,7 @@
                   },
                   "entity_id": {
                     "type": "string",
-                    "enum": [
-                      "pfe",
-                      "lly",
-                      "jnj"
-                    ]
+                    "description": "One of pfe, lly, jnj (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
                   },
                   "horizon": {
                     "type": "string",
@@ -133,11 +129,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "enum": [
-                      "pfe",
-                      "lly",
-                      "jnj"
-                    ]
+                    "description": "One of pfe, lly, jnj (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
                   },
                   "horizon": {
                     "type": "string",
@@ -456,11 +448,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "enum": [
-                      "pfe",
-                      "lly",
-                      "jnj"
-                    ]
+                    "description": "One of pfe, lly, jnj (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
                   },
                   "event_type": {
                     "type": "string"
@@ -522,13 +510,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "enum": [
-                      "pfe",
-                      "lly",
-                      "jnj",
-                      "us-drug-market",
-                      "us-fda-compliance"
-                    ]
+                    "description": "One of pfe, lly, jnj, us-drug-market, us-fda-compliance (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
                   },
                   "from": {
                     "type": "string",
@@ -683,7 +665,11 @@
             "type": "string"
           },
           "entity": {
-            "description": "The company ({entity_id, name, ...}) on company briefs; absent otherwise."
+            "description": "The company ({entity_id, name, ticker, industry, identifiers {lei, cik, isin}}) on company briefs; absent otherwise."
+          },
+          "entity_resolution": {
+            "type": "object",
+            "description": "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, ...)."
           },
           "horizon": {
             "type": "string"

@@ -9,7 +9,9 @@
 //   POST /v1/series    {series_id, from?, to?, limit?, include_rollups?}
 //   POST /v1/explain   {series_id, horizon?}                          "why" from stored deltas
 //   POST /v1/events    {entity_id?, event_type?, severity?, industry?, since?, limit?}
-//   POST /v1/entities  {entity_type?, industry?, geography?}
+//   POST /v1/entities  {entity_type?, industry?, geography?}            each with its identifiers (lib/registry.js)
+//   POST /v1/resolve   {id, scheme?} | {ids: [...], scheme?}           any identifier (LEI, CIK, CUSIP, ISIN, ticker,
+//                                                                     register number, name...) -> one entity_id
 //   POST /v1/sources   {}                                             source health + collector status
 //   POST /v1/alerts    {open_only?, source_id?, limit?}
 //   POST /v1/prices    {assets: ["ethereum:0x..."], max_age_s?}         price bank replica (read-only)
@@ -27,6 +29,7 @@ const { createServer, ClientError } = require("./lib/http");
 const db = require("./lib/db");
 const catalogLib = require("./lib/catalog");
 const Q = require("./lib/query");
+const registry = require("./lib/registry");
 const { startIngest } = require("./lib/sync");
 
 const SERVICE = "pmic";
@@ -56,6 +59,10 @@ function route(fn) {
     return { service: SERVICE, ...fn(rdb(), body) };
   };
 }
+
+// The entity registry comes from config alone (no database), so /v1/resolve answers before the first collect.
+let _reg = null;
+const reg = () => _reg || (_reg = registry.build(catalogLib.load()));
 
 function health() {
   const d = (() => { try { return rdb(); } catch { return null; } })();
@@ -88,7 +95,15 @@ function build() {
       ["POST /v1/series", route(Q.series)],
       ["POST /v1/explain", route(Q.explain)],
       ["POST /v1/events", route(Q.events)],
-      ["POST /v1/entities", route(Q.entities)],
+      ["POST /v1/entities", route((d, body) => {
+        const out = Q.entities(d, body);
+        return { ...out, entities: out.entities.map((e) => { const v = registry.view(reg(), e.entity_id); return v ? { ...e, identifiers: v.identifiers } : e; }) };
+      })],
+      ["POST /v1/resolve", async (body, req) => {
+        authorize(req);
+        if (body === null || typeof body !== "object" || Array.isArray(body)) throw new ClientError(400, "invalid_input", "body must be a JSON object");
+        return { service: SERVICE, ...registry.query(reg(), body) };
+      }],
       ["POST /v1/sources", route((d) => {
         const r = d.prepare("SELECT v FROM kv WHERE k = 'collector_status'").get();
         return Q.sources(d, { collectorStatus: r ? JSON.parse(r.v) : null });
@@ -104,6 +119,7 @@ function build() {
 
 if (require.main === module) {
   const catalog = catalogLib.load();
+  _reg = registry.build(catalog); // a bad entity_ids.json stops the start, not a later request
   // Make sure the schema and catalog exist before opening read-only.
   const w = db.open();
   db.syncCatalog(w, catalog);

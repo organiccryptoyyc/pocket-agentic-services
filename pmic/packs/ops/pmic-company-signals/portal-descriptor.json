@@ -30,23 +30,7 @@
       },
       "entity_id": {
         "type": "string",
-        "enum": [
-          "aapl",
-          "msft",
-          "nvda",
-          "amzn",
-          "wmt",
-          "jpm",
-          "bac",
-          "xom",
-          "pfe",
-          "lly",
-          "jnj",
-          "unh",
-          "nflx",
-          "dis"
-        ],
-        "description": "Company (lower-case ticker); required for fundamentals, filing-risk, insider-activity, balance-sheet, peer-ranking, public-attention, earnings-quality, shareholder-returns, interest-coverage, investment-cycle, settlement-fails, institutional-ownership."
+        "description": "One of aapl, msft, nvda, amzn, wmt, jpm, bac, xom, pfe, lly, jnj, unh, nflx, dis (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered. Required for fundamentals, filing-risk, insider-activity, balance-sheet, peer-ranking, public-attention, earnings-quality, shareholder-returns, interest-coverage, investment-cycle, settlement-fails, institutional-ownership."
       },
       "horizon": {
         "type": "string",
@@ -82,7 +66,11 @@
         "type": "string"
       },
       "entity": {
-        "description": "The company ({entity_id, name, ...}) on company briefs; absent otherwise."
+        "description": "The company ({entity_id, name, ticker, industry, identifiers {lei, cik, isin}}) on company briefs; absent otherwise."
+      },
+      "entity_resolution": {
+        "type": "object",
+        "description": "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, ...)."
       },
       "horizon": {
         "type": "string"

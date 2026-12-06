@@ -64,7 +64,11 @@
         "type": "string"
       },
       "entity": {
-        "description": "The company ({entity_id, name, ...}) on company briefs; absent otherwise."
+        "description": "The company ({entity_id, name, ticker, industry, identifiers {lei, cik, isin}}) on company briefs; absent otherwise."
+      },
+      "entity_resolution": {
+        "type": "object",
+        "description": "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, ...)."
       },
       "horizon": {
         "type": "string"
