@@ -12,6 +12,34 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Entity snapshot history; packs 0.12.0 / 0.12.0 / 0.11.0 / 0.9.0 / 0.8.0 (2026-12-06)
+
+Batch 1.2 of the vertical build-out plan: what each service said about each registry entity, kept over time.
+
+- **Hub**: new table `entity_snapshots` (migration 010) and `lib/history.js`.
+  - `POST /v1/snapshots/record {service_id, entity_id, kind, as_of?, payload}` stores an answer only when it differs
+    from the same service's previous answer for that entity and kind. Otherwise the latest row's `last_seen_at` and
+    `seen_count` move.
+  - Per-call fields are dropped before hashing and storing: the `verified` envelope, `attestation`, request ids,
+    generation times, cache flags, `entity_resolution` and version stamps. So a new row means the answer changed.
+  - `POST /v1/history {entity_id, service_id?, kind?, from?, to?, at?, limit?, include_payload?}` lists versions
+    newest first, with `coverage` per service and kind. `at` returns the answer in effect at that time.
+  - Every read re-hashes the stored payload. A mismatch reads as `hash_mismatch` with no payload.
+  - `entity_id` takes any identifier the registry resolves (Batch 1.1).
+  - Both routes need the hub token. History is hub-only: the Pi never pushes it.
+- **Retention**: new class `snapshots`, 1,095 days. The daily maintenance pass prunes by `last_seen_at` and always
+  keeps the latest version per entity, service and kind.
+- **Packs**: every answer about one entity is recorded after it is sent, without being awaited, so a failure never
+  changes or delays the answer.
+  - Recorded: entity briefs (`brief:<vertical>:<horizon>`), overviews (`overview:<horizon>`) and the default
+    evidence packet (`evidence-packet:default`, no filters, first page).
+  - Not recorded: filtered packets, raw routes and briefs without an entity.
+  - `PMIC_SNAPSHOTS=0` turns recording off. Routes and cards are unchanged.
+- Not covered yet: Agent Trust (domains, addresses), Prediction Market Intel (markets) and TCS-6 (protocols) feed
+  entities that are not in the registry yet. They join through the same record route once their entities are
+  registered (Batches 2.3, 2.4 and 8.2).
+- Deploy: `pmic-hub` first (migration 010 runs on start), then the packs. Never register or stake `pmic-hub`.
+
 ## Master entity registry; packs 0.11.0 / 0.11.0 / 0.10.0 / 0.8.0 / 0.7.0 (2026-12-06)
 
 Batch 1.1 of the vertical build-out plan: one entity_id for every identifier we hold.

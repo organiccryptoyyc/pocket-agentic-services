@@ -32,6 +32,7 @@ function prune(db, catalog, dataDir, now = new Date()) {
   run("rollups_weekly", "DELETE FROM rollups_weekly WHERE week_start < ?", cutoff(now, R.rollup_weekly).slice(0, 10));
   run("fetch_logs", "DELETE FROM fetch_logs WHERE started_at < ?", cutoff(now, R.fetch_logs));
   run("alerts", "DELETE FROM alerts WHERE resolved_at IS NOT NULL AND resolved_at < ?", cutoff(now, R.alerts));
+  if (R.snapshots) out.entity_snapshots = require("./history").prune(db, R.snapshots, now);
   out.raw_files = raw.prune(dataDir, R.raw, now);
   return out;
 }
