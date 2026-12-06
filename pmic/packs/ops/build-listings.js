@@ -157,9 +157,12 @@ function cardDescription(b) {
   const text = t.compact
     ? (verts) => `${lead} POST /v1/brief {vertical${ent}}: one brief; /v1/overview: all briefs; /v1/verticals: the list. Verticals: ${verts}. Raw series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${tr}${note}Every response is one JSON object. Research signal, not investment advice.`
     : (verts) => `${lead} POST /v1/brief {vertical${ent}} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: ${verts}. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${tr}${note}Every response is a single JSON object. Research signal, not investment advice.`;
-  const long = text(b.verticals.map((v) => `${v.id} (${(t.questions || {})[v.id] || v.question})`).join("; "));
+  // A vertical marked card_pending is served, in the OpenAPI and on the portal, but left off the on-chain card
+  // until the owner next re-registers it (Batch 2.1, 2026-12-06: no card change without a registration).
+  const vs = b.verticals.filter((v) => !v.card_pending);
+  const long = text(vs.map((v) => `${v.id} (${(t.questions || {})[v.id] || v.question})`).join("; "));
   if (long.length <= CARD_DESCRIPTION_MAX) return long;
-  const short = text(b.verticals.map((v) => v.id).join(", "));
+  const short = text(vs.map((v) => v.id).join(", "));
   if (short.length > CARD_DESCRIPTION_MAX) throw new Error(`${b.service_id}: card description is ${short.length} characters, over ${CARD_DESCRIPTION_MAX}`);
   return short;
 }

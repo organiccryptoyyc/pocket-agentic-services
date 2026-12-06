@@ -11,6 +11,7 @@ const MIN_SPACING_MS = {
   "clinicaltrials.gov": 1300, "lda.senate.gov": 4000, "lda.gov": 4000, "api.open.fec.gov": 1000,
   "wikimedia.org": 100, "data.transportation.gov": 500, "api.usaspending.gov": 300, "www.saferproducts.gov": 500,
   "echodata.epa.gov": 5000, "sdmx.oecd.org": 3000, "api.congress.gov": 750,
+  "api.sam.gov": 1000, "canadabuys.canada.ca": 2000,
 };
 const SECRET_PARAMS = ["api_key", "UserID", "registrationkey", "registrationKey"];
 

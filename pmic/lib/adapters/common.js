@@ -111,29 +111,54 @@ function quarterOfDate(isoDate) {
   return quarterStart(isoDate.slice(0, 4), q);
 }
 
-// RFC 4180 CSV: quoted fields may hold commas, quotes ("") and newlines. Returns rows of strings.
-function parseCsvRows(text) {
-  const rows = [];
+// RFC 4180 CSV: quoted fields may hold commas, quotes ("") and newlines. eachCsvRow hands each row to
+// onRow as it is read, so a large file (CanadaBuys, 20-40 MB) is never held as rows; parseCsvRows
+// collects them. Unquoted runs are sliced rather than built a character at a time.
+function eachCsvRow(text, onRow) {
   let row = [];
   let field = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"') {
-        if (text[i + 1] === '"') { field += '"'; i++; } else quoted = false;
-      } else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") { row.push(field); field = ""; }
-    else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const c = text.charCodeAt(i);
+    if (c === 34) { // a quoted field
+      i++;
+      let start = i;
+      for (;;) {
+        const q = text.indexOf('"', i);
+        if (q < 0) { field += text.slice(start); i = n; break; }
+        if (text.charCodeAt(q + 1) === 34) { field += text.slice(start, q + 1); i = q + 2; start = i; continue; }
+        field += text.slice(start, q);
+        i = q + 1;
+        break;
+      }
+      continue;
+    }
+    if (c === 44) { row.push(field); field = ""; i++; continue; }
+    if (c === 10 || c === 13) {
+      if (c === 13 && text.charCodeAt(i + 1) === 10) i++;
+      i++;
       row.push(field);
-      if (row.length > 1 || row[0] !== "") rows.push(row);
+      if (row.length > 1 || row[0] !== "") onRow(row);
       row = [];
       field = "";
-    } else field += c;
+      continue;
+    }
+    let j = i;
+    while (j < n) {
+      const d = text.charCodeAt(j);
+      if (d === 44 || d === 10 || d === 13 || d === 34) break;
+      j++;
+    }
+    field += text.slice(i, j);
+    i = j;
   }
-  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  if (field !== "" || row.length) { row.push(field); onRow(row); }
+}
+
+function parseCsvRows(text) {
+  const rows = [];
+  eachCsvRow(text, (r) => rows.push(r));
   return rows;
 }
 
@@ -158,5 +183,5 @@ function anyDate(v) {
 
 module.exports = {
   SchemaError, num, parseJson, pad, ymd, compact, fromCompact, weekStart, completeWeeks, weeklyCounts, quarterStart,
-  monthStart, addMonths, completeMonths, monthlyCounts, quarterOfDate, parseCsvRows, csvObjects, anyDate,
+  monthStart, addMonths, completeMonths, monthlyCounts, quarterOfDate, eachCsvRow, parseCsvRows, csvObjects, anyDate,
 };

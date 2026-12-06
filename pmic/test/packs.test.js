@@ -37,7 +37,7 @@ before(async () => {
   const catalog = catalogLib.load();
   const db = dbLib.open({ dataDir: dir });
   const now = new Date("2026-10-04T06:00:00Z");
-  await collectOnce(db, catalog, { now, dataDir: dir, env: { BEA_API_KEY: "k", PMIC_SEC_USER_AGENT: "t t@example.com", PMIC_NVD_GAP_MS: "0", CONGRESS_API_KEY: "k" }, fetchImpl: makeFetch(catalog, { now, blsMirrorsFred: true }) });
+  await collectOnce(db, catalog, { now, dataDir: dir, env: { BEA_API_KEY: "k", PMIC_SEC_USER_AGENT: "t t@example.com", PMIC_NVD_GAP_MS: "0", CONGRESS_API_KEY: "k", SAM_API_KEY: "k", SAM_DAILY_CALLS: "1000" }, fetchImpl: makeFetch(catalog, { now, blsMirrorsFred: true }) });
   db.close();
   await start("server.js", path.join(__dirname, ".."), { PORT: String(HUB_PORT), PMIC_DATA_DIR: dir, PMIC_API_TOKEN: "hub-token", PMIC_INGEST_TOKEN: "" }, '"listening":true');
   for (const b of BUNDLES) {
@@ -279,7 +279,7 @@ test("company and pharma batch 2: insider dollar values, public attention, clini
 test("public sector bundle: recalls, political money and federal spending", async () => {
   const b = "pmic-public-sector-signals";
   const list = (await call(b, "POST", "/v1/verticals", {})).json;
-  assert.deepEqual(list.verticals.map((v) => v.id), ["product-recalls", "political-money", "federal-spending", "natural-hazards", "cyber-threat", "disease-activity", "wildfire-activity", "climate-anomaly", "travel-demand", "rulemaking", "medicare-providers", "legislation", "environmental-compliance", "nonprofit-finance"]);
+  assert.deepEqual(list.verticals.map((v) => v.id), ["product-recalls", "political-money", "federal-spending", "natural-hazards", "cyber-threat", "disease-activity", "wildfire-activity", "climate-anomaly", "travel-demand", "rulemaking", "medicare-providers", "legislation", "environmental-compliance", "nonprofit-finance", "public-procurement"]);
   for (const v of list.verticals) checkBrief((await call(b, "POST", "/v1/brief", { vertical: v.id })).json, b);
   const rec = (await call(b, "POST", "/v1/brief", { vertical: "product-recalls" })).json;
   assert.equal(rec.inputs.length, 6);
@@ -288,9 +288,9 @@ test("public sector bundle: recalls, political money and federal spending", asyn
   assert.ok(fed.watch.some((m) => m.series_id === "usaspending:obligations_dod_monthly"), "agencies are watch items");
   assert.ok(fed.watch.some((m) => m.series_id === "fred:MTSR133FMS"), "receipts are a watch item");
   const o = (await call(b, "POST", "/v1/overview", {})).json;
-  assert.equal(o.count, 14);
+  assert.equal(o.count, 15);
   const sig = (await call(b, "POST", "/v1/signals", { limit: 200 })).json;
-  assert.ok(sig.signals.every((x) => /^(cpsc|nhtsa|openfda:food|fec|lda|usaspending|fred:MTS|fema|usgs|nws|cisa|nvd|cdc|nifc|noaa|tsa|fedreg|cms|congress|echo|irs990)/.test(x.series_id)), "only public sector series");
+  assert.ok(sig.signals.every((x) => /^(cpsc|nhtsa|openfda:food|fec|lda|usaspending|fred:MTS|fema|usgs|nws|cisa|nvd|cdc|nifc|noaa|tsa|fedreg|cms|congress|echo|irs990|sam|canadabuys)/.test(x.series_id)), "only public sector series");
   assert.equal((await call(b, "POST", "/v1/signal", { series_id: "fred:UNRATE" })).json.error.code, "unknown_series");
   assert.equal((await call(b, "POST", "/v1/events", {})).status, 404, "no raw events route");
 });
@@ -453,6 +453,16 @@ test("batch 4 verticals: every one is a scored, cited brief", async () => {
   assert.ok(fda.recent_events.length > 0 && fda.recent_events.every((e) => e.event_type === "warning_letter"));
   const laws = (await call("pmic-public-sector-signals", "POST", "/v1/brief", { vertical: "legislation" })).json;
   assert.ok(laws.recent_events.every((e) => e.event_type === "public_law"));
+  // Batch 2.1 (2026-12-06): public procurement, US and Canada.
+  const proc = (await call("pmic-public-sector-signals", "POST", "/v1/brief", { vertical: "public-procurement" })).json;
+  checkBrief(proc, "pmic-public-sector-signals");
+  assert.equal(proc.inputs.length, 8, JSON.stringify(proc.inputs.map((m) => m.series_id)));
+  assert.ok(proc.watch.some((m) => m.series_id === "canadabuys:award_value_monthly"), "Canadian award value is a watch item");
+  assert.ok(proc.recent_events.length > 0, "the largest awards are listed");
+  assert.ok(proc.citations.some((c) => c.source === "sam") && proc.citations.some((c) => c.source === "canadabuys"));
+  const pk = await call("pmic-public-sector-signals", "POST", "/v1/evidence-packet", { entity_id: "ca-procurement" });
+  assert.equal(pk.status, 200, JSON.stringify(pk.json));
+  assert.ok(pk.json.items.length > 0 && pk.json.items.every((i) => i.source_id === "canadabuys"));
   const imf = (await call("pmic-macro-signals", "POST", "/v1/brief", { vertical: "imf-outlook" })).json;
   assert.equal(imf.status, "ok");
   assert.equal(imf.country_scores.length, 8);

@@ -8,6 +8,7 @@
 const { batch2 } = require("./stub-batch2");
 const { batch3 } = require("./stub-batch3");
 const { batch4 } = require("./stub-batch4");
+const { batch21 } = require("./stub-batch21");
 const { crypto } = require("./stub-crypto");
 
 const DAY = 86400000;
@@ -305,6 +306,8 @@ function makeFetch(catalog, opts = {}) {
       }
       return json([{ page: 1, pages: 1, per_page: 1000, total: rows.length, sourceid: "2", lastupdated: "2026-09-19" }, rows]);
     }
+    const b21 = batch21(u, init, now, json);
+    if (b21) return b21;
     const b2 = batch2(u, init, now, json);
     if (b2) return b2;
     const b3 = batch3(u, init, now, json);

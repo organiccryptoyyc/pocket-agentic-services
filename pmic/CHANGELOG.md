@@ -12,6 +12,36 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Procurement and awards; public-sector pack 0.11.0 (2026-12-06)
+
+Batch 2.1 of the vertical build-out plan: large public contract and grant awards, US and Canada, as series, events
+and a scored vertical.
+
+- **USAspending** (no key): per month, the contract actions of $25M or more and the grant actions of $100M or more
+  (new awards and modifications), from `spending_by_transaction` sorted by amount and paged until the amounts fall
+  below the line. Four series (count and value of each) for the new entity `us-procurement`, and one event per
+  action with recipient, UEI, agency and the award's usaspending.gov link (1B and up is high severity, 250M medium).
+  The latest four months are re-read; grant months after the last one reported (about two months) are left out,
+  not counted as zero. Live on 2026-12-06: 64 contract actions in October 2026 and about 200-450 a month before.
+- **SAM.gov** (new source `sam`, needs `SAM_API_KEY`, a free public key): monthly counts of solicitations
+  (types o and k) and of award notices, and an event for every award notice of $25M or more (awardee, UEI,
+  department, link). The key allows about 10 requests a day, so each run spends at most `SAM_DAILY_CALLS`
+  (default 10): new award notices first, then the months not yet final, then older months backfilled newest first.
+  Points of contact are never stored. Without the key the series are skipped as missing_key.
+- **CanadaBuys** (new source `canadabuys`, no key, Open Government Licence - Canada): tender notices by first
+  publication month and original contract awards (count, and CAD value) by award month, for the new entity
+  `ca-procurement`, from the fiscal-year CSVs since 2022-2023. Award notices and amendments of CAD 10M or more are
+  events. A year's file (20-40 MB) is parsed by the new streaming `eachCsvRow` (the full parse took 525 MB of
+  heap), folded into a monthly summary and dropped; a past year is final 90 days after it ends and is not fetched
+  again. Contact columns are never read into a stored field.
+- **Public-sector pack 0.11.0**: new vertical `public-procurement` (higher = more large awards than usual; Canadian
+  award value is a watch item, since one award, the CAD 13B icebreaker contract of August 2026, outweighs a month).
+  The evidence packet covers `us-procurement` and `ca-procurement`. Both new sources are `government` authorities
+  whose event date is the publication date.
+- **Listings**: the OpenAPI and portal descriptor list the new vertical and sources. The on-chain card is
+  unchanged: a vertical marked `card_pending` is left off the card until the owner next re-registers it.
+- **Tests**: `test/batch21.test.js` and `test/stub-batch21.js`; live check on the Pi: `sh ops/probe-batch21.sh`.
+
 ## Evidence schema (envelope v3); packs 0.13.0 / 0.13.0 / 0.12.0 / 0.10.0 / 0.9.0 (2026-12-06)
 
 Batch 1.3 of the vertical build-out plan: every material finding carries its evidence's authority, publish date,

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Public Sector Signals",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "description": "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS) and nonprofit finances (IRS Form 990). Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input."
   },
   "servers": [
@@ -76,7 +76,8 @@
                       "medicare-providers",
                       "legislation",
                       "environmental-compliance",
-                      "nonprofit-finance"
+                      "nonprofit-finance",
+                      "public-procurement"
                     ]
                   },
                   "horizon": {
@@ -202,7 +203,9 @@
                       "cms",
                       "congress",
                       "echo",
-                      "irs990"
+                      "irs990",
+                      "sam",
+                      "canadabuys"
                     ]
                   },
                   "horizon": {
@@ -460,7 +463,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "description": "One of us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
+                    "description": "One of us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
                   },
                   "from": {
                     "type": "string",
