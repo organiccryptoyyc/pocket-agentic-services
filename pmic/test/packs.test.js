@@ -622,6 +622,50 @@ test("verified: every brief, overview, events and address answer carries a valid
   assert.equal(bad.json.verified, undefined);
 });
 
+// Batch 1.2 (2026-12-06): every entity answer from the packs lands in the hub's snapshot history, keyed on the
+// registry's entity_id, one row per changed answer.
+test("entity history: pack answers about one company are recorded once per change, from both packs", async () => {
+  const hubPost = async (route, body) => {
+    const res = await fetch(`http://127.0.0.1:${HUB_PORT}${route}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer hub-token" }, body: JSON.stringify(body) });
+    return { status: res.status, json: await res.json() };
+  };
+  const waitFor = async (fn) => { for (let i = 0; i < 50; i++) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 100)); } return null; };
+  const kindRows = async (service, kind) => (await hubPost("/v1/history", { entity_id: "jnj", service_id: service, kind })).json.snapshots;
+
+  await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "balance-sheet", entity_id: "549300G0CFPGEF6X2043", horizon: "90d" });
+  await call("pmic-pharma-signals", "POST", "/v1/brief", { vertical: "company-safety", entity_id: "Janssen", horizon: "90d" });
+  const co = await waitFor(async () => { const r = await kindRows("pmic-company-signals", "brief:balance-sheet:90d"); return r.length ? r : null; });
+  const ph = await waitFor(async () => { const r = await kindRows("pmic-pharma-signals", "brief:company-safety:90d"); return r.length ? r : null; });
+  assert.ok(co && ph, "both packs recorded a snapshot for jnj");
+  assert.ok(co.every((r) => r.integrity === "ok"));
+
+  // The same question again (by ticker this time) is the same answer: no new version, seen once more.
+  // (Earlier tests may already have asked it, so compare against the counts before.)
+  const before = co[0].seen_count;
+  await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "balance-sheet", entity_id: "jnj", horizon: "90d" });
+  const again = await waitFor(async () => { const r = await kindRows("pmic-company-signals", "brief:balance-sheet:90d"); return r[0] && r[0].seen_count === before + 1 ? r : null; });
+  assert.ok(again, "an unchanged answer moves seen_count");
+  assert.equal(again.length, co.length, "and adds no version");
+
+  // Overview and the default evidence packet are recorded too; a filtered packet is not.
+  await call("pmic-pharma-signals", "POST", "/v1/overview", { entity_id: "jnj" });
+  await call("pmic-pharma-signals", "POST", "/v1/evidence-packet", { entity_id: "jnj" });
+  await call("pmic-pharma-signals", "POST", "/v1/evidence-packet", { entity_id: "jnj", kinds: ["drug_recall"] });
+  const all = await waitFor(async () => { const h = (await hubPost("/v1/history", { entity_id: "Johnson & Johnson" })).json; return h.coverage && h.coverage.length >= 4 ? h : null; });
+  assert.ok(all, "overview and evidence packet recorded");
+  const kinds = all.coverage.map((c) => `${c.service_id} ${c.kind}`);
+  for (const k of ["pmic-company-signals brief:balance-sheet:90d", "pmic-pharma-signals brief:company-safety:90d", "pmic-pharma-signals evidence-packet:default", "pmic-pharma-signals overview:90d"]) assert.ok(kinds.includes(k), k);
+  assert.ok(!kinds.some((k) => /evidence-packet:(?!default)/.test(k)), "a filtered packet is not recorded");
+  assert.equal(all.entity.identifiers.lei, "549300G0CFPGEF6X2043");
+  // The stored answer is the answer, minus the per-call fields.
+  const at = (await hubPost("/v1/history", { entity_id: "jnj", service_id: "pmic-company-signals", at: new Date().toISOString() })).json.snapshots[0];
+  assert.equal(at.payload.entity.entity_id, "jnj");
+  assert.ok(!("verified" in at.payload) && !("entity_resolution" in at.payload));
+  // A history read needs the hub token, like every hub route.
+  const anon = await fetch(`http://127.0.0.1:${HUB_PORT}/v1/history`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entity_id: "jnj" }) });
+  assert.equal(anon.status, 401);
+});
+
 // Build 3 (2026-11-14): POST /v1/evidence-packet on the company, pharma and public-sector packs.
 test("evidence packet: dated, cited events per entity with per-source coverage, paging and filters", async () => {
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");

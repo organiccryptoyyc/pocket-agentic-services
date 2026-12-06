@@ -142,6 +142,24 @@ async function entityRef(body, required) {
 }
 const withResolution = (out, resolution) => (resolution ? { ...out, entity_resolution: resolution } : out);
 
+// Batch 1.2 (2026-12-06): every answer about one entity is recorded in the hub's snapshot history
+// (POST /v1/snapshots/record; the hub keeps a new row only when the answer changed). Fire and forget: never
+// awaited, never changes or delays the answer; a hub without the route just answers 404. PMIC_SNAPSHOTS=0 turns it off.
+let snapshotErrors = 0;
+function snapshot(kind, entityId, out) {
+  if (!entityId || process.env.PMIC_SNAPSHOTS === "0") return;
+  const as_of = (out && out.verified && out.verified.as_of) || out.as_of || null;
+  fetchJSON(`${HUB}/v1/snapshots/record`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}) },
+    body: JSON.stringify({ service_id: PACK.service_id, entity_id: entityId, kind, as_of, payload: out }),
+  }).then((res) => {
+    if (!res.ok && snapshotErrors++ < 5) console.error(JSON.stringify({ snapshot_error: res.status, kind, entity_id: entityId }));
+  }).catch((e) => {
+    if (snapshotErrors++ < 5) console.error(JSON.stringify({ snapshot_error: String(e && e.message), kind, entity_id: entityId }));
+  });
+}
+
 const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "peer_table";
 const sinceFor = (horizon) => new Date(Date.now() - Number(horizon.replace("d", "")) * DAY).toISOString().slice(0, 10);
 
@@ -436,12 +454,18 @@ const routes = new Map([
     req.usageTag = `vertical=${b.vertical}`;
     const { id: entity, resolution } = await entityRef(b, needsEntity(v));
     const countries = countriesOf(b);
-    const out = wrap(withResolution(await withAttestation(await brief(v, { horizon: horizonOf(b), entity, countries })), resolution));
-    return withVerified(out, VF.forBrief, { entityId: entity, countries });
+    const horizon = horizonOf(b);
+    const out = wrap(withResolution(await withAttestation(await brief(v, { horizon, entity, countries })), resolution));
+    const final = await withVerified(out, VF.forBrief, { entityId: entity, countries });
+    if (entity && needsEntity(v)) snapshot(`brief:${v.id}:${horizon}`, entity, final);
+    return final;
   }],
   ["POST /v1/overview", async (raw) => {
     const out = wrap(await overview(obj(raw)));
-    return withVerified(out, VF.forOverview, { entityId: out.entity ? out.entity.entity_id : null });
+    const id = out.entity ? out.entity.entity_id : null;
+    const final = await withVerified(out, VF.forOverview, { entityId: id });
+    if (id) snapshot(`overview:${out.horizon}`, id, final);
+    return final;
   }],
   ["POST /v1/signals", async (raw) => wrap(await signals(obj(raw)))],
   ["POST /v1/signal", async (raw, req) => { const b = obj(raw); await inScope(b.series_id); req.usageTag = `series=${b.series_id}`; return wrap(await withAttestation(await hub("/v1/signal", { series_id: b.series_id }))); }],
@@ -519,7 +543,10 @@ if (PACK.evidence_packet) {
     const src = await hubOptional("/v1/sources", {});
     const health = new Map(((src && src.sources) || []).map((s) => [s.source_id, s]));
     const out = wrap(withResolution(EV.buildPacket({ input, entity, cfg: PACK.evidence_packet, lists, health, collector: (src && src.collector) || null }), r && r.resolution));
-    return withVerified(out, VF.forEvidencePacket, { entityId: entity.ticker ? input.entity : null });
+    const final = await withVerified(out, VF.forEvidencePacket, { entityId: entity.ticker ? input.entity : null });
+    // Only the default packet (last 365 days, first page, no filters) is a comparable snapshot.
+    if (!["from", "to", "kinds", "q", "cursor", "max_items"].some((k) => b[k] !== undefined)) snapshot("evidence-packet:default", input.entity, final);
+    return final;
   });
 }
 if ((PACK.extra_routes || []).includes("token_risk")) {

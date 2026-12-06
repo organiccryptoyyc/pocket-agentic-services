@@ -11,7 +11,8 @@
     "event_high": 1095,
     "rollup_weekly": 760,
     "fetch_logs": 400,
-    "alerts": 400
+    "alerts": 400,
+    "snapshots": 1095
   },
   "default_class_by_frequency": {
     "daily": "standard",

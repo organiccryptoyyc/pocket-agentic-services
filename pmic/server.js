@@ -12,6 +12,8 @@
 //   POST /v1/entities  {entity_type?, industry?, geography?}            each with its identifiers (lib/registry.js)
 //   POST /v1/resolve   {id, scheme?} | {ids: [...], scheme?}           any identifier (LEI, CIK, CUSIP, ISIN, ticker,
 //                                                                     register number, name...) -> one entity_id
+//   POST /v1/history   {entity_id, service_id?, kind?, from?, to?, at?, limit?, include_payload?}   snapshot history
+//   POST /v1/snapshots/record {service_id, entity_id, kind, as_of?, payload}   packs record entity answers (writes)
 //   POST /v1/sources   {}                                             source health + collector status
 //   POST /v1/alerts    {open_only?, source_id?, limit?}
 //   POST /v1/prices    {assets: ["ethereum:0x..."], max_age_s?}         price bank replica (read-only)
@@ -30,6 +32,7 @@ const db = require("./lib/db");
 const catalogLib = require("./lib/catalog");
 const Q = require("./lib/query");
 const registry = require("./lib/registry");
+const history = require("./lib/history");
 const { startIngest } = require("./lib/sync");
 
 const SERVICE = "pmic";
@@ -99,6 +102,18 @@ function build() {
         const out = Q.entities(d, body);
         return { ...out, entities: out.entities.map((e) => { const v = registry.view(reg(), e.entity_id); return v ? { ...e, identifiers: v.identifiers } : e; }) };
       })],
+      ["POST /v1/history", route((d, body) => history.query(d, reg(), body))],
+      // The one write route on the API: a short-lived read-write handle per call, like the token-risk queue.
+      ["POST /v1/snapshots/record", async (body, req) => {
+        authorize(req);
+        if (body === null || typeof body !== "object" || Array.isArray(body)) throw new ClientError(400, "invalid_input", "body must be a JSON object");
+        const w = db.open();
+        try {
+          return { service: SERVICE, ...history.record(w, reg(), body) };
+        } finally {
+          w.close();
+        }
+      }],
       ["POST /v1/resolve", async (body, req) => {
         authorize(req);
         if (body === null || typeof body !== "object" || Array.isArray(body)) throw new ClientError(400, "invalid_input", "body must be a JSON object");
