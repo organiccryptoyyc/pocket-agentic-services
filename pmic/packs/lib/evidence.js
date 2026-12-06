@@ -131,7 +131,9 @@ function buildPacket({ input, entity, cfg, lists, health, collector = null, now 
       fields: e.detail || {},
       fetched_at: e.fetch_time || null,
     };
-    return { ...item, evidence_hash: sha256(item) };
+    // raw_sha256 (2026-12-06): the hub's hash of the raw payload this event was parsed from. Outside evidence_hash,
+    // so item hashes and packet_hash are unchanged.
+    return { ...item, evidence_hash: sha256(item), raw_sha256: e.raw_sha256 || null };
   });
 
   // A list that hit the hub limit and still ends after `from` may have cut off older events.
@@ -160,7 +162,7 @@ function buildPacket({ input, entity, cfg, lists, health, collector = null, now 
     coverage,
     packet_hash: sha256({ subject, window, filters: { kinds: input.kinds, q: input.q }, items: items.map((i) => i.evidence_hash) }),
     notes,
-    note: "Dated regulatory events with citations, newest first; titles and the source's own field values only. Each item's evidence_hash is the SHA-256 of the item; packet_hash covers every matching item across pages.",
+    note: "Dated regulatory events with citations, newest first; titles and the source's own field values only. Each item's evidence_hash is the SHA-256 of the item (without raw_sha256, the hash of the raw source payload); packet_hash covers every matching item across pages.",
   };
 }
 

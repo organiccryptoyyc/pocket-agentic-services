@@ -3,6 +3,28 @@
 Status: **step 1 done (spec and mapping, owner decisions 2026-11-11); step 2 (dossier pilot, 1.7.0) built, Beta next.** Nothing here is deployed, and no service response
 changes until a service's own Beta release adds the field (see [Rollout](#rollout)).
 
+## Version 3 (`pocket-agentic-envelope/3`, built 2026-12-06, plan Batch 1.3)
+
+Every v2 field stays as it is. v3 adds what a reader needs to weigh each claim on its own. Schema:
+[`pocket-agentic-envelope-v3.schema.json`](pocket-agentic-envelope-v3.schema.json). `validate.mjs` checks v1, v2
+or v3, picked by the block's `schema` value.
+
+| Field | What |
+|---|---|
+| `evidence[].authority_type` | What kind of authority the publisher is for this record: `regulator`, `statistical_agency`, `central_bank`, `government`, `legislature`, `court`, `issuer_disclosure`, `registry`, `onchain_record`, `market_venue`, `standards_body`, `academic`, `aggregator`, `secondary`, `self_reported`; null = not classified |
+| `evidence[].published_at` | When the publisher released the record. `observation_time` is the period it describes and `retrieved_at` is when the service read it. null = unknown |
+| `evidence[].content_hash` | `sha256:<hex>` of the raw payload the service read; null = not hashed |
+| `evidence[].verification_status` | `valid` / `invalid` / `missing` / `stale` (the attestation vocabulary); null = not graded |
+| `findings[]` | At most 20 material findings, each with `finding_id`, `statement`, `field` (where it sits in the service's answer), `materiality` (high, medium, low), `confidence`, `coverage {sources_cited, sources_expected, coverage_pct}`, `verification_status` (verified, partially_verified, unverified, conflicted, unknown; rolled up from the cited evidence unless the service states it) and `evidence_refs` (source_refs) |
+
+**Opt-in.** `build()` emits v3 only when the service passes `findings` (an array, possibly empty). Without it the
+block is exactly v2, so one shared core serves both. Each service moves to v3 in its own release.
+
+| Service | Envelope |
+|---|---|
+| pmic-company/pharma/macro/public-sector/crypto-signals | v3 since company 0.13.0, pharma 0.13.0, macro 0.12.0, public-sector 0.10.0, crypto 0.9.0 |
+| agent-trust, brand-protection, capital-integrity-dossier, treasury-capital-score, pokt-network-intel, prediction-market-intel, pocket-confidential | v2 (the v3 core is vendored, so their output is unchanged) |
+
 ## Version 2 (`pocket-agentic-envelope/2`, built 2026-11-29, not deployed)
 
 From the 2026-11-29 project review: every v1 field stays as it is, and seven fields are added so an agent can tell
@@ -59,7 +81,7 @@ Files:
 
 | File | What |
 |---|---|
-| [`pocket-agentic-envelope-v1.schema.json`](pocket-agentic-envelope-v1.schema.json) | The JSON Schema (2020-12) |
+| [`pocket-agentic-envelope-v1.schema.json`](pocket-agentic-envelope-v1.schema.json) | The JSON Schema (2020-12); v2 and v3 beside it |
 | [`examples/`](examples/) | One envelope per subject kind: protocol (TCS-6), company (PMIC), brand, domain (agent-trust), topic (PMIC macro) |
 | [`validate.mjs`](validate.mjs) | Dependency-free validator: `node docs/envelope/validate.mjs [file ...]` |
 | [`validate.test.mjs`](validate.test.mjs) | `node --test docs/envelope/validate.test.mjs` (examples pass; 13 malformed cases are rejected) |

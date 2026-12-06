@@ -12,6 +12,42 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Evidence schema (envelope v3); packs 0.13.0 / 0.13.0 / 0.12.0 / 0.10.0 / 0.9.0 (2026-12-06)
+
+Batch 1.3 of the vertical build-out plan: every material finding carries its evidence's authority, publish date,
+observation date, retrieval time, hash, verification status, coverage, confidence and materiality.
+
+- **Shared envelope**: `pocket-agentic-envelope/3` ([schema](../docs/envelope/pocket-agentic-envelope-v3.schema.json)).
+  Every v2 field is unchanged.
+  - Each evidence item gains `authority_type`, `published_at`, `content_hash` (`sha256:` of the raw payload) and
+    `verification_status` (valid, invalid, missing, stale; null when not graded).
+  - New `findings` (at most 20), placed after `evidence`. Each finding has `finding_id`, `statement`, `field`,
+    `materiality` (high, medium, low), `confidence`, `coverage {sources_cited, sources_expected, coverage_pct}`,
+    `verification_status` and `evidence_refs`. Verification is rolled up from the cited evidence: any invalid makes
+    it conflicted, all valid makes it verified, some valid makes it partially verified.
+  - v3 is opt-in: `verified-core.js` emits v3 only when a service passes `findings`. The other seven services take
+    the new core unchanged and still answer v2 byte for byte (their tests pass as before), so none of them needs a
+    redeploy.
+- **Packs** (all five): the block is now v3.
+  - **Brief findings**: the headline (the summary, citing every input) and one finding per scored input, heaviest
+    first. An input's materiality is its share of the scored weight: a quarter or more is high, a tenth or more is
+    medium. Watch items are low.
+  - **Other findings**: overviews have one finding per scored brief. Event feeds and evidence packets have one per
+    cited record with a medium or high severity event. Token risk has one per covered token (high is high,
+    elevated is medium).
+  - **Evidence**: an authority type for every hub source (a test checks all 44 have one). The retrieval time and
+    raw-payload SHA-256 come from the hub's `/v1/explain` provenance. Verification status is the series' signed
+    cross-check from the answer's own `attestation` block. `published_at` is the event date only where that date
+    is the publication (SEC filings, the Federal Register, FDA warning letters, Congress, release calendars, 13F);
+    otherwise it is null.
+  - **Subject**: a company's block now lists its `lei` and `isin` beside `sec_cik` (the gap left by Batch 1.1).
+- **Hub**: `POST /v1/events` rows carry `raw_sha256`.
+- **Evidence packet**: each item carries `raw_sha256` beside `evidence_hash`. Item hashes and `packet_hash` are
+  unchanged.
+- **Listings**: the openapi describes the v3 block. Cards are unchanged, so nothing needs re-registering.
+- **Not done**: no publish date for series (the hub does not record release times). Findings for the other seven
+  services come when each opts in.
+
 ## Entity snapshot history; packs 0.12.0 / 0.12.0 / 0.11.0 / 0.9.0 / 0.8.0 (2026-12-06)
 
 Batch 1.2 of the vertical build-out plan: what each service said about each registry entity, kept over time.
