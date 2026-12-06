@@ -47,7 +47,7 @@ const briefStale = (out) => {
 const AUTHORITY = {
   fred: "aggregator", bls: "statistical_agency", bea: "statistical_agency", sec: "issuer_disclosure", openfda: "regulator",
   worldbank: "aggregator", ecb: "central_bank", fdic: "regulator", cfpb: "regulator", wikimedia: "secondary", ctgov: "registry",
-  cpsc: "regulator", nhtsa: "regulator", fec: "regulator", lda: "legislature", usaspending: "government", pinksheet: "aggregator",
+  cpsc: "regulator", nhtsa: "regulator", fec: "regulator", lda: "legislature", usaspending: "government", sam: "government", canadabuys: "government", pinksheet: "aggregator",
   treasury: "government", fema: "government", usgs: "government", nws: "government", cisa: "government", nvd: "government",
   cdc: "government", eia: "statistical_agency", census: "statistical_agency", pokt: "onchain_record", nifc: "government",
   noaa: "government", tsa: "government", imf: "aggregator", fedreg: "government", cms: "government", secftd: "regulator",
@@ -57,7 +57,7 @@ const AUTHORITY = {
 // Sources whose event date is the day the record was published (a filing, a rule, a warning letter, a bill, a
 // release); for the others (a recall's start, a disaster declaration) the date is when it happened, not when it
 // was published, so published_at stays null.
-const PUBLISHED_ON_EVENT_DATE = new Set(["sec", "fedreg", "fdawl", "congress", "releases", "sec13f"]);
+const PUBLISHED_ON_EVENT_DATE = new Set(["sec", "fedreg", "fdawl", "congress", "releases", "sec13f", "sam", "canadabuys"]);
 // A finding's materiality from an input's share of the brief's weight: a quarter or more is high, a tenth medium.
 const materialityOf = (share) => (share >= 0.25 ? "high" : share >= 0.1 ? "medium" : "low");
 const SEVERITY_MATERIALITY = { high: "high", medium: "medium" };

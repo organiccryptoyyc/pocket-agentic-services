@@ -55,6 +55,8 @@ const ADAPTERS = {
   chainrpc: require("./adapters/chainrpc"),
   cftc: require("./adapters/cftc"),
   polymarket: require("./adapters/polymarket"),
+  sam: require("./adapters/sam"),
+  canadabuys: require("./adapters/canadabuys"),
 };
 
 const DAY = 86400000;

@@ -26,7 +26,8 @@
           "medicare-providers",
           "legislation",
           "environmental-compliance",
-          "nonprofit-finance"
+          "nonprofit-finance",
+          "public-procurement"
         ],
         "description": "Which brief. POST /v1/verticals describes each."
       },

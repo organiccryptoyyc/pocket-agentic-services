@@ -2,10 +2,10 @@
   "_comment": "Public sector verticals: product safety recalls, political money and federal spending, from free US government APIs (CPSC, NHTSA, FDA, FEC, Senate LDA, USAspending, Treasury). Batch 2's one new service.",
   "service_id": "pmic-public-sector-signals",
   "display_name": "PMIC Public Sector Signals",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "evidence_packet": {
-    "_comment": "POST /v1/evidence-packet (0.6.0): dated public laws, significant federal rules, product and vehicle recalls, disaster declarations and earthquakes, and exploited vulnerabilities, each from its official source.",
-    "entities": ["us-congress", "us-federal", "us-consumer-products", "us-vehicles", "us-hazards", "us-cyber"],
+    "_comment": "POST /v1/evidence-packet (0.6.0): dated public laws, significant federal rules, product and vehicle recalls, disaster declarations and earthquakes, exploited vulnerabilities, and large federal contract and grant awards (USAspending, SAM.gov) and Government of Canada contract awards (CanadaBuys, 0.11.0), each from its official source.",
+    "entities": ["us-congress", "us-federal", "us-consumer-products", "us-vehicles", "us-hazards", "us-cyber", "us-procurement", "ca-procurement"],
     "sources": [
       {"source_id": "congress", "entities": ["us-congress"]},
       {"source_id": "fedreg", "entities": ["us-federal"]},
@@ -13,7 +13,10 @@
       {"source_id": "nhtsa", "entities": ["us-vehicles"]},
       {"source_id": "fema", "entities": ["us-hazards"]},
       {"source_id": "usgs", "entities": ["us-hazards"]},
-      {"source_id": "cisa", "entities": ["us-cyber"]}
+      {"source_id": "cisa", "entities": ["us-cyber"]},
+      {"source_id": "usaspending", "entities": ["us-procurement"]},
+      {"source_id": "sam", "entities": ["us-procurement"]},
+      {"source_id": "canadabuys", "entities": ["ca-procurement"]}
     ]
   },
   "category": "government",
@@ -41,7 +44,9 @@
     {"source_id": "cms"},
     {"source_id": "congress"},
     {"source_id": "echo"},
-    {"source_id": "irs990"}
+    {"source_id": "irs990"},
+    {"source_id": "sam"},
+    {"source_id": "canadabuys"}
   ],
   "verticals": [
     {
@@ -249,6 +254,28 @@
         {"series_id": "irs990:total_assets"},
         {"series_id": "irs990:filers"},
         {"series_id": "irs990:total_expenses"}
+      ]
+    },
+    {
+      "id": "public-procurement",
+      "card_pending": true,
+      "title": "Public procurement activity",
+      "question": "Are governments awarding more large contracts and grants than usual?",
+      "kind": "composite",
+      "note": "Higher score means more large public awards than usual: US federal contract actions of $25M or more and grant actions of $100M or more (USAspending, count and value), federal solicitations and award notices posted on SAM.gov, and Government of Canada tender notices and contract awards (CanadaBuys), each month against its own trailing history. More is neither good nor bad; it measures procurement activity. Canadian award value is a watch item, since one award can outweigh a whole month (the CAD 13B icebreaker contract of August 2026). Recent months fill in as agencies report (US grants run about two months behind). The largest recent awards, with awardee, agency and a link to the award, are listed under recent_events. Contains information licensed under the Open Government Licence - Canada.",
+      "labels": {"high": "busy", "mid": "normal", "low": "quiet"},
+      "trend_words": {"up": "accelerating", "down": "slowing"},
+      "events_entities": ["us-procurement", "ca-procurement"],
+      "members": [
+        {"series_id": "usaspending:large_contract_actions_monthly", "direction": 1, "weight": 2},
+        {"series_id": "usaspending:large_contract_value_monthly", "direction": 1, "weight": 2},
+        {"series_id": "usaspending:large_grant_actions_monthly", "direction": 1},
+        {"series_id": "usaspending:large_grant_value_monthly", "direction": 1},
+        {"series_id": "sam:solicitations_monthly", "direction": 1},
+        {"series_id": "sam:award_notices_monthly", "direction": 1},
+        {"series_id": "canadabuys:tender_notices_monthly", "direction": 1},
+        {"series_id": "canadabuys:award_notices_monthly", "direction": 1},
+        {"series_id": "canadabuys:award_value_monthly", "direction": 0}
       ]
     }
   ]

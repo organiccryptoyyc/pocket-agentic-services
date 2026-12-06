@@ -531,6 +531,30 @@
       "key_env": null,
       "required_key": false,
       "notes": "Public domain, no key. Traders in Financial Futures (futures only), weekly, for CME Bitcoin (133741) and Ether (146021) futures."
+    },
+    {
+      "source_id": "sam",
+      "name": "SAM.gov Get Opportunities Public API (U.S. General Services Administration)",
+      "homepage": "https://open.gsa.gov/api/get-opportunities-public-api/",
+      "terms_url": "https://sam.gov/content/about/terms-of-use",
+      "tier": 1,
+      "reliability_score": 90,
+      "cadence_minutes": 1440,
+      "key_env": "SAM_API_KEY",
+      "required_key": true,
+      "notes": "Free public API key from a SAM.gov account (Account Details, Public API Key). A key without a federal role allows about 10 requests a day, so the adapter spends at most SAM_DAILY_CALLS (default 10) a day and backfills monthly counts over several days. Only the public API: no scraping, and point-of-contact names, emails and phones are dropped."
+    },
+    {
+      "source_id": "canadabuys",
+      "name": "CanadaBuys open data (Public Services and Procurement Canada)",
+      "homepage": "https://open.canada.ca/data/en/dataset/6abd20d4-7a1c-4b38-baa2-9525d0bb2fd2",
+      "terms_url": "https://open.canada.ca/en/open-government-licence-canada",
+      "tier": 1,
+      "reliability_score": 90,
+      "cadence_minutes": 1440,
+      "key_env": null,
+      "required_key": false,
+      "notes": "Open Government Licence - Canada (commercial reuse allowed with attribution: 'Contains information licensed under the Open Government Licence - Canada'). Federal organizations only. One CSV per fiscal year (April to March) of tender notices and of award notices; the current year is re-read daily (about 20 MB, not kept), past years once. Contact names, emails and phones are dropped."
     }
   ]
 }
