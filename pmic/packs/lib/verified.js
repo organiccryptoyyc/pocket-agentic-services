@@ -1,4 +1,8 @@
-// The shared `verified` block (pocket-agentic-envelope/2, docs/envelope/ in the repo) for the PMIC packs.
+// The shared `verified` block (pocket-agentic-envelope/3 since plan Batch 1.3, 2026-12-06; docs/envelope/ in the repo)
+// for the PMIC packs. v3 adds, per evidence item, the publisher's authority type, the publish date where the record
+// is itself a publication, the SHA-256 of the raw payload the collector parsed and the series' signed cross-check
+// status; and `findings`: a brief's headline and each of its inputs (materiality from the input's share of the
+// weight), an overview's briefs, an event feed's or packet's medium and high severity events, token verdicts.
 // Additive: built from the answer the route already returns, plus two hub lookups the pack already caches
 // (entities for the company's SEC CIK, sources for publisher names and tiers).
 //   brief:    a company brief is about the company (company:sec-cik:<cik>, else company:pmic:<id>); every other
@@ -23,7 +27,7 @@ const GAP_FLAGS = {
   single_source: ["no second source to cross-check", "not independently confirmed"],
 };
 
-// v2: method, scope, limitations; stale only from the brief's own stale_data flags (null where nothing is checked).
+// method, scope, limitations (v2 fields); stale only from the brief's own stale_data flags (null where nothing is checked).
 const SIGNAL = "A PMIC score summarizes public data series against the vertical's own labels; it is not a forecast, and a high score can mean calm or heating depending on the vertical.";
 const FACTS = "Lists dated public records as published; it does not judge them.";
 const v2 = (ctx, route, method, scope, lims, stale = null) => ({
@@ -38,6 +42,27 @@ const briefStale = (out) => {
   return (out.inputs || []).length ? false : null;
 };
 
+// What kind of authority each hub source is (v3 evidence.authority_type). A test checks every source in
+// config/sources.json has a line here.
+const AUTHORITY = {
+  fred: "aggregator", bls: "statistical_agency", bea: "statistical_agency", sec: "issuer_disclosure", openfda: "regulator",
+  worldbank: "aggregator", ecb: "central_bank", fdic: "regulator", cfpb: "regulator", wikimedia: "secondary", ctgov: "registry",
+  cpsc: "regulator", nhtsa: "regulator", fec: "regulator", lda: "legislature", usaspending: "government", pinksheet: "aggregator",
+  treasury: "government", fema: "government", usgs: "government", nws: "government", cisa: "government", nvd: "government",
+  cdc: "government", eia: "statistical_agency", census: "statistical_agency", pokt: "onchain_record", nifc: "government",
+  noaa: "government", tsa: "government", imf: "aggregator", fedreg: "government", cms: "government", secftd: "regulator",
+  releases: "statistical_agency", polymarket: "market_venue", oecd: "aggregator", fdawl: "regulator", congress: "legislature",
+  echo: "regulator", irs990: "statistical_agency", sec13f: "regulator", chainrpc: "onchain_record", cftc: "regulator",
+};
+// Sources whose event date is the day the record was published (a filing, a rule, a warning letter, a bill, a
+// release); for the others (a recall's start, a disaster declaration) the date is when it happened, not when it
+// was published, so published_at stays null.
+const PUBLISHED_ON_EVENT_DATE = new Set(["sec", "fedreg", "fdawl", "congress", "releases", "sec13f"]);
+// A finding's materiality from an input's share of the brief's weight: a quarter or more is high, a tenth medium.
+const materialityOf = (share) => (share >= 0.25 ? "high" : share >= 0.1 ? "medium" : "low");
+const SEVERITY_MATERIALITY = { high: "high", medium: "medium" };
+const MAX_FINDINGS = 20;
+
 const packTopic = (pack) => `pmic-${String(pack.service_id).replace(/^pmic-/, "").replace(/-signals$/, "")}`;
 const rights = (tier) => (tier === 1 || tier === 2 ? "permitted_for_derived_output" : "pending_review");
 
@@ -47,7 +72,8 @@ function companySubject(entity, cik) {
     kind: "company",
     id: cik ? C.id("company", "sec-cik", String(cik).padStart(10, "0")) : C.id("company", "pmic", e.entity_id),
     name: e.name || null,
-    identifiers: { pmic_entity_id: e.entity_id, ...(e.ticker ? { ticker: e.ticker } : {}), ...(e.industry ? { industry: e.industry } : {}), ...(cik ? { sec_cik: String(cik).padStart(10, "0") } : {}) },
+    identifiers: { pmic_entity_id: e.entity_id, ...(e.ticker ? { ticker: e.ticker } : {}), ...(e.industry ? { industry: e.industry } : {}), ...(cik ? { sec_cik: String(cik).padStart(10, "0") } : {}),
+      ...(e.identifiers && e.identifiers.lei ? { lei: e.identifiers.lei } : {}), ...(e.identifiers && e.identifiers.isin ? { isin: e.identifiers.isin } : {}) },
   };
 }
 
@@ -62,8 +88,11 @@ function topicSubject(pack, name, title, countries) {
 }
 
 // sources: Map source_id -> {name, tier} from the hub's /v1/sources (empty when the hub didn't answer).
-function seriesEvidence(m, sources) {
+// prov: Map series_id -> {fetch_time, raw_sha256} from the hub's /v1/explain answers; verify: Map series_id ->
+// verification_status from the answer's own `attestation` block.
+function seriesEvidence(m, sources, prov = new Map(), verify = new Map()) {
   const s = sources.get(m.source) || {};
+  const p = (m.series_id && prov.get(m.series_id)) || {};
   return C.evidence({
     source_ref: m.series_id || m.url,
     title: m.label || m.series_id,
@@ -72,13 +101,67 @@ function seriesEvidence(m, sources) {
     observation_time: m.value ? m.value.as_of : m.as_of,
     source_tier: s.tier ?? null,
     rights_status: rights(s.tier),
+    retrieved_at: p.fetch_time || null,
+    content_hash: p.raw_sha256 || null,
+    authority_type: AUTHORITY[m.source] || null,
+    verification_status: (m.series_id && verify.get(m.series_id)) || null,
   });
 }
 
-function briefEvidence(out, sources) {
+const verifyMap = (out) => new Map(((out.attestation && out.attestation.series) || []).map((x) => [x.series_id, x.verification_status]));
+
+function briefEvidence(out, sources, prov) {
   const members = [...(out.inputs || []), ...(out.watch || [])].filter((m) => m && m.series_id);
   const cites = (out.citations || []).filter((c) => c && (c.series_id || c.url));
-  return [...members, ...cites].map((m) => seriesEvidence(m, sources));
+  const verify = verifyMap(out);
+  return [...members, ...cites].map((m) => seriesEvidence(m, sources, prov, verify));
+}
+
+// A brief's findings: the headline (the score and label, citing every input) and each input that has a reading,
+// heaviest first; an input's materiality is its share of the scored weight. Watch items are context (low).
+function briefFindings(out, ev) {
+  const refs = ev.map((e) => e.source_ref);
+  const inputs = (out.inputs || []).filter((m) => m && m.series_id);
+  const pending = (out.pending_inputs || []).length;
+  const scored = inputs.filter((m) => m.score !== null && m.score !== undefined);
+  const total = scored.reduce((a, m) => a + (m.weight || 1), 0);
+  const head = {
+    finding_id: "headline",
+    statement: out.summary || `${out.title || out.vertical}: ${out.label || out.status}`,
+    field: null,
+    materiality: "high",
+    confidence: out.confidence || null,
+    evidence_refs: refs,
+    sources_expected: inputs.length ? inputs.length + pending : refs.length,
+  };
+  const per = [...scored].sort((a, b) => (b.weight || 1) - (a.weight || 1)).map((m) => ({
+    finding_id: `input:${m.series_id}`,
+    statement: m.summary || `${m.label}: ${m.score}`,
+    field: `inputs[${m.series_id}]`,
+    materiality: materialityOf(total ? (m.weight || 1) / total : 0),
+    confidence: m.confidence || null,
+    evidence_refs: [m.series_id],
+    sources_expected: 1,
+  }));
+  const watch = (out.watch || []).filter((m) => m && m.series_id && m.summary).map((m) => ({
+    finding_id: `watch:${m.series_id}`, statement: m.summary, field: `watch[${m.series_id}]`, materiality: "low", confidence: m.confidence || null, evidence_refs: [m.series_id], sources_expected: 1,
+  }));
+  return [head, ...per, ...watch].slice(0, MAX_FINDINGS);
+}
+
+// Event-shaped findings: one per cited record (events that share a source URL share it) with a medium or high
+// severity event, at the highest severity it carries; most severe first, then in the answer's own order.
+function eventFindings(list, prefix) {
+  const best = new Map();
+  for (const x of list) {
+    if (!SEVERITY_MATERIALITY[x.severity] || !x.ref) continue;
+    const had = best.get(x.ref);
+    if (!had || (x.severity === "high" && had.severity !== "high")) best.set(x.ref, had ? { ...had, severity: "high" } : x);
+  }
+  return [...best.values()]
+    .sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "high" ? -1 : 1))
+    .slice(0, MAX_FINDINGS)
+    .map((x) => ({ finding_id: `${prefix}:${x.ref}`, statement: x.title, field: x.field, materiality: SEVERITY_MATERIALITY[x.severity], confidence: null, evidence_refs: [x.ref], sources_expected: 1 }));
 }
 
 function briefGaps(out) {
@@ -113,12 +196,14 @@ function asOfBrief(out) {
  */
 function forBrief(out, ctx, nowMs = Date.now()) {
   const subject = out.entity && out.entity.entity_id ? companySubject(out.entity, ctx.cik) : topicSubject(ctx.pack, out.vertical, out.title, ctx.countries);
+  const ev = briefEvidence(out, ctx.sources, ctx.provenance);
   return C.build({
     service: ctx.pack.service_id, version: ctx.version, route: "/v1/brief", nowMs,
     ...v2(ctx, "/v1/brief", `${ctx.pack.service_id}:${out.vertical}`, `One brief (${out.vertical}${out.horizon ? `, ${out.horizon}` : ""}) of ${ctx.pack.service_id}.`, [SIGNAL], briefStale(out)),
     subject, as_of: asOfBrief(out),
     assessment: briefAssessment(out),
-    evidence: briefEvidence(out, ctx.sources), moreRoute: "/v1/catalog",
+    evidence: ev, moreRoute: "/v1/catalog",
+    findings: briefFindings(out, ev),
     gaps: briefGaps(out),
   });
 }
@@ -133,6 +218,10 @@ function forOverview(out, ctx, nowMs = Date.now()) {
     assessment: C.notScored(`${out.count} brief${out.count === 1 ? "" : "s"}`),
     evidence: [],
     evidence_more: out.count ? { route: "/v1/brief", count: out.count, note: "Each brief lists its own inputs and sources; ask for one with {vertical}." } : null,
+    // One finding per scored brief; its sources are behind /v1/brief, so none are cited here.
+    findings: (out.briefs || []).filter((b) => b.status === "ok").slice(0, MAX_FINDINGS).map((b) => ({
+      finding_id: `brief:${b.vertical}`, statement: b.summary || `${b.title}: ${b.label}`, field: `briefs[${b.vertical}]`, materiality: "medium", confidence: b.confidence || null, evidence_refs: [], sources_expected: null,
+    })),
     gaps: thin,
   });
 }
@@ -147,8 +236,10 @@ function forEvents(out, ctx, nowMs = Date.now()) {
     assessment: C.notScored(`${events.length} event${events.length === 1 ? "" : "s"}`),
     evidence: events.filter((e) => e.source_url).map((e) => {
       const s = ctx.sources.get(e.source_id) || {};
-      return C.evidence({ source_ref: e.source_url, title: e.title || e.event_type, publisher: s.name || e.source_id, url: e.source_url, retrieved_at: e.fetch_time, observation_time: e.event_time, source_tier: s.tier ?? null, rights_status: rights(s.tier) });
+      return C.evidence({ source_ref: e.source_url, title: e.title || e.event_type, publisher: s.name || e.source_id, url: e.source_url, retrieved_at: e.fetch_time, observation_time: e.event_time, source_tier: s.tier ?? null, rights_status: rights(s.tier),
+        authority_type: AUTHORITY[e.source_id] || null, published_at: PUBLISHED_ON_EVENT_DATE.has(e.source_id) ? e.event_time : null, content_hash: e.raw_sha256 || null });
     }),
+    findings: eventFindings(events.map((e, i) => ({ severity: e.severity, ref: e.source_url, title: e.title || e.event_type, field: `events[${i}]` })), "event"),
     moreRoute: "/v1/events",
   });
 }
@@ -163,11 +254,13 @@ function forAddress(out, ctx, nowMs = Date.now()) {
     as_of: null,
     assessment: C.notScored(out.valid ? "valid format" : "invalid format"),
     evidence: [],
+    findings: [],
   });
 }
 
 // evidence packet: about the company when the entity is one (ticker), else the pack's topic for that entity;
 // one evidence item per cited event on the page; a gap per source that is stale or failed, and for truncation.
+const packetRef = (i) => `${i.source_id}:${i.evidence_hash.slice(0, 16)}`;
 function forEvidencePacket(out, ctx, nowMs = Date.now()) {
   const s = out.subject || {};
   const subject = s.ticker && ctx.entity
@@ -185,8 +278,10 @@ function forEvidencePacket(out, ctx, nowMs = Date.now()) {
     assessment: C.notScored(`${out.items_total} item${out.items_total === 1 ? "" : "s"}${out.window ? `, ${out.window.from} to ${out.window.to}` : ""}`),
     evidence: items.filter((i) => i.url).map((i) => {
       const src = ctx.sources.get(i.source_id) || {};
-      return C.evidence({ source_ref: `${i.source_id}:${i.evidence_hash.slice(0, 16)}`, title: i.title || i.kind, publisher: src.name || i.source_name, url: i.url, retrieved_at: i.fetched_at, observation_time: i.date, source_tier: src.tier ?? null, rights_status: rights(src.tier) });
+      return C.evidence({ source_ref: packetRef(i), title: i.title || i.kind, publisher: src.name || i.source_name, url: i.url, retrieved_at: i.fetched_at, observation_time: i.date, source_tier: src.tier ?? null, rights_status: rights(src.tier),
+        authority_type: AUTHORITY[i.source_id] || null, published_at: PUBLISHED_ON_EVENT_DATE.has(i.source_id) ? i.date : null, content_hash: i.raw_sha256 || null });
     }),
+    findings: eventFindings(items.filter((i) => i.url).map((i, n) => ({ severity: i.severity, ref: packetRef(i), title: i.title || i.kind, field: `items[${n}]` })), "item"),
     gaps,
     moreRoute: "/v1/evidence-packet",
   });
@@ -213,9 +308,13 @@ function forTokenRisk(out, ctx, nowMs = Date.now()) {
     subject, as_of: C.newest(covered.map((r) => r.observed_at)),
     assessment: one ? C.assessment({ status: "ok", native_status: one.verdict, label: one.verdict }) : C.notScored(`${covered.length} of ${rows.length} tokens covered`),
     evidence: covered.map((r) => C.evidence({ source_ref: `onchain:${r.asset}@${r.block}`, title: `${r.symbol || r.asset}: on-chain reads at block ${r.block}`,
-      publisher: "Pocket Network public RPC (on-chain reads on the operator's collector)", retrieved_at: r.observed_at, observation_time: r.observed_at, source_tier: 1, rights_status: "permitted_for_derived_output" })),
+      publisher: "Pocket Network public RPC (on-chain reads on the operator's collector)", retrieved_at: r.observed_at, observation_time: r.observed_at, source_tier: 1, rights_status: "permitted_for_derived_output",
+      authority_type: "onchain_record" })),
+    // One finding per covered token: high and elevated verdicts are material, low and unknown are context.
+    findings: covered.slice(0, MAX_FINDINGS).map((r) => ({ finding_id: `token:${r.asset}`, statement: `${r.symbol || r.asset}: ${r.verdict} control and exit risk`, field: `results[${r.asset}]`,
+      materiality: r.verdict === "high" ? "high" : r.verdict === "elevated" ? "medium" : "low", confidence: typeof r.confidence === "object" ? r.confidence : null, evidence_refs: [`onchain:${r.asset}@${r.block}`], sources_expected: 1 })),
     gaps,
   });
 }
 
-module.exports = { forBrief, forOverview, forEvents, forAddress, forEvidencePacket, forTokenRisk, packTopic };
+module.exports = { forBrief, forOverview, forEvents, forAddress, forEvidencePacket, forTokenRisk, packTopic, AUTHORITY };

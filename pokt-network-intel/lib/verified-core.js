@@ -1,6 +1,10 @@
-// pocket-agentic-envelope/2: the shared builder for the `verified` block (docs/envelope/README.md).
+// pocket-agentic-envelope/2 and /3: the shared builder for the `verified` block (docs/envelope/README.md).
 // v2 = every v1 field unchanged, plus request_id, method, assessment.decision, freshness, coverage, limitations and
 // recommended_action. Risk, confidence, coverage, freshness and attestation validity stay separate fields.
+// v3 (2026-12-06, plan Batch 1.3) = every v2 field unchanged, plus four fields on each evidence item (authority_type,
+// published_at, content_hash, verification_status) and `findings`: each material finding with its materiality,
+// confidence, coverage, verification status and the evidence it rests on. v3 is opt-in: build() emits v3 only when
+// the service passes `findings` (an array, possibly empty); without it the block is exactly v2, as before.
 // This file is the canonical copy. Each service vendors it unchanged as lib/verified-core.js (a test in each
 // service checks the copy is byte-identical) and keeps its own field mapping in lib/verified.js.
 // No dependencies, no network. Every value comes from the response the service already built.
@@ -10,6 +14,7 @@ const { domainToASCII } = require("node:url");
 const { randomUUID } = require("node:crypto");
 
 const SCHEMA = "pocket-agentic-envelope/2";
+const SCHEMA_V3 = "pocket-agentic-envelope/3";
 const MAX_LIMITATIONS = 10;
 const DECISIONS = new Set(["pass", "warn", "fail", "unknown"]);
 const ACTIONS = new Set(["no_action", "review", "recheck_later", "escalate"]);
@@ -20,6 +25,14 @@ const MAX_LINKS = 50;
 const STATUSES = new Set(["ok", "provisional", "insufficient_data", "ineligible", "not_scored"]);
 const RIGHTS = new Set(["permitted_for_derived_output", "licensed_for_display", "internal_only", "pending_review"]);
 const VERIFICATION = new Set(["valid", "invalid", "missing", "stale"]);
+// v3 evidence and findings vocabularies.
+const AUTHORITY = new Set(["regulator", "statistical_agency", "central_bank", "government", "legislature", "court", "issuer_disclosure",
+  "registry", "onchain_record", "market_venue", "standards_body", "academic", "aggregator", "secondary", "self_reported"]);
+const MATERIALITY = new Set(["high", "medium", "low"]);
+const FINDING_VERIFICATION = new Set(["verified", "partially_verified", "unverified", "conflicted", "unknown"]);
+const MAX_FINDINGS = 20;
+const HASH = /^sha256:[0-9a-f]{64}$/;
+const V3_EVIDENCE = ["authority_type", "published_at", "content_hash", "verification_status"];
 const TS = /^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2}))?$/;
 
 const ts = (x) => (typeof x === "string" && TS.test(x) ? x : null);
@@ -68,7 +81,11 @@ function domainId(domain) {
 const caip10 = (chainId, address) => id("wallet", "caip10", `eip155:${chainId}:${address}`);
 const link = (rel, subjectId, service = null) => ({ rel, id: subjectId, service });
 
-function evidence({ source_ref, title, publisher, url = null, retrieved_at = null, observation_time = null, source_tier = null, rights_status = "pending_review" }) {
+// v3 adds authority_type, published_at, content_hash ("sha256:<hex>" of what was read) and verification_status
+// (the attestation vocabulary: valid / invalid / missing / stale; null = not known). A v2 block drops them.
+function evidence({ source_ref, title, publisher, url = null, retrieved_at = null, observation_time = null, source_tier = null, rights_status = "pending_review",
+  authority_type = null, published_at = null, content_hash = null, verification_status = null }) {
+  const h = typeof content_hash === "string" ? (/^[0-9a-f]{64}$/.test(content_hash) ? `sha256:${content_hash}` : content_hash) : null;
   return {
     source_ref: String(source_ref),
     title: String(title || source_ref),
@@ -78,7 +95,66 @@ function evidence({ source_ref, title, publisher, url = null, retrieved_at = nul
     observation_time: ts(observation_time),
     source_tier: [1, 2, 3, 4, 5].includes(source_tier) ? source_tier : null,
     rights_status: RIGHTS.has(rights_status) ? rights_status : "pending_review",
+    authority_type: AUTHORITY.has(authority_type) ? authority_type : null,
+    published_at: ts(published_at),
+    content_hash: h && HASH.test(h) ? h : null,
+    verification_status: VERIFICATION.has(verification_status) ? verification_status : null,
   };
+}
+// A v2 block carries an item exactly as before: only the v3 keys are taken off.
+const v2Evidence = (e) => Object.fromEntries(Object.entries(e).filter(([k]) => !V3_EVIDENCE.includes(k)));
+const v3Evidence = (e) => (e.authority_type === undefined ? evidence(e) : e);
+
+// A finding's verification, rolled up from the evidence it cites: any invalid -> conflicted; all valid -> verified;
+// some valid -> partially_verified; all graded and none valid -> unverified; nothing graded -> unknown.
+function rollUp(statuses) {
+  const known = statuses.filter((x) => VERIFICATION.has(x));
+  if (!known.length) return "unknown";
+  if (known.includes("invalid")) return "conflicted";
+  const valid = known.filter((x) => x === "valid").length;
+  if (valid === statuses.length) return "verified";
+  return valid ? "partially_verified" : "unverified";
+}
+
+/**
+ * One material finding (v3): a statement the answer makes, how much it matters (materiality), how sure the service
+ * is (confidence), how much of the expected evidence it cites (coverage), and whether that evidence is verified.
+ * evidence_refs name evidence items by source_ref; build() drops refs to items that are not in the block.
+ */
+function finding({ finding_id, statement, field = null, materiality = null, confidence = null, evidence_refs = [], sources_expected = null, verification_status = null }) {
+  const c = confidence && (num(confidence.score) !== null || confidence.label)
+    ? { score: pct(confidence.score), label: ["high", "medium", "low"].includes(confidence.label) ? confidence.label : null }
+    : null;
+  return {
+    finding_id: String(finding_id),
+    statement: String(statement || finding_id),
+    field: field === null || field === undefined ? null : String(field),
+    materiality: MATERIALITY.has(materiality) ? materiality : null,
+    confidence: c,
+    evidence_refs: [...new Set((evidence_refs || []).filter((r) => r !== null && r !== undefined).map(String))],
+    sources_expected: num(sources_expected) === null ? null : Math.max(0, Math.round(sources_expected)),
+    verification_status: FINDING_VERIFICATION.has(verification_status) ? verification_status : null,
+  };
+}
+
+function buildFindings(list, items) {
+  const byRef = new Map(items.map((e) => [e.source_ref, e]));
+  const seen = new Set();
+  return list.filter((f) => f && f.finding_id && !seen.has(f.finding_id) && seen.add(f.finding_id)).slice(0, MAX_FINDINGS).map((raw) => {
+    const f = finding(raw);
+    const refs = f.evidence_refs.filter((r) => byRef.has(r));
+    const expected = f.sources_expected === null ? null : Math.max(f.sources_expected, refs.length);
+    return {
+      finding_id: f.finding_id,
+      statement: f.statement,
+      field: f.field,
+      materiality: f.materiality,
+      confidence: f.confidence,
+      coverage: { sources_cited: refs.length, sources_expected: expected, coverage_pct: expected ? Math.round((refs.length / expected) * 1000) / 10 : null },
+      verification_status: f.verification_status || rollUp(refs.map((r) => byRef.get(r).verification_status)),
+      evidence_refs: refs,
+    };
+  });
 }
 
 const gap = (field, reason, impact, remediation) => ({
@@ -119,13 +195,17 @@ const action = (code, text) => (ACTIONS.has(code) && text ? { code, text: String
 /**
  * The whole block. Evidence over 50 items is cut to 50; evidence_more then points to moreRoute (or is null when
  * the service has no fuller list). Links are de-duplicated (case-insensitive) and capped at 50. as_of falls back
- * to generated_at only when the service has no observation time at all.
+ * to generated_at only when the service has no observation time at all. Passing `findings` (an array) makes it a
+ * v3 block: evidence items keep their v3 fields and `findings` follows `evidence`; findings may cite any evidence
+ * item, including ones past the 50-item cut.
  */
 function build({ service, version, route, subject, as_of, assessment: a, evidence: ev = [], evidence_more = null, moreRoute = null, gaps = [], attestation_ref = null,
-  method = null, freshness = {}, coverage = {}, limitations = [], recommended_action = null, request_id = null, nowMs = Date.now() }) {
+  method = null, freshness = {}, coverage = {}, limitations = [], recommended_action = null, request_id = null, nowMs = Date.now(), findings = undefined }) {
+  const v3 = Array.isArray(findings);
   const generated = new Date(nowMs).toISOString();
   const seenRefs = new Set();
-  const items = ev.filter((e) => e && e.source_ref && !seenRefs.has(e.source_ref) && seenRefs.add(e.source_ref) && e.rights_status !== "internal_only");
+  const items = ev.filter((e) => e && e.source_ref && !seenRefs.has(e.source_ref) && seenRefs.add(e.source_ref) && e.rights_status !== "internal_only")
+    .map(v3 ? v3Evidence : v2Evidence);
   const seenLinks = new Set();
   const links = (subject.links || []).filter((l) => !seenLinks.has(l.id.toLowerCase()) && seenLinks.add(l.id.toLowerCase())).slice(0, MAX_LINKS);
   const seenGaps = new Set();
@@ -136,8 +216,8 @@ function build({ service, version, route, subject, as_of, assessment: a, evidenc
   const refresh = ts(freshness.refresh_after) || (maxAge !== null && maxAge > 0 ? new Date(nowMs + maxAge * 1000).toISOString() : null);
   const lims = [BASE_LIMITATION, ...limitations.filter((l) => typeof l === "string" && l.trim()).map((l) => l.trim())];
   const unavailable = num(coverage.sources_unavailable);
-  return {
-    schema: SCHEMA,
+  const block = {
+    schema: v3 ? SCHEMA_V3 : SCHEMA,
     request_id: typeof request_id === "string" && /^req_[0-9a-f-]{36}$/.test(request_id) ? request_id : `req_${randomUUID()}`,
     service,
     service_version: String(version),
@@ -165,6 +245,14 @@ function build({ service, version, route, subject, as_of, assessment: a, evidenc
     recommended_action: recommended_action && recommended_action.authorizes_execution === false ? recommended_action : null,
     attestation_ref: attestationRef(attestation_ref),
   };
+  if (!v3) return block;
+  // v3: findings sit right after evidence, so a reader sees the claims next to their sources.
+  const out = {};
+  for (const [k, v] of Object.entries(block)) {
+    out[k] = v;
+    if (k === "evidence") out.findings = buildFindings(findings, items);
+  }
+  return out;
 }
 
 // Shared error fields (envelope v2 release): every error answer keeps its code, message and HTTP status, and gains
@@ -180,4 +268,4 @@ function withErrorFields(status, obj) {
   return { ...obj, error: { ...obj.error, ...errorFields(status, obj.error.code) } };
 }
 
-module.exports = { SCHEMA, BASE_LIMITATION, SCALE_0_100, ts, num, newest, oldest, id, domainId, caip10, link, evidence, gap, assessment, notScored, attestationRef, action, build, errorFields, withErrorFields };
+module.exports = { SCHEMA, SCHEMA_V3, BASE_LIMITATION, SCALE_0_100, ts, num, newest, oldest, id, domainId, caip10, link, evidence, finding, gap, assessment, notScored, attestationRef, action, build, errorFields, withErrorFields };

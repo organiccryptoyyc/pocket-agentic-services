@@ -129,3 +129,84 @@ test("shared error fields: request_id on every error body; retryable only for tr
   const ok = { score: 1 };
   assert.equal(C.withErrorFields(200, ok), ok);
 });
+
+// ---- pocket-agentic-envelope/3 (plan Batch 1.3, 2026-12-06) --------------------------------------------------
+const v3 = schemas["pocket-agentic-envelope/3"];
+
+// A v3 block: the v1 example's evidence graded and hashed, and two findings citing it.
+function upgrade3(e) {
+  const ev = e.evidence.map((x, i) => C.evidence({ ...x, authority_type: i ? "aggregator" : "regulator", published_at: "2026-11-01", content_hash: "ab".repeat(32), verification_status: i ? "missing" : "valid" }));
+  return C.build({
+    service: e.service, version: e.service_version, route: e.route, subject: e.subject, as_of: e.as_of,
+    assessment: C.assessment({ ...e.assessment, decision: null }), evidence: ev, evidence_more: e.evidence_more,
+    gaps: e.gaps, attestation_ref: e.attestation_ref, method: { id: `${e.service}-method`, version: e.service_version },
+    findings: [
+      { finding_id: "headline", statement: "The headline result.", materiality: "high", confidence: { score: 80, label: "high" }, evidence_refs: ev.map((x) => x.source_ref), sources_expected: ev.length },
+      ...(ev.length ? [{ finding_id: "first", statement: "The first source alone.", field: "evidence[0]", materiality: "low", evidence_refs: [ev[0].source_ref, "not-in-block"] }] : []),
+    ],
+    nowMs: Date.parse("2026-12-06T20:00:00Z"),
+  });
+}
+
+test("v3: opt-in; without findings the core still emits exactly v2", () => {
+  const e = upgrade(base());
+  assert.equal(e.schema, "pocket-agentic-envelope/2");
+  assert.ok(!("findings" in e));
+  for (const x of e.evidence) for (const k of ["authority_type", "published_at", "content_hash", "verification_status"]) assert.ok(!(k in x), k);
+  const graded = C.build({ ...upgrade3(base()), service: "x", version: "1", route: "/v1/x", findings: undefined,
+    evidence: [C.evidence({ source_ref: "a", title: "A", publisher: "P", verification_status: "valid" })], assessment: C.notScored() });
+  assert.deepEqual(Object.keys(graded.evidence[0]), ["source_ref", "title", "publisher", "url", "retrieved_at", "observation_time", "source_tier", "rights_status"]);
+});
+
+test("v3: every v1 example upgraded with findings validates; findings follow evidence and roll up verification", () => {
+  for (const f of examples) {
+    const e = upgrade3(load(f));
+    assert.equal(e.schema, "pocket-agentic-envelope/3");
+    assert.equal(schemaFor(e), v3);
+    assert.deepEqual(validate(v3, e), [], f);
+    const keys = Object.keys(e);
+    assert.equal(keys[keys.indexOf("evidence") + 1], "findings");
+    const [head, first] = e.findings;
+    if (!e.evidence.length) {
+      assert.equal(head.verification_status, "unknown", "no evidence: nothing graded");
+      assert.equal(head.coverage.coverage_pct, null);
+      continue;
+    }
+    assert.equal(head.verification_status, e.evidence.length > 1 ? "partially_verified" : "verified");
+    assert.equal(head.coverage.coverage_pct, 100);
+    assert.deepEqual(first.evidence_refs, [e.evidence[0].source_ref], "a ref to an item not in the block is dropped");
+    assert.equal(first.verification_status, "verified");
+    assert.match(e.evidence[0].content_hash, /^sha256:[0-9a-f]{64}$/);
+  }
+});
+
+test("v3: roll-up rules", () => {
+  const ev = ["valid", "invalid", "missing", "stale", null].map((s, i) => C.evidence({ source_ref: `s${i}`, title: "t", publisher: "p", verification_status: s }));
+  const one = (refs) => C.build({ service: "x", version: "1", route: "/v1/x", subject: { kind: "topic", id: "topic:x:y" }, as_of: null, assessment: C.notScored(), evidence: ev,
+    findings: [{ finding_id: "f", statement: "s", evidence_refs: refs }] }).findings[0].verification_status;
+  assert.equal(one(["s0"]), "verified");
+  assert.equal(one(["s0", "s1"]), "conflicted");
+  assert.equal(one(["s0", "s2"]), "partially_verified");
+  assert.equal(one(["s2", "s3"]), "unverified");
+  assert.equal(one(["s4"]), "unknown");
+  assert.equal(one([]), "unknown");
+});
+
+const rejects3 = {
+  "missing findings": (e) => { delete e.findings; },
+  "finding without statement": (e) => { delete e.findings[0].statement; },
+  "materiality critical": (e) => { e.findings[0].materiality = "critical"; },
+  "finding verification ok": (e) => { e.findings[0].verification_status = "ok"; },
+  "bad content_hash": (e) => { e.evidence[0].content_hash = "md5:abc"; },
+  "unknown authority_type": (e) => { e.evidence[0].authority_type = "blog"; },
+  "evidence without v3 fields": (e) => { delete e.evidence[0].published_at; },
+  "findings over 20": (e) => { e.findings = Array(21).fill(e.findings[0]); },
+  "v2 block claiming v3": (e) => { delete e.findings; for (const x of e.evidence) { delete x.authority_type; delete x.published_at; delete x.content_hash; delete x.verification_status; } },
+};
+for (const [name, mutate] of Object.entries(rejects3)) {
+  test(`v3 rejects: ${name}`, () => {
+    const e = upgrade3(base());
+    mutate(e);
+    assert.notDeepEqual(validate(v3, e), [], name);
+  });
+}

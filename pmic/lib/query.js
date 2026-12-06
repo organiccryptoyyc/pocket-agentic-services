@@ -235,7 +235,7 @@ function events(db, body) {
   if (sev && !SEVERITIES.includes(sev)) throw new ClientError(400, "invalid_input", "field 'severity' must be low, medium or high");
   const since = date(body, "since");
   const limit = int(body, "limit", 50, 1, 500);
-  const rows = db.prepare(`SELECT e.source_id, e.entity_id, e.event_type, e.event_time, e.title, e.severity, e.detail_json, e.source_url, e.fetch_time
+  const rows = db.prepare(`SELECT e.source_id, e.entity_id, e.event_type, e.event_time, e.title, e.severity, e.detail_json, e.source_url, e.fetch_time, e.raw_sha256
     FROM events e JOIN assets_or_entities a USING (entity_id)
     WHERE (? IS NULL OR e.entity_id = ?) AND (? IS NULL OR e.event_type = ?) AND (? IS NULL OR e.severity = ?) AND (? IS NULL OR e.event_time >= ?)
       AND (? IS NULL OR a.industry = ?)

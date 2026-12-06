@@ -1,4 +1,4 @@
-// Validates envelope JSON files against pocket-agentic-envelope-v1 or -v2 .schema.json (picked by the `schema` field).
+// Validates envelope JSON files against pocket-agentic-envelope-v1, -v2 or -v3 .schema.json (picked by the `schema` field).
 // No dependencies: implements only the JSON Schema keywords that schema uses
 // (type, const, enum, pattern, minLength, minimum, maximum, maxItems, required,
 // minItems, properties, additionalProperties, items, oneOf, $ref to #/$defs).
@@ -12,6 +12,7 @@ const load = (f) => JSON.parse(readFileSync(join(here, f), "utf8"));
 export const schemas = {
   "pocket-agentic-envelope/1": load("pocket-agentic-envelope-v1.schema.json"),
   "pocket-agentic-envelope/2": load("pocket-agentic-envelope-v2.schema.json"),
+  "pocket-agentic-envelope/3": load("pocket-agentic-envelope-v3.schema.json"),
 };
 const schema = schemas["pocket-agentic-envelope/1"];
 // The schema an envelope claims (v1 when it claims none we know, so a wrong const is still reported).

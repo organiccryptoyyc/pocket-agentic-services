@@ -570,7 +570,7 @@ test("verified: every brief, overview, events and address answer carries a valid
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
   assert.equal(fs.readFileSync(path.join(__dirname, "..", "packs", "lib", "verified-core.js"), "utf8"), fs.readFileSync(path.join(ENV, "verified-core.js"), "utf8"), "packs/lib/verified-core.js must be an unchanged copy");
   const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v3.schema.json"), "utf8"));
   const ok = (v, what) => { assert.ok(v, `${what}: verified missing`); assert.deepEqual(validate(schema, v), [], what); };
   for (const b of BUNDLES) {
     const bundle = require(`../packs/bundles/${b}.json`);
@@ -622,6 +622,61 @@ test("verified: every brief, overview, events and address answer carries a valid
   assert.equal(bad.json.verified, undefined);
 });
 
+// Batch 1.3 (2026-12-06): envelope v3. Evidence items carry the publisher's authority type, the raw payload's
+// SHA-256 and retrieval time from the hub, and the signed cross-check status; findings are the headline and each
+// input, with materiality from the input's share of the weight.
+test("verified v3: graded evidence and material findings on briefs, events and packets", async () => {
+  const VF = require("../packs/lib/verified");
+  for (const s of require("../config/sources.json").sources) assert.ok(VF.AUTHORITY[s.source_id], `authority type for ${s.source_id}`);
+  const r = (await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "fundamentals", entity_id: "765LHXWGK1KXCLTFYQ30" })).json;
+  const v = r.verified;
+  assert.equal(v.schema, "pocket-agentic-envelope/3");
+  assert.equal(v.subject.identifiers.lei, "765LHXWGK1KXCLTFYQ30", "the LEI is in the shared block too");
+  assert.equal(v.subject.identifiers.sec_cik, "0000078003");
+  assert.ok(v.subject.identifiers.isin);
+  const sec = v.evidence.filter((e) => e.source_ref.startsWith("sec:"));
+  assert.ok(sec.length && sec.every((e) => e.authority_type === "issuer_disclosure"));
+  assert.ok(sec.some((e) => /^sha256:[0-9a-f]{64}$/.test(e.content_hash) && e.retrieved_at), "the hub's raw hash and fetch time reach the evidence");
+  const attest = new Map(r.attestation.series.map((x) => [x.series_id, x.verification_status]));
+  for (const e of v.evidence) if (attest.has(e.source_ref)) assert.equal(e.verification_status, attest.get(e.source_ref), e.source_ref);
+  const [head, ...rest] = v.findings;
+  assert.equal(head.finding_id, "headline");
+  assert.equal(head.statement, r.summary);
+  assert.equal(head.materiality, "high");
+  assert.deepEqual(head.confidence, r.confidence);
+  assert.deepEqual(head.evidence_refs, v.evidence.map((e) => e.source_ref));
+  const scored = r.inputs.filter((m) => m.score !== null);
+  const total = scored.reduce((a, m) => a + m.weight, 0);
+  const inputs = rest.filter((f) => f.finding_id.startsWith("input:"));
+  assert.equal(inputs.length, scored.length);
+  for (const f of inputs) {
+    const m = scored.find((x) => `input:${x.series_id}` === f.finding_id);
+    const share = m.weight / total;
+    assert.equal(f.materiality, share >= 0.25 ? "high" : share >= 0.1 ? "medium" : "low", f.finding_id);
+    assert.deepEqual(f.evidence_refs, [m.series_id]);
+    assert.equal(f.coverage.sources_cited, 1);
+    assert.equal(f.verification_status, { valid: "verified", invalid: "conflicted", missing: "unverified", stale: "unverified" }[attest.get(m.series_id)] || "unknown", f.finding_id);
+  }
+  // Events: medium and high severity events are findings; each cites its own evidence item.
+  const ev = (await call("pmic-pharma-signals", "POST", "/v1/events", { entity_id: "pfe" })).json;
+  // One finding per cited record: events that share a source URL (one filing, several events) share it.
+  const material = new Set(ev.events.filter((e) => ["medium", "high"].includes(e.severity) && e.source_url).map((e) => e.source_url));
+  assert.ok(material.size > 0);
+  assert.equal(ev.verified.findings.length, Math.min(material.size, 20));
+  assert.ok(ev.verified.findings.every((f) => ["high", "medium"].includes(f.materiality)));
+  const highs = new Set(ev.events.filter((e) => e.severity === "high").map((e) => e.source_url));
+  for (const f of ev.verified.findings) assert.equal(f.materiality, highs.has(f.evidence_refs[0]) ? "high" : "medium", "a record takes its highest severity");
+  for (const f of ev.verified.findings) assert.ok(ev.verified.evidence.some((e) => e.source_ref === f.evidence_refs[0]));
+  // The evidence packet: raw_sha256 rides beside each item, outside evidence_hash.
+  const pk = (await call("pmic-pharma-signals", "POST", "/v1/evidence-packet", { entity_id: "pfe" })).json;
+  assert.equal(pk.verified.schema, "pocket-agentic-envelope/3");
+  for (const i of pk.items) {
+    const { evidence_hash, raw_sha256, ...item } = i;
+    assert.equal(evidence_hash, require("crypto").createHash("sha256").update(JSON.stringify(item)).digest("hex"), "evidence_hash unchanged by raw_sha256");
+    assert.ok(raw_sha256 === null || /^[0-9a-f]{64}$/.test(raw_sha256));
+  }
+});
+
 // Batch 1.2 (2026-12-06): every entity answer from the packs lands in the hub's snapshot history, keyed on the
 // registry's entity_id, one row per changed answer.
 test("entity history: pack answers about one company are recorded once per change, from both packs", async () => {
@@ -670,7 +725,7 @@ test("entity history: pack answers about one company are recorded once per chang
 test("evidence packet: dated, cited events per entity with per-source coverage, paging and filters", async () => {
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
   const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v3.schema.json"), "utf8"));
 
   // A pharma company in the company pack: SEC plus the three pharma sources, each with a coverage line.
   const pfe = await call("pmic-company-signals", "POST", "/v1/evidence-packet", { entity_id: "pfe" });
@@ -821,12 +876,12 @@ test("token risk: covered, not_covered (queued) and out_of_scope tokens; bad inp
   assert.match(r.json.disclaimer, /Not financial advice/);
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
   const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v3.schema.json"), "utf8"));
   assert.deepEqual(validate(schema, r.json.verified), []);
   assert.equal(r.json.verified.route, "/v1/token-risk");
   const single = await call("pmic-crypto-signals", "POST", "/v1/token-risk", { tokens: [{ chain: "base", address: "0x" + "b1".repeat(20) }] });
   assert.equal(single.json.verified.subject.kind, "asset");
-  assert.deepEqual(validate(schema, single.json.verified), [], "one-token block (asset subject) is schema-valid (v2 adds asset)");
+  assert.deepEqual(validate(schema, single.json.verified), [], "one-token block (asset subject) is schema-valid (v2 added asset)");
   assert.equal(single.json.verified.method.id, "pmic-crypto-token-risk");
   assert.ok(single.json.verified.limitations.length >= 2);
   assert.equal(single.json.verified.assessment.label, "high");

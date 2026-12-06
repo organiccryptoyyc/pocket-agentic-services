@@ -191,7 +191,7 @@ async function sourceTable() {
 async function withVerified(out, fn, { entityId = null, countries = null } = {}) {
   try {
     const entity = entityId ? await entityInfo(entityId) : null;
-    const ctx = { pack: PACK, version: PACK.version, cik: entityId ? cikOf(entityId) : null, entity, sources: await sourceTable(), countries };
+    const ctx = { pack: PACK, version: PACK.version, cik: entityId ? cikOf(entityId) : null, entity, sources: await sourceTable(), countries, provenance: PROV };
     return { ...out, verified: fn(out, ctx) };
   } catch (e) {
     console.error(JSON.stringify({ verified_error: String(e && e.message) }));
@@ -201,11 +201,27 @@ async function withVerified(out, fn, { entityId = null, countries = null } = {})
 
 // ---- briefs -------------------------------------------------------------------------------
 
+// The hub's provenance of each series' latest reading (when the collector fetched it, SHA-256 of the raw payload),
+// kept for the `verified` block's evidence (envelope v3). Bounded; the newest answer for a series wins.
+const PROV = new Map();
+const PROV_MAX = 5000;
+function keepProvenance(x) {
+  const p = x && x.provenance;
+  if (!x || !x.series_id || !p || (!p.fetch_time && !p.raw_sha256)) return;
+  PROV.delete(x.series_id);
+  PROV.set(x.series_id, { fetch_time: p.fetch_time || null, raw_sha256: p.raw_sha256 || null });
+  if (PROV.size > PROV_MAX) PROV.delete(PROV.keys().next().value);
+}
+
 async function member(cfg, horizon) {
   const ex = await hubOptional("/v1/explain", { series_id: cfg.series_id, horizon });
   if (!ex) return null;
-  if (ex.status === "ok") return V.scoreMember(cfg, ex.current, ex.previous);
+  if (ex.status === "ok") {
+    keepProvenance(ex.current);
+    return V.scoreMember(cfg, ex.current, ex.previous);
+  }
   const sig = await hubOptional("/v1/signal", { series_id: cfg.series_id });
+  keepProvenance(sig);
   return sig ? V.scoreMember(cfg, sig, null) : null;
 }
 
