@@ -40,6 +40,59 @@ function framed(facts, concepts, frameRe) {
   return byFrame;
 }
 
+const DAY = 86400000;
+const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+const isQuarter = (n) => n >= 80 && n <= 100;
+
+// The calendar quarter a fiscal period belongs to, as SEC frames it: the quarter holding the period's midpoint.
+function quarterFrame(start, end) {
+  const mid = new Date((Date.parse(start) + Date.parse(end)) / 2);
+  return `CY${mid.getUTCFullYear()}Q${Math.floor(mid.getUTCMonth() / 3) + 1}`;
+}
+
+// Quarterly values for a duration metric. SEC frames only facts that cover about three months, and most
+// companies file their cash flow statement year to date (6 and 9 months), so a cash flow item often has a
+// framed value for Q1 and the full year only (Lockheed Martin's 2026 operating cash flow: CY2026Q1 and
+// nothing after, found 2026-12-07). Framed quarters come first; each quarter still missing is filled from the
+// company's own year-to-date facts: a three-month fact as it is, else this year-to-date value less the
+// previous one in the same fiscal year (Q4 = full year less nine months). Per concept, in priority order.
+function quarterly(facts, concepts) {
+  const byFrame = framed(facts, concepts, Q_FRAME);
+  const gaap = (facts && facts.facts && facts.facts["us-gaap"]) || {};
+  for (const c of concepts) {
+    const units = gaap[c] && gaap[c].units;
+    const rows = units && (units.USD || units["USD/shares"] || units.shares);
+    if (!Array.isArray(rows)) continue;
+    // Latest-filed fact per (start, end): restated values replace the originals.
+    const latest = new Map();
+    for (const f of rows) {
+      if (!f.start || !f.end || typeof f.val !== "number") continue;
+      const k = `${f.start}|${f.end}`;
+      const prev = latest.get(k);
+      if (!prev || String(f.filed) > String(prev.filed)) latest.set(k, f);
+    }
+    const byStart = new Map();
+    for (const f of latest.values()) {
+      if (!byStart.has(f.start)) byStart.set(f.start, []);
+      byStart.get(f.start).push(f);
+    }
+    for (const [start, list] of byStart) {
+      list.sort((a, b) => (a.end < b.end ? -1 : 1));
+      for (let i = 0; i < list.length; i++) {
+        const f = list[i];
+        let q = null;
+        if (isQuarter(days(start, f.end))) q = { start, val: f.val, derived: null };
+        else if (i > 0 && isQuarter(days(list[i - 1].end, f.end))) q = { start: list[i - 1].end, val: f.val - list[i - 1].val, derived: `${f.accn} less ${list[i - 1].accn}` };
+        if (!q) continue;
+        const frame = quarterFrame(q.start, f.end);
+        if (byFrame.has(frame)) continue;
+        byFrame.set(frame, { frame, end: f.end, val: q.val, accn: f.accn, form: f.form, filed: f.filed, concept: c, derived: q.derived ? `year-to-date difference (${q.derived})` : "three-month fact without an SEC frame" });
+      }
+    }
+  }
+  return byFrame;
+}
+
 const INSIDER_METRICS = ["insider_buy_value_weekly", "insider_sell_value_weekly"];
 // Form 4 documents read per pass across all companies (about 0.2 s each at SEC's pace). The first
 // pass backfills about 400 days; weeks whose filings aren't all read yet are left out until they are.
@@ -197,7 +250,7 @@ async function collect(series, ctx) {
         const values = new Map(); // metric_name -> Map(frame -> fact)
         for (const m of cfg.metrics) {
           if (m.kind === "duration") {
-            values.set(`${m.metric_name}_q`, framed(facts, m.concepts, Q_FRAME));
+            values.set(`${m.metric_name}_q`, quarterly(facts, m.concepts));
             values.set(`${m.metric_name}_fy`, framed(facts, m.concepts, FY_FRAME));
           } else {
             values.set(m.metric_name, framed(facts, m.concepts, I_FRAME));
@@ -232,7 +285,7 @@ async function collect(series, ctx) {
               value: f.val,
               source_url: filingUrl(cik, f.accn, ""),
               raw_sha256: r.sha256,
-              detail: { concept: f.concept, form: f.form, filed: f.filed, accn: f.accn },
+              detail: { concept: f.concept, form: f.form, filed: f.filed, accn: f.accn, ...(f.derived ? { derived: f.derived } : {}) },
             });
           }
         }
@@ -286,4 +339,4 @@ async function collect(series, ctx) {
   return out;
 }
 
-module.exports = { collect, framed, eventFor, filingUrl, form4Values, form4XmlUrl };
+module.exports = { collect, framed, quarterly, quarterFrame, eventFor, filingUrl, form4Values, form4XmlUrl };
