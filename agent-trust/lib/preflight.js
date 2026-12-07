@@ -15,6 +15,7 @@
 
 const crypto = require("crypto");
 const { ClientError } = require("./http");
+const { isValidLei } = require("./gleif");
 
 const BUDGET_MS = Number(process.env.PREFLIGHT_BUDGET_MS || 8000);
 const CHAINS = ["eth", "base", "arbitrum", "polygon"];
@@ -34,8 +35,14 @@ function parseInput(body, isValidDomain) {
   let domain = str("domain", 253);
   const address = str("address", 128);
   const name = str("name", 200);
+  let lei = str("lei", 20);
   let chain = str("chain", 16);
-  if (!url && !domain && !address && !name) throw new ClientError(422, "invalid_input", "give at least one of 'url', 'domain', 'address' or 'name'");
+  if (!url && !domain && !address && !name && !lei) throw new ClientError(422, "invalid_input", "give at least one of 'url', 'domain', 'address', 'name' or 'lei'");
+  // 1.11.0: a legal entity by its ISO 17442 LEI (GLEIF): the entity, its parents and their screening.
+  if (lei) {
+    lei = lei.toUpperCase();
+    if (!isValidLei(lei)) throw new ClientError(422, "invalid_input", "field 'lei' must be a 20-character ISO 17442 LEI with valid check digits (e.g. \"DPRBOZP0K5RM2YE8UU08\")");
+  }
 
   let host = null;
   if (url) {
@@ -66,7 +73,7 @@ function parseInput(body, isValidDomain) {
     since = typeof b.since === "string" ? Date.parse(b.since) : NaN;
     if (!Number.isFinite(since)) throw new ClientError(422, "invalid_input", "field 'since' must be an RFC 3339 timestamp, e.g. 2026-11-01T00:00:00Z");
   }
-  return { url, domain, address, evm, chain, name, since };
+  return { url, domain, address, evm, chain, name, lei, since };
 }
 
 // --- one check ---------------------------------------------------------------
@@ -198,7 +205,8 @@ function track(subjectKey, checks, nowIso) {
 // --- run ------------------------------------------------------------------------
 
 // runners: { domainTrust(domain), brandVerify(domain), sellerTrust(url), sanctionsName(name),
-//            sanctionsAddress(address, waitMs), reputation(chain, address), brandLookup(domain) | null }
+//            sanctionsAddress(address, waitMs), reputation(chain, address), brandLookup(domain) | null,
+//            ownership(lei) | null (1.11.0) }
 // Each returns the existing route's response (or for the new sources their own shape) and may throw.
 async function runPreflight(input, runners, { budgetMs = BUDGET_MS, now = () => Date.now() } = {}) {
   const started = now();
@@ -224,6 +232,17 @@ async function runPreflight(input, runners, { budgetMs = BUDGET_MS, now = () => 
   if (input.name) {
     add(["sanctions_name"], "the Consolidated Screening List", () => runners.sanctionsName(input.name), (v) => [sanctionsNameCheck(v, input.name)]);
   }
+  // 1.11.0: runners.ownership(lei) -> { checks: [legal_entity, ownership, sanctions_owner] } (server.js ownershipOf).
+  if (input.lei) {
+    jobs.push(runners.ownership
+      ? run("the GLEIF ownership lookup", () => runners.ownership(input.lei)).then((r) => {
+        if (r.v !== undefined && !r.__timeout) return r.v.checks;
+        // An unknown LEI is an answer about the subject, not an outage.
+        if (r.e && r.e.status === 404) return [check("legal_entity", "fail", "definitive", `GLEIF has no record for LEI ${input.lei}`)];
+        return ["legal_entity", "ownership", "sanctions_owner"].map((id) => unknown(id, why(r, "the GLEIF ownership lookup")));
+      })
+      : Promise.resolve([check("legal_entity", "not_available", "definitive", "the GLEIF lookup is not configured on this backend")]));
+  }
   if (input.address) {
     add(["sanctions_address"], "the OFAC SDN list", () => runners.sanctionsAddress(input.address, Math.max(0, budgetMs - 500)), (v) => [sanctionsAddressCheck(v)]);
     if (input.evm) add(["address_reputation"], "the address reputation check", () => runners.reputation(input.chain, input.address), (v) => [reputationCheck(v)]);
@@ -232,7 +251,7 @@ async function runPreflight(input, runners, { budgetMs = BUDGET_MS, now = () => 
 
   const checks = (await Promise.all(jobs)).flat();
   const nowIso = new Date(now()).toISOString();
-  const subject = { url: input.url, domain: input.domain, address: input.address, chain: input.chain, name: input.name };
+  const subject = { url: input.url, domain: input.domain, address: input.address, chain: input.chain, name: input.name, ...(input.lei ? { lei: input.lei } : {}) };
   track(sha256(subject), checks, nowIso);
   const verdict = verdictOf(checks);
   const order = { fail: 0, warn: 1, unknown: 2, pass: 3, not_available: 4 };

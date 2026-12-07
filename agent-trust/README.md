@@ -41,6 +41,7 @@ packages, adapted from the `pocket-service-builder` toolkit's own
 | `/v1/seller-trust` | Composite of the above two, for a resource-server URL | No |
 | `/v1/sanctions-check` | [U.S. Consolidated Screening List](https://www.trade.gov/consolidated-screening-list) (International Trade Administration, `data.trade.gov`) — aggregates OFAC's SDN list and 10+ other U.S. restricted-party lists | **Yes** — free signup at https://developer.trade.gov |
 | `/v1/reputation` | `eth`: the public [Blockscout](https://www.blockscout.com) explorer, falling back to Pocket Network's public RPC when it does not answer. `base`, `arbitrum`, `polygon`: Pocket Network's public RPC (`*.api.pocket.network`; their explorers' free APIs sit behind a bot check), plus [Sourcify](https://sourcify.dev) for verified contract source and the address's Ethereum ENS name (read on chain, accepted only when it resolves forward to the same address); returned with `coverage: "basic"`, `score_max_possible: 60` (1.3.0) | No |
+| `/v1/ownership` (1.11.0) | [GLEIF](https://www.gleif.org/en/lei-data/gleif-api) LEI records and Level 2 relationship data (CC0 1.0): the legal entity, its direct and ultimate parents; their names screened on the Consolidated Screening List. See "Ownership" below | No (screening uses the `/v1/sanctions-check` key) |
 | `/v1/preflight` (1.4.0) | Every check above that applies to one subject (`url`, `domain`, `address`, `name`), plus the [OFAC SDN list](https://ofac.treasury.gov/specially-designated-nationals-and-blocked-persons-list-sdn-human-readable-lists)'s sanctioned wallet addresses (downloaded once a day, exact match) and the lookalike findings of the brands the `brand-protection` service watches (its internal lookup, `BP_LOOKUP_URL`). One verdict; see "Preflight" below | Only the name check (same key as `/v1/sanctions-check`) |
 
 ## Preflight (`POST /v1/preflight`, 1.4.0)
@@ -85,6 +86,42 @@ isn't registered and for a TLD whose registry publishes no RDAP (for example `.c
 `/v1/seller-trust` scores the certificate alone (`score_basis: "certificate_only"`), and the preflight
 `domain_registration` check is `unknown` (so the verdict is `unknown`, never a pass). A 404 for a covered TLD is
 still "not registered".
+
+## Ownership (`POST /v1/ownership`, 1.11.0)
+
+Who a company is and who owns it, from GLEIF, the global LEI system's public data (CC0 1.0, no key).
+
+Give `lei` (ISO 17442, check digits verified), or `name`, the exact legal name, with an optional `country` (ISO 3166
+alpha-2). A name resolves only when exactly one active entity has exactly that legal name (case, accents and
+punctuation ignored); GLEIF's own name filter also matches near names, so the exact comparison is ours. Otherwise the
+answer is `resolved: false` with `status` `ambiguous` or `not_found` and up to 10 `candidates`: call again with the
+`lei` you mean. No guess is ever made.
+
+For a resolved entity:
+
+| Field | From GLEIF |
+|---|---|
+| `entity` | Legal name, jurisdiction, legal address, registration authority and number (`registered_at`, `registered_as`), `entity_status`, LEI `registration` (status, next renewal, corroboration) |
+| `direct_parent`, `ultimate_parent` | `reported` (the parent's record and the relationship), `exception` (the reason the entity gives for naming none: `NATURAL_PERSONS`, `NON_CONSOLIDATING`, `NO_KNOWN_PERSON`, `NON_PUBLIC`, `NO_LEI`, ...) or `not_reported` |
+| `children` | How many entities name it as their direct and ultimate parent |
+
+Three checks, with a verdict by the `/v1/preflight` rule:
+
+| Check | Method | Result |
+|---|---|---|
+| `legal_entity` | definitive | fail if the entity is inactive or its LEI annulled; warn if the LEI lapsed, retired, merged or is otherwise not issued (with the successor LEI when GLEIF gives one) |
+| `ownership` | heuristic | warn if an owner is withheld (`NON_PUBLIC` and the other non-disclosure reasons), nothing is reported, or a parent or the relationship is no longer active; a top entity with no controlling owner passes |
+| `sanctions_owner` | definitive / heuristic | The entity's and each distinct parent's legal name on the U.S. Consolidated Screening List: an exact match fails, a similar name warns; `not_available` without `TRADE_GOV_SUBSCRIPTION_KEY` |
+
+`/v1/preflight` takes `lei` as a subject too and runs the same three checks; an LEI that GLEIF does not know is a
+definitive fail there (a 404 on `/v1/ownership`). GLEIF parents are the accounting-consolidation parents the entity
+reports, not beneficial owners, and GLEIF never names people. Answers are cached 6 hours (GLEIF publishes three times
+a day); `source.content_hash` is the sha256 of every record the lookup read. OpenSanctions ownership data is not
+used: its licence (CC BY-NC) does not allow this service's use without a paid licence.
+
+1.11.0 also moves every answer's `verified` block to `pocket-agentic-envelope/3`: each evidence item says what kind of
+authority published it, and `findings` lists the headline (citing every source read) and each check that did not
+pass (fail high, warn medium, unknown low materiality, citing the source that check read).
 
 ## Action preflight (`POST /v1/action-preflight`, 1.8.0; USDC exception 1.8.1; mandate 1.9.0; on-chain mandate and treasury context 1.10.0)
 

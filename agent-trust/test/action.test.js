@@ -130,7 +130,7 @@ test("signing: signed package verifies offline; tampering is caught; verified po
   assert.ok(v.subject.links.some((l) => l.rel === "recipient") && v.subject.links.some((l) => l.rel === "token"));
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
   const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v3.schema.json"), "utf8"));
   assert.deepEqual(validate(schema, v), []);
   assert.ok(!JSON.stringify(signer.publicInfo()).includes("PRIVATE"), "the private key is never returned");
 });

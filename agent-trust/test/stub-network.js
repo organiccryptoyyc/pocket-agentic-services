@@ -23,9 +23,79 @@ function jsonResponse(obj, status = 200) {
   return { ok: status >= 200 && status < 300, status, text: async () => text };
 }
 
+// GLEIF (1.11.0): shapes copied from live api.gleif.org answers of 2026-12-06 (Google Ireland Limited and its
+// parents; Sikorsky Aircraft Corporation's lapsed record and reporting exceptions), with synthetic LEIs.
+const GLEIF_PUBLISHED = "2026-12-06T16:00:00Z";
+const L = { sub: "TESTSUBSIDIARY000106", direct: "TESTDIRECTPARENT0175", ultimate: "TESTULTIMATEPAR00119", opaque: "TESTOPAQUEHOLD000111", sancParent: "TESTSANCTIONEDP00142", sancSub: "TESTSANCTIONSUB00119" };
+function gleifRecord(lei, name, { country = "US", jurisdiction = "US-DE", regStatus = "ISSUED", entityStatus = "ACTIVE", direct = null, ultimate = null, children = false } = {}) {
+  const base = `https://api.gleif.org/api/v1/lei-records/${lei}`;
+  const parentLinks = (kind, v) => (v === "parent" ? { "relationship-record": `${base}/${kind}-parent-relationship`, "lei-record": `${base}/${kind}-parent` } : v ? { "reporting-exception": `${base}/${kind}-parent-reporting-exception` } : {});
+  return {
+    type: "lei-records", id: lei,
+    attributes: {
+      lei,
+      entity: {
+        legalName: { name, language: "en" }, otherNames: [],
+        legalAddress: { city: "WILMINGTON", region: jurisdiction, country, postalCode: "19808" },
+        headquartersAddress: { city: "SPRINGFIELD", region: jurisdiction, country },
+        registeredAt: { id: "RA000602", other: null }, registeredAs: "1234567", jurisdiction, category: "GENERAL",
+        legalForm: { id: "XTIQ", other: null }, status: entityStatus, expiration: { date: null, reason: null },
+        successorEntity: { lei: null, name: null }, successorEntities: [], creationDate: "2002-05-16T12:00:00Z",
+      },
+      registration: { initialRegistrationDate: "2013-03-26T10:35:00Z", lastUpdateDate: "2026-06-12T19:38:32Z", status: regStatus, nextRenewalDate: regStatus === "LAPSED" ? "2016-03-11T21:20:00Z" : "2027-05-31T00:00:00Z", managingLou: "5493001KJTIIGC8Y1R12", corroborationLevel: "FULLY_CORROBORATED" },
+    },
+    relationships: {
+      "direct-parent": { links: parentLinks("direct", direct) },
+      "ultimate-parent": { links: parentLinks("ultimate", ultimate) },
+      ...(children ? { "direct-children": { links: { related: `${base}/direct-children` } }, "ultimate-children": { links: { related: `${base}/ultimate-children` } } } : {}),
+    },
+  };
+}
+const GLEIF = {
+  [L.sub]: gleifRecord(L.sub, "TEST SUBSIDIARY LIMITED", { country: "IE", jurisdiction: "IE", direct: "parent", ultimate: "parent" }),
+  [L.direct]: gleifRecord(L.direct, "TEST DIRECT PARENT LLC", { direct: "parent", ultimate: "parent", children: true }),
+  [L.ultimate]: gleifRecord(L.ultimate, "TEST ULTIMATE PARENT INC.", { direct: "NO_KNOWN_PERSON", ultimate: "NO_KNOWN_PERSON", children: true }),
+  [L.opaque]: gleifRecord(L.opaque, "TEST OPAQUE HOLDINGS LTD", { regStatus: "LAPSED", direct: "NON_PUBLIC", ultimate: "NON_PUBLIC" }),
+  [L.sancParent]: gleifRecord(L.sancParent, "SANCTIONED TEST ENTITY", { direct: "NATURAL_PERSONS", ultimate: "NATURAL_PERSONS" }),
+  [L.sancSub]: gleifRecord(L.sancSub, "TEST TRADING CO", { direct: "parent", ultimate: "parent" }),
+};
+const GLEIF_PARENTS = { [L.sub]: [L.direct, L.ultimate], [L.direct]: [L.ultimate, L.ultimate], [L.sancSub]: [L.sancParent, L.sancParent] };
+function gleifAnswer(u) {
+  const env = (data, extra = {}) => jsonResponse({ meta: { goldenCopy: { publishDate: GLEIF_PUBLISHED }, ...extra }, data });
+  const p = u.pathname.replace(/^\/api\/v1/, "");
+  if (p === "/lei-records") {
+    const exact = u.searchParams.get("filter[entity.legalName]");
+    const loose = u.searchParams.get("filter[fulltext]");
+    const q = String(exact || loose || "").toLowerCase();
+    const hits = Object.values(GLEIF).filter((r) => r.attributes.entity.legalName.name.toLowerCase().includes(q.replace(/ limited$/, "")));
+    return env(hits, { pagination: { currentPage: 1, perPage: 10, total: hits.length, lastPage: 1 } });
+  }
+  const m = p.match(/^\/lei-records\/([A-Z0-9]{20})(?:\/([a-z-]+))?$/);
+  if (!m || !GLEIF[m[1]]) return jsonResponse({ errors: [{ status: "404", title: "Not Found" }] }, 404);
+  const [, lei, rel] = m;
+  const rec = GLEIF[lei];
+  if (!rel) return env(rec);
+  const kind = rel.startsWith("direct") ? "direct" : "ultimate";
+  const parentLei = (GLEIF_PARENTS[lei] || [])[kind === "direct" ? 0 : 1];
+  if (rel.endsWith("-parent")) return parentLei ? env(GLEIF[parentLei]) : jsonResponse({ errors: [{ status: "404", title: "Resource not found" }] }, 404);
+  if (rel.endsWith("-parent-relationship")) {
+    return parentLei ? env({ type: "relationship-records", id: `${lei}|${kind}`, attributes: { relationship: { startNode: { id: lei, type: "LEI" }, endNode: { id: parentLei, type: "LEI" }, type: kind === "direct" ? "IS_DIRECTLY_CONSOLIDATED_BY" : "IS_ULTIMATELY_CONSOLIDATED_BY", status: "ACTIVE", periods: [{ startDate: "2004-05-11T00:00:00Z", type: "RELATIONSHIP_PERIOD" }] }, registration: { status: "PUBLISHED", corroborationLevel: "ENTITY_SUPPLIED_ONLY" } } }) : jsonResponse({ errors: [{ status: "404" }] }, 404);
+  }
+  if (rel.endsWith("-parent-reporting-exception")) {
+    const reason = Object.keys(rec.relationships[`${kind}-parent`].links).length ? (rec === GLEIF[L.opaque] ? "NON_PUBLIC" : rec === GLEIF[L.sancParent] ? "NATURAL_PERSONS" : "NO_KNOWN_PERSON") : null;
+    return reason ? env({ type: "reporting-exceptions", id: `${lei}|${kind}`, attributes: { lei, category: `${kind.toUpperCase()}_ACCOUNTING_CONSOLIDATION_PARENT`, reason } }) : jsonResponse({ errors: [{ status: "404" }] }, 404);
+  }
+  if (rel.endsWith("-children")) return env([], { pagination: { currentPage: 1, perPage: 1, total: kind === "direct" ? 4 : 12, lastPage: 12 } });
+  return jsonResponse({ errors: [{ status: "404" }] }, 404);
+}
+
 global.fetch = async function stubFetch(url, init) {
   const u = new URL(url);
   if (process.env.SIMULATED_UPSTREAM_FAILURE === "1") throw new Error("stub: simulated network failure");
+  if (u.hostname === "api.gleif.org") {
+    if (process.env.GLEIF_DOWN === "1") return { ok: false, status: 503, text: async () => "{}" };
+    return gleifAnswer(u);
+  }
 
   // IANA's RDAP bootstrap: .co has no RDAP service (live, 2026-11-23); "nordap" is never listed.
   if (u.hostname === "data.iana.org") {
@@ -56,7 +126,7 @@ global.fetch = async function stubFetch(url, init) {
     if (!key) return jsonResponse({ statusCode: 401, message: "Access denied due to missing subscription key." }, 401);
     const q = u.searchParams.get("name") || "";
     if (!q) return jsonResponse({ statusCode: 400, message: "One of the following parameters is required: name, sources, countries, address, full_address." }, 400);
-    if (q.toLowerCase().includes("sanctioned-test-entity")) {
+    if (q.toLowerCase().includes("sanctioned-test-entity") || q.toLowerCase().includes("sanctioned test entity")) {
       return jsonResponse({ total: 1, results: [{ name: "Sanctioned Test Entity", type: "Entity", programs: ["SDN"], source: "Specially Designated Nationals (SDN) - Treasury Department" }] });
     }
     return jsonResponse({ total: 0, results: [] });
