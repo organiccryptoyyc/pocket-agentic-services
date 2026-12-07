@@ -46,6 +46,15 @@ URL, the source's own fields and an `evidence_hash`; `packet_hash` covers every 
 empty source is reported, never dropped. The bundle's `evidence_packet` block lists the entities and which hub
 sources apply to each; the route reads only the hub's `/v1/events` and `/v1/sources` (code: `lib/evidence.js`).
 
+`POST /v1/changes {entity_id, since, until?, limit?}` (company 0.15.0, public-sector 0.12.0; Batch 2.4) says what
+changed about one entity since a date (`since` also takes `7d`, `30d`, `90d`, `365d`): series that got a new period,
+with the newest value against the value before the window and how many periods arrived; values their source revised;
+dated events in the window (`reported_late` when older than `since` but new to the hub); on the company bundle, federal
+award notices naming the company and service answers about it that changed (which fields, old and new values). The
+public-sector bundle answers for its own topics, and for any company the registry knows with the awards naming it.
+`summary.changed` is false when nothing did. The bundle's `changes` block sets the scope; the route reads only the
+hub's `POST /v1/changes`. It is in the OpenAPI and portal files, and joins the on-chain card at the next registration.
+
 ## How a brief is scored (`pmic-vertical/1.0`)
 
 1. **Inputs.** Each input is a hub series with its own 0-100 composite (see `pmic/docs/SCORING.md`).

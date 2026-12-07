@@ -13,6 +13,7 @@
 //   POST /v1/catalog   {entity_id?, q?, ...}
 //   POST /v1/events    {entity_id?, event_type?, severity?, since?, limit?}   (company and pharma bundles)
 //   POST /v1/evidence-packet {entity_id, from?, to?, kinds?, q?, max_items?, cursor?}  (company, pharma, public-sector)
+//   POST /v1/changes   {entity_id, since, until?, limit?}   what changed since a date (company, public-sector)
 //   POST /v1/inflation/adjust {amount, from: "YYYY-MM", to?: "YYYY-MM"}     (macro bundle)
 //   POST /v1/tools/address {address}; POST /v1/tools/units {amount, from, to}  (crypto bundle)
 //   GET  /v1/version, /v1/health, /healthz
@@ -563,6 +564,46 @@ if (PACK.evidence_packet) {
     // Only the default packet (last 365 days, first page, no filters) is a comparable snapshot.
     if (!["from", "to", "kinds", "q", "cursor", "max_items"].some((k) => b[k] !== undefined)) snapshot("evidence-packet:default", input.entity, final);
     return final;
+  });
+}
+if (PACK.changes) {
+  // Batch 2.4 (2026-12-07): what changed about one entity since a date (hub POST /v1/changes, lib/changes.js there).
+  // The bundle's `changes` block sets the scope: which hub sources count, and whether award notices naming the company
+  // and changed service answers are included. `since` takes a date or time, or 7d/30d/90d/365d back from now.
+  const CH = PACK.changes;
+  const FIELDS = ["entity_id", "since", "until", "limit"];
+  routes.set("POST /v1/changes", async (raw, req) => {
+    const b = obj(raw);
+    const unknown = Object.keys(b).filter((k) => !FIELDS.includes(k));
+    if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/changes takes ${FIELDS.join(", ")}`);
+    if (b.since === undefined || b.since === null || b.since === "") throw new ClientError(400, "invalid_input", "field 'since' is required: a date (YYYY-MM-DD), a time (RFC 3339), or 7d, 30d, 90d or 365d", { field: "since", valid: HORIZONS });
+    const since = HORIZONS.includes(b.since) ? new Date(Date.now() - Number(b.since.replace("d", "")) * DAY).toISOString() : b.since;
+    // Own entities first (this pack's ids and topics), then, where the bundle allows it, any company in the registry.
+    const own = [...new Set([...(PACK.entities || []), ...(CH.entities || [])])];
+    let r = await resolveId(b.entity_id, own).catch((e) => {
+      if (CH.registry_companies && e instanceof ClientError && e.code === "entity_not_covered") return null;
+      throw e;
+    });
+    let scope = CH;
+    if (!r && CH.registry_companies && typeof b.entity_id === "string" && b.entity_id.trim()) {
+      const res = await hub("/v1/resolve", { ids: [b.entity_id.trim()] }).catch(() => null);
+      const hit = res && res.resolved && res.resolved[0];
+      const info = hit ? await entityInfo(hit.entity_id).catch(() => null) : null;
+      if (info && info.ticker) {
+        r = { id: hit.entity_id, resolution: { input: hit.input, entity_id: hit.entity_id, matched_on: hit.matched_on } };
+        scope = CH.registry_companies;
+      }
+    }
+    if (!r) throw new ClientError(400, "unknown_entity", `field 'entity_id' must be one of: ${own.join(", ")}${CH.registry_companies ? ", or any company the registry knows (LEI, CIK, ticker or name)" : " (or an LEI, CIK, CUSIP, ISIN or name of one)"}`, { field: "entity_id", valid: own });
+    req.usageTag = `entity=${r.id}`;
+    const info = await entityInfo(r.id).catch(() => null);
+    const res = await hub("/v1/changes", {
+      entity_id: r.id, since, ...(b.until !== undefined ? { until: b.until } : {}), ...(b.limit !== undefined ? { limit: b.limit } : {}),
+      ...(scope.source_ids ? { source_ids: scope.source_ids } : {}), awards: !!scope.awards, answers: scope.answers !== false,
+    });
+    const { entity_resolution, ...rest } = res;
+    const out = wrap(withResolution(rest, r.resolution));
+    return withVerified(out, VF.forChanges, { entityId: info && info.ticker ? r.id : null });
   });
 }
 if ((PACK.extra_routes || []).includes("token_risk")) {

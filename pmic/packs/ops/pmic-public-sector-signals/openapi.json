@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Public Sector Signals",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "description": "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS) and nonprofit finances (IRS Form 990). Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input."
   },
   "servers": [
@@ -500,6 +500,67 @@
                 },
                 "required": [
                   "entity_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes": {
+      "post": {
+        "summary": "What changed about one entity since a date, each line from a row the hub holds: series that got a new period (newest value against the value before the window, and how many periods arrived), values the source revised, dated events in the window (reported_late when older than 'since' but new to the hub), federal contract awards and award notices naming the company (matched on UEI or exact name). summary.changed is false when nothing did. Window up to 400 days; each section up to 'limit' lines.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity_id": {
+                    "type": "string",
+                    "description": "One of us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered. Or any company the registry knows (LEI, CIK, ticker or name): its federal awards."
+                  },
+                  "since": {
+                    "type": "string",
+                    "description": "Date (YYYY-MM-DD), time (RFC 3339), or 7d, 30d, 90d or 365d back from now."
+                  },
+                  "until": {
+                    "type": "string",
+                    "description": "Default: now."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500,
+                    "description": "Lines per section; default 100."
+                  }
+                },
+                "required": [
+                  "entity_id",
+                  "since"
                 ]
               }
             }

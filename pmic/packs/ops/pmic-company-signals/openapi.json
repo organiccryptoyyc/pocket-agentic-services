@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Company Fundamentals and Filing Risk",
-    "version": "0.14.0",
+    "version": "0.15.0",
     "description": "Scored company briefs from SEC EDGAR for 26 large US companies (Apple, Microsoft, Nvidia, Amazon, Walmart, JPMorgan, Bank of America, Exxon, Pfizer, Lilly, J&J, UnitedHealth, Netflix, Disney, and the federal contractors Lockheed Martin, RTX, General Dynamics, Boeing, Northrop Grumman, Huntington Ingalls, McKesson, Cencora, Humana, Booz Allen Hamilton, SAIC and CACI): fundamentals, filing risk (8-K items, 13D, Form 4), insider activity, balance sheet strength, a peer ranking, earnings quality, shareholder returns (buybacks and dividends), interest coverage, the investment cycle (capex), settlement fails (SEC fails-to-deliver) and institutional ownership (13F). Every input carries its SEC citation."
   },
   "servers": [
@@ -548,6 +548,67 @@
                 },
                 "required": [
                   "entity_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes": {
+      "post": {
+        "summary": "What changed about one entity since a date, each line from a row the hub holds: series that got a new period (newest value against the value before the window, and how many periods arrived), values the source revised, dated events in the window (reported_late when older than 'since' but new to the hub), federal contract awards and award notices naming the company (matched on UEI or exact name), and service answers about the entity that changed (which fields, old and new values). summary.changed is false when nothing did. Window up to 400 days; each section up to 'limit' lines.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity_id": {
+                    "type": "string",
+                    "description": "One of aapl, msft, nvda, amzn, wmt, jpm, bac, xom, pfe, lly, jnj, unh, nflx, dis, lmt, rtx, gd, ba, noc, hii, mck, cor, hum, bah, saic, caci (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
+                  },
+                  "since": {
+                    "type": "string",
+                    "description": "Date (YYYY-MM-DD), time (RFC 3339), or 7d, 30d, 90d or 365d back from now."
+                  },
+                  "until": {
+                    "type": "string",
+                    "description": "Default: now."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500,
+                    "description": "Lines per section; default 100."
+                  }
+                },
+                "required": [
+                  "entity_id",
+                  "since"
                 ]
               }
             }

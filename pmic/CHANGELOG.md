@@ -12,6 +12,27 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Change detection; company pack 0.15.0, public-sector pack 0.12.0 (2026-12-07)
+
+Batch 2.4 of the vertical build-out plan: "what changed since?" for one entity, from what the hub already keeps.
+
+- **Hub `POST /v1/changes`** (`lib/changes.js`) for one entity and a window of up to 400 days:
+  - `data_changes`: each series that got a new period, by when the value first arrived (`fetch_time`), with the newest
+    value, the value before the window, `change_pct` and `new_periods`; `period_before_window` marks a backfilled
+    period older than `since`.
+  - `revisions`: values the source changed inside the window (`observation_revisions`), old and new.
+  - `events`: event time in the window, or first fetched in it (`reported_late`).
+  - `awards` (`awards: true`): USAspending and SAM.gov award events naming the entity, matched on UEI when the
+    registry has one, else on the exact name or legal name with suffixes dropped (a subsidiary under another name is
+    not included, and the answer says so).
+  - `answer_changes`: snapshot-history rows (Batch 1.2) that changed in the window, with the changed fields (up to 25
+    paths, old and new values); the first recording is never a change, and history starting after `since` is noted.
+- **Packs**: `POST /v1/changes {entity_id, since, until?, limit?}` on the company bundle (its four sources, awards,
+  answers) and the public-sector bundle (its topics; any registry company's awards). `since` also takes 7d/30d/90d/365d.
+  Envelope v3 with findings for high and medium events, awards and revisions.
+- **Listings**: the route is in the OpenAPI and portal files; the cards are unchanged (`CARD_PENDING_ROUTES` in
+  `build-listings.js`) until the next registration. 163/163 tests.
+
 ## Company coverage: 26 companies; company pack 0.14.0 (2026-12-06)
 
 Batch 2.2 of the vertical build-out plan: the Company pack grows past 14 companies, starting with the suppliers found
