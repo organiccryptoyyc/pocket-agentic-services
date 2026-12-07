@@ -9,6 +9,8 @@ const http = require("http");
 process.env.PORT = "0";
 process.env.TRADE_GOV_SUBSCRIPTION_KEY = process.env.TRADE_GOV_SUBSCRIPTION_KEY || "smoke-test-key";
 process.env.BP_LOOKUP_URL = "http://bp-lookup.test:8091";
+process.env.PMIC_HUB_URL = "http://pmic-hub.test:8080";
+process.env.PMIC_API_TOKEN = "smoke-hub-token";
 process.env.PREFLIGHT_BUDGET_MS = "3000";
 
 const originalListen = http.Server.prototype.listen;
@@ -300,6 +302,18 @@ async function main() {
   const ownMissing = await req("/v1/ownership", { lei: "TESTNOTKNOWNLEI00104" });
   assert.strictEqual(ownMissing.status, 404);
   assert.strictEqual(ownMissing.body.error.code, "not_found");
+  // 1.11.1: resolved answers go to the hub's snapshot history without the fields that move on every call.
+  await new Promise((r) => setTimeout(r, 20));
+  const snaps = global.__hubSnapshots || [];
+  const subSnap = snaps.find((x) => x.body.entity_id === SUB);
+  assert.ok(subSnap, "ownership answer recorded in the hub");
+  assert.strictEqual(subSnap.auth, "Bearer smoke-hub-token");
+  assert.strictEqual(subSnap.body.service_id, "agent-trust");
+  assert.strictEqual(subSnap.body.kind, "ownership");
+  for (const k of ["fetched_at", "cache", "query", "matched_by"]) assert.ok(!(k in subSnap.body.payload), k);
+  assert.ok(!("golden_copy_published" in subSnap.body.payload.source));
+  assert.strictEqual(subSnap.body.payload.verdict, "pass");
+  assert.ok(!snaps.some((x) => x.body.entity_id === "TESTNOTKNOWNLEI00104"), "a lookup that failed is not recorded");
   const pfLei = await req("/v1/preflight", { lei: SUB });
   assert.strictEqual(pfLei.status, 200, JSON.stringify(pfLei.body));
   assert.strictEqual(pfLei.body.verdict, "pass");

@@ -287,6 +287,43 @@ function forEvidencePacket(out, ctx, nowMs = Date.now()) {
   });
 }
 
+// changes (Batch 2.4): about the company when the entity is one, else the pack's topic for that entity. Evidence: each
+// cited row (new value, revised value, event, award); findings: events and awards by severity, then revisions.
+function forChanges(out, ctx, nowMs = Date.now()) {
+  const e = out.entity || {};
+  const subject = ctx.entity && ctx.entity.ticker
+    ? companySubject(ctx.entity, ctx.cik)
+    : { ...topicSubject(ctx.pack, `changes-${e.entity_id}`, `${e.name || e.entity_id} changes`, null), identifiers: { pack: ctx.pack.service_id, pmic_entity_id: e.entity_id } };
+  const ev = [];
+  const seen = new Set();
+  const add = (x) => { if (x.url && !seen.has(x.source_ref)) { seen.add(x.source_ref); ev.push(x); } };
+  const src = (id) => ctx.sources.get(id) || {};
+  for (const d of out.data_changes || []) add({ source_ref: d.latest.source_url, title: `${d.label}: ${d.latest.period || d.latest.observation_time}`, source_id: d.source_id, url: d.latest.source_url, retrieved_at: d.latest.fetched_at, observation_time: d.latest.observation_time });
+  for (const r of out.revisions || []) add({ source_ref: r.source_url, title: `${r.label}: ${r.period || r.observation_time} revised`, source_id: r.source_id, url: r.source_url, retrieved_at: r.revised_at, observation_time: r.observation_time });
+  for (const x of [...(out.events || []), ...(out.awards || [])]) add({ source_ref: x.source_url, title: x.title || x.event_type, source_id: x.source_id, url: x.source_url, retrieved_at: x.fetch_time, observation_time: x.event_time });
+  const s = out.summary || {};
+  const parts = [`${s.data_changes || 0} new data`, `${s.revisions || 0} revised`, `${s.events || 0} events`, ...(s.awards !== undefined ? [`${s.awards} awards`] : []), ...(s.answer_changes !== undefined ? [`${s.answer_changes} changed answers`] : [])];
+  const findings = [
+    ...eventFindings([...(out.events || []), ...(out.awards || [])].map((x, i) => ({ severity: x.severity, ref: x.source_url, title: x.title || x.event_type, field: i < (out.events || []).length ? `events[${i}]` : `awards[${i - (out.events || []).length}]` })), "change"),
+    ...(out.revisions || []).filter((r) => r.source_url).slice(0, 5).map((r, i) => ({ finding_id: `revision:${r.series_id}:${r.observation_time}`, statement: `${r.label} for ${r.period || r.observation_time} revised from ${r.previous_value} to ${r.value}${r.change_pct === null ? "" : ` (${r.change_pct}%)`}`, field: `revisions[${i}]`, materiality: "medium", confidence: null, evidence_refs: [r.source_url], sources_expected: 1 })),
+  ].slice(0, MAX_FINDINGS);
+  const gaps = (out.notes || []).filter((n) => /shown|not visible|not included/.test(n)).map((n, i) => C.gap(`changes:${i}`, n, "some changes in the window may be missing from this answer"));
+  return C.build({
+    service: ctx.pack.service_id, version: ctx.version, route: "/v1/changes", nowMs,
+    ...v2(ctx, "/v1/changes", null, "What changed about one entity in one window: new periods, revised values, dated events, awards and changed service answers, each from a row the hub holds.", [FACTS, "A change is reported when the hub first held it; a source that publishes late moves its change later, never earlier."]),
+    subject, as_of: out.window ? out.window.until : null,
+    assessment: C.notScored(`${parts.join(", ")}${out.window ? ` since ${out.window.since.slice(0, 10)}` : ""}`),
+    evidence: ev.map((x) => {
+      const so = src(x.source_id);
+      return C.evidence({ source_ref: x.source_ref, title: x.title, publisher: so.name || x.source_id, url: x.url, retrieved_at: x.retrieved_at, observation_time: x.observation_time, source_tier: so.tier ?? null, rights_status: rights(so.tier),
+        authority_type: AUTHORITY[x.source_id] || null, published_at: null, content_hash: null });
+    }),
+    findings,
+    gaps,
+    moreRoute: "/v1/changes",
+  });
+}
+
 // token risk: one token is about that token (asset:caip19), several about the pack's token-risk topic; one evidence
 // item per covered token (its on-chain reads at the stated block); a gap per token that was not covered or had gaps.
 const CHAIN_IDS = { ethereum: 1, arbitrum: 42161, base: 8453, optimism: 10, polygon: 137 };
@@ -317,4 +354,4 @@ function forTokenRisk(out, ctx, nowMs = Date.now()) {
   });
 }
 
-module.exports = { forBrief, forOverview, forEvents, forAddress, forEvidencePacket, forTokenRisk, packTopic, AUTHORITY };
+module.exports = { forBrief, forOverview, forEvents, forAddress, forEvidencePacket, forTokenRisk, forChanges, packTopic, AUTHORITY };

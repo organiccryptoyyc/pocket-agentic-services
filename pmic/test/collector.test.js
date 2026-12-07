@@ -99,7 +99,10 @@ test("SEC: framed facts only, concept fallback, ratios, filing events with 8-K s
   // The duplicated comparative (val + 999, no frame) must never be stored.
   const rev = db.prepare("SELECT metric_value, period, source_url FROM observations WHERE series_id = 'sec:AAPL:revenue_q' ORDER BY observation_time").all();
   assert.ok(rev.length >= 8);
-  assert.ok(rev.every((r) => /^CY\d{4}Q[1-3]$/.test(r.period)));
+  assert.ok(rev.every((r) => /^CY\d{4}Q[1-4]$/.test(r.period)));
+  // Q4 has no SEC frame here; since 2026-12-07 it comes from the unframed three-month fact, never the comparative.
+  assert.ok(rev.some((r) => /Q4$/.test(r.period)));
+  assert.ok(rev.every((r) => !/9\/$/.test(r.source_url)));
   assert.ok(rev.every((r) => r.source_url.startsWith("https://www.sec.gov/Archives/edgar/data/320193/")));
   const fy = db.prepare("SELECT period FROM observations WHERE series_id = 'sec:AAPL:revenue_fy'").all();
   assert.ok(fy.length >= 2 && fy.every((r) => /^CY\d{4}$/.test(r.period)));

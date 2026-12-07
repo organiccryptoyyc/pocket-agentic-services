@@ -177,6 +177,13 @@ global.fetch = async function stubFetch(url, init) {
 <sdnEntry><uid>5</uid><firstName>Plain</firstName><lastName>PERSON</lastName><sdnType>Individual</sdnType></sdnEntry></sdnList>`;
     return { ok: true, status: 200, text: async () => xml };
   }
+  // 1.11.1: the PMIC hub's snapshot route. Records what was sent; LEIs outside the "registry" get the hub's 400.
+  if (u.hostname === "pmic-hub.test" && u.pathname === "/v1/snapshots/record") {
+    const body = JSON.parse(init.body);
+    (global.__hubSnapshots = global.__hubSnapshots || []).push({ auth: init.headers.Authorization, body });
+    if (body.entity_id !== L.sub) return jsonResponse({ error: { code: "unknown_identifier", message: "not in the registry" } }, 400);
+    return jsonResponse({ service: "pmic-hub", stored: "new", entity_id: "test-sub" });
+  }
   if (u.hostname === "bp-lookup.test") {
     // brand-protection's internal lookup: one watched brand (uniswap.org) and its findings.
     const d = u.searchParams.get("domain");

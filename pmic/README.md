@@ -111,6 +111,7 @@ constants: [`docs/SCORING.md`](docs/SCORING.md).
 | `POST /v1/explain` | `{series_id, horizon}` | "Why": score then vs now, largest steps, events in the window |
 | `POST /v1/events` | `{entity_id?, event_type?, severity?, industry?, since?}` | Filings, recalls, approvals |
 | `POST /v1/entities` | `{entity_type?, industry?, geography?}` | Entities |
+| `POST /v1/changes` | `{entity_id, since, until?, source_ids?, awards?, answers?, limit?}` | What changed about one entity in a window of up to 400 days: series with a new period (newest value against the one before the window), revised values, events (late arrivals flagged), award notices naming it (`awards: true`) and changed service answers from the snapshot history (`lib/changes.js`, Batch 2.4) |
 | `POST /v1/sources` | `{}` | Per-source health, success rate, open alerts, collector status |
 | `POST /v1/alerts` | `{open_only?, source_id?}` | QC and fetch alerts |
 | `GET /v1/health`, `/v1/version` | | Probes |

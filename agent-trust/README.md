@@ -119,6 +119,12 @@ reports, not beneficial owners, and GLEIF never names people. Answers are cached
 a day); `source.content_hash` is the sha256 of every record the lookup read. OpenSanctions ownership data is not
 used: its licence (CC BY-NC) does not allow this service's use without a paid licence.
 
+**History (1.11.1).** With `PMIC_HUB_URL` and `PMIC_API_TOKEN` set, each resolved answer is also sent to the PMIC hub's
+entity snapshot history (`POST /v1/snapshots/record`, kind `ownership`). The hub stores a new row only when the answer
+changed (fetch time, cache state and GLEIF's publication time are left out), so a new parent, status or screening
+result is on record with when it was first seen; read it back with the hub's `POST /v1/history`. Only entities in the
+hub's registry are kept; other LEIs are refused there and ignored here. It never delays or changes the answer.
+
 1.11.0 also moves every answer's `verified` block to `pocket-agentic-envelope/3`: each evidence item says what kind of
 authority published it, and `findings` lists the headline (citing every source read) and each check that did not
 pass (fail high, warn medium, unknown low materiality, citing the source that check read).

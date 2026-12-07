@@ -977,3 +977,44 @@ test("errors carry machine-readable hints and a working example", async () => {
   assert.equal(ev.status, 400);
   assert.ok(ev.json.error.example.entity_id);
 });
+
+// Batch 2.4 (2026-12-07): POST /v1/changes on the company and public-sector bundles, through a real hub.
+test("changes: what changed since a date, scoped by the bundle, with a valid v3 block", async () => {
+  const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
+  const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v3.schema.json"), "utf8"));
+  // The stub hub was filled on 2026-10-04, so a 365-day window holds every value as newly arrived.
+  const c = await call("pmic-company-signals", "POST", "/v1/changes", { entity_id: "0000320193", since: "365d" });
+  assert.equal(c.status, 200, JSON.stringify(c.json));
+  assert.equal(c.json.entity.entity_id, "aapl");
+  assert.equal(c.json.entity_resolution.matched_on, "cik");
+  assert.equal(c.json.summary.changed, true);
+  assert.ok(c.json.data_changes.length > 0 && c.json.data_changes.every((d) => ["sec", "wikimedia", "secftd", "sec13f"].includes(d.source_id)), "only the bundle's sources");
+  assert.ok(c.json.data_changes.every((d) => d.new_periods >= 1 && d.latest && "change_pct" in d));
+  assert.ok(c.json.events.length > 0 && c.json.events.every((e) => e.source_id === "sec"));
+  assert.ok(Array.isArray(c.json.awards), "awards naming the company are included");
+  assert.ok(Array.isArray(c.json.answer_changes));
+  assert.deepEqual(validate(schema, c.json.verified), [], "company changes envelope");
+  assert.equal(c.json.verified.route, "/v1/changes");
+  assert.equal(c.json.verified.subject.id, "company:sec-cik:0000320193");
+  // A window with nothing in it.
+  const none = (await call("pmic-company-signals", "POST", "/v1/changes", { entity_id: "aapl", since: "2026-11-01", until: "2026-11-02" })).json;
+  assert.equal(none.summary.changed, false);
+  // Input errors are 400s with the reason.
+  assert.equal((await call("pmic-company-signals", "POST", "/v1/changes", { entity_id: "aapl" })).status, 400);
+  assert.equal((await call("pmic-company-signals", "POST", "/v1/changes", { entity_id: "aapl", since: "30d", horizon: "7d" })).status, 400);
+  assert.equal((await call("pmic-company-signals", "POST", "/v1/changes", { entity_id: "us-procurement", since: "30d" })).status, 400);
+  // Public sector: one of its topics, or any registry company's awards.
+  const ps = await call("pmic-public-sector-signals", "POST", "/v1/changes", { entity_id: "us-procurement", since: "365d" });
+  assert.equal(ps.status, 200, JSON.stringify(ps.json));
+  assert.ok(ps.json.events.length > 0 && ps.json.events.every((e) => ["usaspending", "sam"].includes(e.source_id)));
+  assert.ok(!("answer_changes" in ps.json), "public sector does not sell other services' answers");
+  assert.deepEqual(validate(schema, ps.json.verified), [], "public-sector changes envelope");
+  const co = await call("pmic-public-sector-signals", "POST", "/v1/changes", { entity_id: "LMT", since: "365d" });
+  assert.equal(co.status, 200, JSON.stringify(co.json));
+  assert.equal(co.json.entity.entity_id, "lmt");
+  assert.deepEqual(co.json.data_changes, [], "a company's own SEC data is not in the public-sector scope");
+  assert.ok(Array.isArray(co.json.awards));
+  assert.deepEqual(validate(schema, co.json.verified), [], "public-sector company envelope");
+  assert.equal((await call("pmic-macro-signals", "POST", "/v1/changes", { entity_id: "us", since: "30d" })).status, 404, "only bundles with a changes block");
+});

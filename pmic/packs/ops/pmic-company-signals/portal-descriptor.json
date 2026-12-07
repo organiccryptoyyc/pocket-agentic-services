@@ -322,7 +322,8 @@
     "POST /v1/explain": "read",
     "POST /v1/catalog": "read",
     "POST /v1/events": "read",
-    "POST /v1/evidence-packet": "read"
+    "POST /v1/evidence-packet": "read",
+    "POST /v1/changes": "read"
   },
   "example": {
     "method": "POST",

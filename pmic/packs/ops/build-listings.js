@@ -121,10 +121,15 @@ function briefFor(b) {
 
 const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "peer_table";
 
-function routesOf(b) {
+// card: the on-chain card's list. Routes added since the last registration (Batch 2.4's /v1/changes) are served and
+// documented in the OpenAPI and portal files, but join the card only when the owner next re-registers it.
+const CARD_PENDING_ROUTES = new Set(["POST /v1/changes"]);
+function routesOf(b, { card = false } = {}) {
+  if (card) return routesOf(b).filter((r) => !CARD_PENDING_ROUTES.has(r));
   const r = ["POST /v1/verticals", "POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/signal", "POST /v1/explain", "POST /v1/catalog"];
   if (b.events_scope) r.push("POST /v1/events");
   if (b.evidence_packet) r.push("POST /v1/evidence-packet");
+  if (b.changes) r.push("POST /v1/changes");
   if ((b.extra_routes || []).includes("inflation_adjust")) r.push("POST /v1/inflation/adjust");
   if ((b.extra_routes || []).includes("crypto_tools")) r.push("POST /v1/tools/address", "POST /v1/tools/units");
   if ((b.extra_routes || []).includes("token_risk")) r.push("POST /v1/token-risk");
@@ -174,7 +179,7 @@ function card(b, updated = new Date().toISOString().slice(0, 10)) {
   return {
     schema: "pocket-service-card/v1",
     description: cardDescription(b),
-    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `${routesOf(b).join(", ")}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
+    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `${routesOf(b, { card: true }).join(", ")}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
     apis: [`${b.service_id}-briefs`],
     specs: [
       { kind: "openapi", api: `${b.service_id}-briefs`, url: `${RAW}/ops/${b.service_id}/openapi.json` },
@@ -321,6 +326,15 @@ function openapi(b) {
     paths["/v1/evidence-packet"] = { post: {
       summary: "Every dated, cited regulatory event for one entity in a window of up to 366 days, newest first, with per-source coverage (checked_ok, empty, stale, failed), an evidence_hash per item and a packet_hash. Titles and the source's own field values only.",
       requestBody: body({ entity_id: { type: "string", description: entityDesc(P.entities) }, from: { type: "string", format: "date", description: "Default: 365 days before 'to'." }, to: { type: "string", format: "date", description: "Default: today (UTC)." }, kinds: { type: "array", items: { type: "string" }, maxItems: 10, description: "Event kinds to keep, e.g. drug_recall; every packet lists kinds_found." }, q: { type: "string", maxLength: 80, description: "Word or phrase matched in titles and fields." }, max_items: { type: "integer", minimum: 1, maximum: 50 }, cursor: { type: "string", description: "next_cursor of the previous page." } }, ["entity_id"]),
+      responses: { 200: ok("Object"), 400: err },
+    } };
+  }
+  if (b.changes) {
+    const CH = b.changes;
+    const ents = [...new Set([...(b.entities || []), ...(CH.entities || [])])];
+    paths["/v1/changes"] = { post: {
+      summary: `What changed about one entity since a date, each line from a row the hub holds: series that got a new period (newest value against the value before the window, and how many periods arrived), values the source revised, dated events in the window (reported_late when older than 'since' but new to the hub)${CH.awards || (CH.registry_companies && CH.registry_companies.awards) ? ", federal contract awards and award notices naming the company (matched on UEI or exact name)" : ""}${CH.answers !== false ? ", and service answers about the entity that changed (which fields, old and new values)" : ""}. summary.changed is false when nothing did. Window up to 400 days; each section up to 'limit' lines.`,
+      requestBody: body({ entity_id: { type: "string", description: `${entityDesc(ents)}${CH.registry_companies ? " Or any company the registry knows (LEI, CIK, ticker or name): its federal awards." : ""}` }, since: { type: "string", description: "Date (YYYY-MM-DD), time (RFC 3339), or 7d, 30d, 90d or 365d back from now." }, until: { type: "string", description: "Default: now." }, limit: { type: "integer", minimum: 1, maximum: 500, description: "Lines per section; default 100." } }, ["entity_id", "since"]),
       responses: { 200: ok("Object"), 400: err },
     } };
   }
