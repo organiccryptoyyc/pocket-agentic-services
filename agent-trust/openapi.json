@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Agent Trust and Compliance API",
-    "version": "1.11.0",
+    "version": "1.11.1",
     "description": "agent-trust on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every check is a real live call (RDAP, DNS, a live TLS handshake, the U.S. Consolidated Screening List, the public Blockscout explorer, or Pocket Network's public RPC) made at request time. POST /v1/preflight runs every check that applies to one counterparty and returns one verdict. Since 1.8.0: POST /v1/action-preflight checks a proposed on-chain transaction against the agent's stated intent (decode, simulate, compare, screen) and returns a signed verdict; GET /v1/signing-key returns the public key. Since 1.9.0: an optional mandate (ERC-8196 field names) is checked rule by rule; the answer says inside or outside and why."
   },
   "servers": [
