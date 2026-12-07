@@ -63,7 +63,9 @@ const OUTPUT_PROPERTIES = {
 const ATTEST_LONG = "Each brief carries signed input attestations for the series it cites (Ed25519, verified by the service, passed through unchanged); they never change a score.";
 const ATTEST_SHORT = "Briefs carry signed input attestations (Ed25519) that never change a score.";
 const CARD_TEXT = {
-  "pmic-company-signals": { attestation_note: ATTEST_SHORT, minified: true },
+  // lead (Batch 2.2, 2026-12-06): the registered card names the first 14 companies; the bundle description lists
+  // all 26 for the OpenAPI and portal. The card follows at the next re-registration.
+  "pmic-company-signals": { attestation_note: ATTEST_SHORT, minified: true, questions: { "peer-ranking": "How does this company rank against the other 13 large US companies on growth, profitability and cash generation?" }, lead: "Scored company briefs from SEC EDGAR for 14 large US companies (Apple, Microsoft, Nvidia, Amazon, Walmart, JPMorgan, Bank of America, Exxon, Pfizer, Lilly, J&J, UnitedHealth, Netflix, Disney): fundamentals, filing risk (8-K items, 13D, Form 4), insider activity, balance sheet strength, a peer ranking, earnings quality, shareholder returns (buybacks and dividends), interest coverage, the investment cycle (capex), settlement fails (SEC fails-to-deliver) and institutional ownership (13F). Every input carries its SEC citation." },
   "pmic-crypto-signals": { attestation_note: ATTEST_LONG },
   "pmic-macro-signals": { attestation_note: ATTEST_LONG },
   "pmic-pharma-signals": { attestation_note: ATTEST_SHORT, lead: "Scored drug-market and company safety briefs from openFDA, FDA, NLM DailyMed and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations." },

@@ -19,6 +19,18 @@
     "jnj": {"lei": "549300G0CFPGEF6X2043", "lei_legal_name": "Johnson & Johnson", "registration": {"authority": "RA000625", "number": "5106301000", "jurisdiction": "US-NJ"}, "lei_check": "gleif_isin_matches_cusip"},
     "unh": {"lei": "549300GHBMY8T5GXDE41", "lei_legal_name": "UNITEDHEALTH GROUP INCORPORATED", "registration": {"authority": "RA000602", "number": "5777355", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
     "nflx": {"lei": "549300Y7VHGU0I7CE873", "lei_legal_name": "NETFLIX, INC.", "registration": {"authority": "RA000602", "number": "2790864", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
-    "dis": {"lei": "549300GZKULIZ0WOW665", "lei_legal_name": "THE WALT DISNEY COMPANY", "registration": {"authority": "RA000602", "number": "6931540", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"}
+    "dis": {"lei": "549300GZKULIZ0WOW665", "lei_legal_name": "THE WALT DISNEY COMPANY", "registration": {"authority": "RA000602", "number": "6931540", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "lmt": {"lei": "DPRBOZP0K5RM2YE8UU08", "lei_legal_name": "LOCKHEED MARTIN CORPORATION", "registration": {"authority": "RA000614", "number": "D03964756", "jurisdiction": "US-MD"}, "lei_check": "gleif_isin_matches_cusip"},
+    "rtx": {"lei": "I07WOS4YJ0N7YRFE7309", "lei_legal_name": "RTX CORPORATION", "registration": {"authority": "RA000602", "number": "334827", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "gd": {"lei": "9C1X8XOOTYY2FNYTVH06", "lei_legal_name": "GENERAL DYNAMICS CORPORATION", "registration": {"authority": "RA000602", "number": "453929", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "ba": {"lei": "RVHJWBXLJ1RFUBSY1F30", "lei_legal_name": "THE BOEING COMPANY", "registration": {"authority": "RA000602", "number": "334807", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "noc": {"lei": "RIMU48P07456QXSO0R61", "lei_legal_name": "NORTHROP GRUMMAN CORPORATION", "registration": {"authority": "RA000602", "number": "4856108", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "hii": {"lei": "5TZLZ6WJTBVJ0QWBG121", "lei_legal_name": "HUNTINGTON INGALLS INDUSTRIES, INC.", "registration": {"authority": "RA000602", "number": "4856090", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "mck": {"lei": "549300WZWOM80UCFSF54", "lei_legal_name": "MCKESSON CORPORATION", "registration": {"authority": "RA000602", "number": "2417015", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "cor": {"lei": "AI8GXW8LG5WK7E9UD086", "lei_legal_name": "CENCORA, INC.", "registration": {"authority": "RA000602", "number": "3368747", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "hum": {"lei": "529900YLDW34GJAO4J06", "lei_legal_name": "HUMANA INC.", "registration": {"authority": "RA000602", "number": "613712", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "bah": {"lei": "529900JPV47PIUWMA015", "lei_legal_name": "BOOZ ALLEN HAMILTON HOLDING CORPORATION", "registration": {"authority": "RA000602", "number": "4546052", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "saic": {"lei": "549300LZPNZIXQGZPZ48", "lei_legal_name": "SCIENCE APPLICATIONS INTERNATIONAL CORPORATION", "registration": {"authority": "RA000602", "number": "5271776", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"},
+    "caci": {"lei": "SYRPI2D1O9WRTS2WX210", "lei_legal_name": "CACI INTERNATIONAL INC.", "registration": {"authority": "RA000602", "number": "2072842", "jurisdiction": "US-DE"}, "lei_check": "gleif_isin_matches_cusip"}
   }
 }

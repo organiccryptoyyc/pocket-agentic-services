@@ -401,7 +401,7 @@
   },
 
   "sec": {
-    "_comment": "One company facts pull and one submissions pull per company per day. skip_metrics lists concepts a company does not report (confirmed on the first live run, 2026-10-04: banks have no operating income or current assets/liabilities; XOM, PFE, LLY and JNJ do not tag OperatingIncomeLoss; JPM has no framed long-term debt and XOM none after 2017; batch 4, 2026-10-05: Amazon and Netflix pay no dividends, Disney pays twice a year so has no quarterly dividends, and banks report no capex); ratios built on a skipped metric are skipped too. Metrics come from XBRL frames (CYyyyyQn for quarters, CYyyyy for fiscal years, ...I for instants) so every value is the one SEC deduplicated across filings. concepts lists fallbacks in order.",
+    "_comment": "Batch 2.2 (2026-12-06): twelve federal contractors added (the largest US-listed contract recipients in USAspending, Dec 2025-Nov 2026); their CUSIPs are from the SEC Official List of Section 13(f) Securities for 2026 Q3 and their skip_metrics from the XBRL frames they report since 2024. One company facts pull and one submissions pull per company per day. skip_metrics lists concepts a company does not report (confirmed on the first live run, 2026-10-04: banks have no operating income or current assets/liabilities; XOM, PFE, LLY and JNJ do not tag OperatingIncomeLoss; JPM has no framed long-term debt and XOM none after 2017; batch 4, 2026-10-05: Amazon and Netflix pay no dividends, Disney pays twice a year so has no quarterly dividends, and banks report no capex); ratios built on a skipped metric are skipped too. Metrics come from XBRL frames (CYyyyyQn for quarters, CYyyyy for fiscal years, ...I for instants) so every value is the one SEC deduplicated across filings. concepts lists fallbacks in order.",
     "companies": [
       { "ticker": "AAPL", "cusip": "037833100", "cik": "0000320193", "name": "Apple Inc.", "industry": "technology", "wiki": "Apple_Inc." },
       { "ticker": "MSFT", "cusip": "594918104", "cik": "0000789019", "name": "Microsoft Corp.", "industry": "technology", "wiki": "Microsoft" },
@@ -416,7 +416,19 @@
       { "ticker": "JNJ", "cusip": "478160104", "cik": "0000200406", "name": "Johnson & Johnson", "industry": "pharma", "fda_firm": "Johnson & Johnson", "fda_aliases": ["Janssen"], "dailymed_labelers": ["Janssen"], "ctgov_sponsors": ["Janssen", "Johnson & Johnson"], "skip_metrics": ["operating_income"], "wiki": "Johnson_&_Johnson" },
       { "ticker": "UNH", "cusip": "91324P102", "cik": "0000731766", "name": "UnitedHealth Group Inc.", "industry": "health_care", "wiki": "UnitedHealth_Group" },
       { "ticker": "NFLX", "cusip": "64110L106", "cik": "0001065280", "name": "Netflix Inc.", "industry": "media", "skip_metrics": ["dividends"], "wiki": "Netflix" },
-      { "ticker": "DIS", "cusip": "254687106", "cik": "0001744489", "name": "The Walt Disney Co.", "industry": "media", "skip_metrics": ["dividends_q"], "wiki": "The_Walt_Disney_Company" }
+      { "ticker": "DIS", "cusip": "254687106", "cik": "0001744489", "name": "The Walt Disney Co.", "industry": "media", "skip_metrics": ["dividends_q"], "wiki": "The_Walt_Disney_Company" },
+      {"ticker": "LMT", "cusip": "539830109", "cik": "0000936468", "name": "Lockheed Martin Corp.", "industry": "aerospace_defense", "wiki": "Lockheed_Martin"},
+      {"ticker": "RTX", "cusip": "75513E101", "cik": "0000101829", "name": "RTX Corp.", "industry": "aerospace_defense", "wiki": "RTX_Corporation"},
+      {"ticker": "GD", "cusip": "369550108", "cik": "0000040533", "name": "General Dynamics Corp.", "industry": "aerospace_defense", "wiki": "General_Dynamics", "skip_metrics": ["interest_expense"]},
+      {"ticker": "BA", "cusip": "097023105", "cik": "0000012927", "name": "Boeing Co.", "industry": "aerospace_defense", "wiki": "Boeing", "skip_metrics": ["buybacks", "interest_expense"]},
+      {"ticker": "NOC", "cusip": "666807102", "cik": "0001133421", "name": "Northrop Grumman Corp.", "industry": "aerospace_defense", "wiki": "Northrop_Grumman", "skip_metrics": ["interest_expense"]},
+      {"ticker": "HII", "cusip": "446413106", "cik": "0001501585", "name": "Huntington Ingalls Industries Inc.", "industry": "aerospace_defense", "wiki": "Huntington_Ingalls_Industries"},
+      {"ticker": "MCK", "cusip": "58155Q103", "cik": "0000927653", "name": "McKesson Corp.", "industry": "pharma_distribution", "wiki": "McKesson"},
+      {"ticker": "COR", "cusip": "03073E105", "cik": "0001140859", "name": "Cencora Inc.", "industry": "pharma_distribution", "wiki": "Cencora", "skip_metrics": ["interest_expense"]},
+      {"ticker": "HUM", "cusip": "444859102", "cik": "0000049071", "name": "Humana Inc.", "industry": "health_care", "wiki": "Humana"},
+      {"ticker": "BAH", "cusip": "099502106", "cik": "0001443646", "name": "Booz Allen Hamilton Holding Corp.", "industry": "government_services", "wiki": "Booz_Allen_Hamilton"},
+      {"ticker": "SAIC", "cusip": "808625107", "cik": "0001571123", "name": "Science Applications International Corp.", "industry": "government_services", "wiki": "Science_Applications_International_Corporation", "skip_metrics": ["interest_expense_fy"]},
+      {"ticker": "CACI", "cusip": "127190304", "cik": "0000016058", "name": "CACI International Inc.", "industry": "government_services", "wiki": "CACI", "skip_metrics": ["dividends"]}
     ],
     "metrics": [
       { "metric_name": "revenue", "label": "Revenue", "unit": "usd", "polarity": 1, "concepts": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet", "RevenuesNetOfInterestExpense"], "kind": "duration" },
