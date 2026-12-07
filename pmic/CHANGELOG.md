@@ -32,6 +32,17 @@ Batch 2.4 of the vertical build-out plan: "what changed since?" for one entity, 
   Envelope v3 with findings for high and medium events, awards and revisions.
 - **Listings**: the route is in the OpenAPI and portal files; the cards are unchanged (`CARD_PENDING_ROUTES` in
   `build-listings.js`) until the next registration. 163/163 tests.
+## SEC quarters from year-to-date filings (2026-12-07)
+
+- Most companies file their cash flow statement year to date (6 and 9 months). SEC frames only three-month facts,
+  so operating cash flow, capex, buybacks and dividends had a quarterly value for Q1 alone: Lockheed Martin's 2026
+  operating cash flow stopped at March while its other inputs reached September.
+- `quarterly()` in `lib/adapters/sec.js` keeps every SEC-framed quarter and fills each missing one from the
+  company's own facts: an unframed three-month fact as it is, else the year-to-date value less the previous one in
+  the same fiscal year (Q4 = full year less nine months). Restated values replace originals. Derived values carry
+  `detail.derived` naming the two filings.
+- Income statement items gain the Q4 quarters SEC leaves unframed. Collector-side only (the Pi); the hub and packs
+  are unchanged. The next pass refills the whole retention window.
 
 ## Company coverage: 26 companies; company pack 0.14.0 (2026-12-06)
 

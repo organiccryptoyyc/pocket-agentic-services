@@ -18,7 +18,7 @@ const checks = require("./lib/checks");
 const { cached, fetchJSON: fetchJSONNet, withRetry: withRetryNet } = require("./lib/net");
 
 const SERVICE = "agent-trust";
-const VERSION = "1.11.0";
+const VERSION = "1.11.1";
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -395,7 +395,7 @@ async function handleOwnership(body) {
   }
   const o = await ownershipOf(lei);
   const verdict = preflight.verdictOf(o.checks);
-  return {
+  const out = {
     service: SERVICE, fetched_at: new Date().toISOString(), cache: { stale: !!o.stale, age_ms: o.ageMs },
     query, resolved: true, ...(match ? { matched_by: match } : {}),
     entity: o.value.entity,
@@ -407,6 +407,32 @@ async function handleOwnership(body) {
     reasons: o.checks.filter((c) => c.result !== "pass" && c.result !== "not_available").map((c) => `${c.id}: ${c.result} - ${c.summary}`),
     source: { ...SOURCE_GLEIF, golden_copy_published: o.value.golden_copy_published, content_hash: `sha256:${o.value.content_hash}` },
   };
+  recordOwnership(lei, out);
+  return out;
+}
+
+// 1.11.1: each resolved ownership answer goes into the PMIC hub's entity snapshot history (Batch 1.2), so a change of
+// parent, status or screening result is on record with when it was first seen. The hub keeps a row only when the
+// answer changed and accepts only entities in its registry; any other LEI is refused there and ignored here. Fire and
+// forget: never awaited, never changes or delays the answer. Off unless PMIC_HUB_URL and PMIC_API_TOKEN are set.
+const PMIC_HUB_URL = (process.env.PMIC_HUB_URL || "").replace(/\/$/, "");
+let snapshotErrors = 0;
+function recordOwnership(lei, out) {
+  const token = process.env.PMIC_API_TOKEN;
+  if (!PMIC_HUB_URL || !token) return;
+  // Fields that move without the answer changing: fetch time, cache state, GLEIF's publication time.
+  const { fetched_at, cache, matched_by, query, ...rest } = out;
+  const { golden_copy_published, ...source } = rest.source || {};
+  const payload = { ...rest, source };
+  fetchJSONNet(`${PMIC_HUB_URL}/v1/snapshots/record`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ service_id: SERVICE, entity_id: lei, kind: "ownership", as_of: golden_copy_published || null, payload }),
+  }).then((r) => {
+    if (!r.ok && !(r.status === 400 && r.body && /unknown|not_found|ambiguous/.test(String((r.body.error && r.body.error.code) || ""))) && snapshotErrors++ < 5) console.error(JSON.stringify({ snapshot_error: r.status, lei }));
+  }).catch((e) => {
+    if (snapshotErrors++ < 5) console.error(JSON.stringify({ snapshot_error: String(e && e.message), lei }));
+  });
 }
 const SOURCE_GLEIF = { name: "GLEIF (Global Legal Entity Identifier Foundation) API, LEI records and Level 2 relationship data", url: "https://api.gleif.org/api/v1", licence: "CC0 1.0", screening: "U.S. Consolidated Screening List (data.trade.gov) for the entity's and its parents' legal names" };
 
