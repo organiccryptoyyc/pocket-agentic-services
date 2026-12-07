@@ -123,7 +123,7 @@ test("components sit outside the verified block, which stays schema-valid", asyn
   const v = withVerified("/v1/action-preflight", { service: "agent-trust", ...out, signature: null }, "1.10.0").verified;
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
   const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v3.schema.json"), "utf8"));
   assert.deepEqual(validate(schema, v), []);
   assert.equal(JSON.stringify(v).includes("upstream block"), false);
 });

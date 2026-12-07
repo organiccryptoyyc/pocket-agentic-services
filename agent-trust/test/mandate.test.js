@@ -146,6 +146,6 @@ test("verified block stays schema-valid with a mandate and carries the enforceme
   assert.ok(v.limitations.includes(out.mandate.enforcement));
   const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
   const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v3.schema.json"), "utf8"));
   assert.deepEqual(validate(schema, v), []);
 });

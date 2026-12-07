@@ -23,7 +23,8 @@ block is exactly v2, so one shared core serves both. Each service moves to v3 in
 | Service | Envelope |
 |---|---|
 | pmic-company/pharma/macro/public-sector/crypto-signals | v3 since company 0.13.0, pharma 0.13.0, macro 0.12.0, public-sector 0.10.0, crypto 0.9.0 |
-| agent-trust, brand-protection, capital-integrity-dossier, treasury-capital-score, pokt-network-intel, prediction-market-intel, pocket-confidential | v2 (the v3 core is vendored, so their output is unchanged) |
+| agent-trust | v3 since 1.11.0 (plan Batch 2.3): every route; findings are the headline plus each check that did not pass |
+| brand-protection, capital-integrity-dossier, treasury-capital-score, pokt-network-intel, prediction-market-intel, pocket-confidential | v2 (the v3 core is vendored, so their output is unchanged) |
 
 ## Version 2 (`pocket-agentic-envelope/2`, built 2026-11-29, not deployed)
 

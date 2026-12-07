@@ -15,10 +15,10 @@
 
 const { createServer, ClientError } = require("./lib/http");
 const checks = require("./lib/checks");
-const { cached } = require("./lib/net");
+const { cached, fetchJSON: fetchJSONNet, withRetry: withRetryNet } = require("./lib/net");
 
 const SERVICE = "agent-trust";
-const VERSION = "1.10.0";
+const VERSION = "1.11.0";
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -335,6 +335,81 @@ async function handleReputation(body) {
   return withMeta(value, { stale, ageMs });
 }
 
+// --- /v1/ownership: GLEIF legal entity and parents (1.11.0, plan Batch 2.3) -----------------------------------
+
+const gleif = require("./lib/gleif");
+const SCREENING_ON = () => !!process.env.TRADE_GOV_SUBSCRIPTION_KEY;
+const gleifGet = (p) => withRetryNet(() => fetchJSONNet(`${gleif.API}${p}`, { headers: { Accept: "application/vnd.api+json" } }));
+const COUNTRY_RE = /^[A-Za-z]{2}$/;
+
+// One LEI: the record and its parents (cached 6 h: GLEIF publishes its golden copy three times a day), then the
+// entity's and parents' names screened (each screen cached 6 h by /v1/sanctions-check).
+async function ownershipOf(lei) {
+  const { value, stale, ageMs } = await cached(`ownership:${lei}`, 21_600_000, async () => {
+    try {
+      return await gleif.lookup(lei, gleifGet);
+    } catch (e) {
+      if (e.notFound) throw new ClientError(404, "not_found", `${e.message}; check the code at https://search.gleif.org`);
+      throw e;
+    }
+  });
+  let screened = null;
+  if (SCREENING_ON()) {
+    screened = await Promise.all(gleif.screenTargets(value).map(async (t) => {
+      try {
+        return { ...t, result: await handleSanctionsCheck({ address: t.name }) };
+      } catch (e) {
+        return { ...t, result: null, error: String(e.message || e).slice(0, 160) };
+      }
+    }));
+  }
+  const checksOut = [gleif.legalEntityCheck(value), gleif.ownershipCheck(value), gleif.sanctionsOwnerCheck(screened)];
+  return { value, checks: checksOut, screened, stale, ageMs };
+}
+
+async function handleOwnership(body) {
+  const b = body && typeof body === "object" ? body : {};
+  let lei = typeof b.lei === "string" ? b.lei.trim().toUpperCase() : null;
+  const name = typeof b.name === "string" && b.name.trim() ? b.name.trim() : null;
+  const country = typeof b.country === "string" && b.country.trim() ? b.country.trim().toUpperCase() : null;
+  if (b.lei !== undefined && b.lei !== null && !gleif.isValidLei(lei)) throw new ClientError(422, "invalid_input", "field 'lei' must be a 20-character ISO 17442 LEI with valid check digits (e.g. \"DPRBOZP0K5RM2YE8UU08\")");
+  if (!lei && !name) throw new ClientError(422, "invalid_input", "give 'lei', or 'name' (the exact legal name) with optional 'country' (ISO 3166 alpha-2)");
+  if (name && name.length > 200) throw new ClientError(422, "invalid_input", "field 'name' must be at most 200 characters");
+  if (country && !COUNTRY_RE.test(country)) throw new ClientError(422, "invalid_input", "field 'country' must be an ISO 3166 alpha-2 code, e.g. \"US\"");
+  const query = lei ? { lei } : { name, country };
+  let match = null;
+  if (!lei) {
+    const { value: s } = await cached(`gleif-search:${name.toLowerCase()}|${country || ""}`, 21_600_000, () => gleif.search(name, country, gleifGet));
+    if (s.status !== "resolved") {
+      return {
+        service: SERVICE, fetched_at: new Date().toISOString(), cache: { stale: false, age_ms: 0 },
+        query, resolved: false, status: s.status, candidates: s.candidates,
+        hint: s.status === "ambiguous"
+          ? "no single active entity has exactly this legal name; call again with the 'lei' of the one you mean"
+          : "GLEIF has no entity with exactly this legal name; the candidates are a loose text match",
+        source: SOURCE_GLEIF,
+      };
+    }
+    lei = s.lei;
+    match = "exact_legal_name";
+  }
+  const o = await ownershipOf(lei);
+  const verdict = preflight.verdictOf(o.checks);
+  return {
+    service: SERVICE, fetched_at: new Date().toISOString(), cache: { stale: !!o.stale, age_ms: o.ageMs },
+    query, resolved: true, ...(match ? { matched_by: match } : {}),
+    entity: o.value.entity,
+    direct_parent: o.value.direct_parent,
+    ultimate_parent: o.value.ultimate_parent,
+    children: o.value.children,
+    verdict,
+    checks: o.checks,
+    reasons: o.checks.filter((c) => c.result !== "pass" && c.result !== "not_available").map((c) => `${c.id}: ${c.result} - ${c.summary}`),
+    source: { ...SOURCE_GLEIF, golden_copy_published: o.value.golden_copy_published, content_hash: `sha256:${o.value.content_hash}` },
+  };
+}
+const SOURCE_GLEIF = { name: "GLEIF (Global Legal Entity Identifier Foundation) API, LEI records and Level 2 relationship data", url: "https://api.gleif.org/api/v1", licence: "CC0 1.0", screening: "U.S. Consolidated Screening List (data.trade.gov) for the entity's and its parents' legal names" };
+
 // --- /v1/preflight: every check on one counterparty, one verdict (1.4.0) -------
 
 const preflight = require("./lib/preflight");
@@ -378,6 +453,7 @@ const preflightRunners = {
     }
   },
   brandLookup: BP_LOOKUP_URL ? brandLookup : null,
+  ownership: (lei) => ownershipOf(lei),
 };
 
 async function handlePreflight(body) {
@@ -470,6 +546,7 @@ const routes = new Map([
   ["POST /v1/reputation", handleReputation],
   ["POST /v1/preflight", handlePreflight],
   ["POST /v1/action-preflight", handleActionPreflight],
+  ["POST /v1/ownership", handleOwnership],
   ["GET /v1/signing-key", handleSigningKey],
 ].map(([key, handler]) => [key, async (body) => {
   const route = key.split(" ")[1];

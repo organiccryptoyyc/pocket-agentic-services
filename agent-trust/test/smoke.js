@@ -252,10 +252,66 @@ async function main() {
   assert.strictEqual(fs.readFileSync(path.join(__dirname, "..", "lib", "verified-core.js"), "utf8"),
     fs.readFileSync(path.join(envDir, "verified-core.js"), "utf8"), "lib/verified-core.js must be an unchanged copy of docs/envelope/verified-core.js");
   const { validate } = await import(require("url").pathToFileURL(path.join(envDir, "validate.mjs")).href);
-  const schema = JSON.parse(fs.readFileSync(path.join(envDir, "pocket-agentic-envelope-v2.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(envDir, "pocket-agentic-envelope-v3.schema.json"), "utf8"));
   const st = await req("/v1/seller-trust", { url: "https://example.com/pay" });
   assert.strictEqual(st.status, 200);
-  for (const [r, route] of [[dt, "/v1/domain-trust"], [bv, "/v1/brand-verify"], [st, "/v1/seller-trust"], [sc, "/v1/sanctions-check"], [ethRep, "/v1/reputation"], [eoa, "/v1/reputation"], [ethFallback, "/v1/reputation"], [contract, "/v1/reputation"], [pfClean, "/v1/preflight"], [pfListed, "/v1/preflight"], [pfName, "/v1/preflight"], [pfBpDown, "/v1/preflight"], [co, "/v1/domain-trust"], [coSeller, "/v1/seller-trust"], [coPf, "/v1/preflight"]]) {
+
+  // 1.11.0: /v1/ownership (GLEIF) and the LEI subject in /v1/preflight.
+  const SUB = "TESTSUBSIDIARY000106";
+  const own = await req("/v1/ownership", { lei: SUB.toLowerCase() });
+  assert.strictEqual(own.status, 200, JSON.stringify(own.body));
+  assert.strictEqual(own.body.resolved, true);
+  assert.strictEqual(own.body.entity.legal_name, "TEST SUBSIDIARY LIMITED");
+  assert.strictEqual(own.body.direct_parent.parent.lei, "TESTDIRECTPARENT0175");
+  assert.strictEqual(own.body.ultimate_parent.parent.legal_name, "TEST ULTIMATE PARENT INC.");
+  assert.strictEqual(own.body.direct_parent.relationship.type, "IS_DIRECTLY_CONSOLIDATED_BY");
+  assert.strictEqual(own.body.verdict, "pass", own.body.reasons.join("; "));
+  assert.deepStrictEqual(own.body.checks.map((c) => [c.id, c.result]), [["legal_entity", "pass"], ["ownership", "pass"], ["sanctions_owner", "pass"]]);
+  assert.strictEqual(own.body.checks[2].data.screened.length, 3, "entity and both parents screened");
+  assert.strictEqual(own.body.source.licence, "CC0 1.0");
+  assert.match(own.body.source.content_hash, /^sha256:[0-9a-f]{64}$/);
+  const ownTop = await req("/v1/ownership", { lei: "TESTULTIMATEPAR00119" });
+  assert.strictEqual(ownTop.body.direct_parent.status, "exception");
+  assert.strictEqual(ownTop.body.direct_parent.reason, "NO_KNOWN_PERSON");
+  assert.deepStrictEqual(ownTop.body.children, { direct: 4, ultimate: 12 });
+  assert.strictEqual(ownTop.body.verdict, "pass");
+  const ownOpaque = await req("/v1/ownership", { lei: "TESTOPAQUEHOLD000111" });
+  assert.strictEqual(ownOpaque.body.verdict, "warn");
+  assert.strictEqual(ownOpaque.body.checks.find((c) => c.id === "legal_entity").result, "warn", "lapsed LEI");
+  assert.match(ownOpaque.body.checks.find((c) => c.id === "ownership").summary, /withheld/);
+  const ownSanc = await req("/v1/ownership", { lei: "TESTSANCTIONSUB00119" });
+  assert.strictEqual(ownSanc.body.verdict, "fail");
+  assert.match(ownSanc.body.checks.find((c) => c.id === "sanctions_owner").summary, /direct parent SANCTIONED TEST ENTITY: exact name match/);
+  const ownName = await req("/v1/ownership", { name: "Test Subsidiary Limited", country: "ie" });
+  assert.strictEqual(ownName.status, 200);
+  assert.strictEqual(ownName.body.matched_by, "exact_legal_name");
+  assert.strictEqual(ownName.body.entity.lei, SUB);
+  const ownAmb = await req("/v1/ownership", { name: "Test" });
+  assert.strictEqual(ownAmb.status, 200);
+  assert.strictEqual(ownAmb.body.resolved, false);
+  assert.strictEqual(ownAmb.body.status, "ambiguous");
+  assert.ok(ownAmb.body.candidates.length >= 2);
+  const ownNone = await req("/v1/ownership", { name: "No Such Company Anywhere" });
+  assert.strictEqual(ownNone.body.status, "not_found");
+  const ownBad = await req("/v1/ownership", { lei: "TESTSUBSIDIARY000107" });
+  assert.strictEqual(ownBad.status, 422, "bad check digits");
+  assert.strictEqual((await req("/v1/ownership", {})).status, 422);
+  assert.strictEqual((await req("/v1/ownership", { name: "x", country: "USA" })).status, 422);
+  const ownMissing = await req("/v1/ownership", { lei: "TESTNOTKNOWNLEI00104" });
+  assert.strictEqual(ownMissing.status, 404);
+  assert.strictEqual(ownMissing.body.error.code, "not_found");
+  const pfLei = await req("/v1/preflight", { lei: SUB });
+  assert.strictEqual(pfLei.status, 200, JSON.stringify(pfLei.body));
+  assert.strictEqual(pfLei.body.verdict, "pass");
+  assert.strictEqual(pfLei.body.subject.lei, SUB);
+  assert.deepStrictEqual(pfLei.body.checks.map((c) => c.id), ["legal_entity", "ownership", "sanctions_owner"]);
+  const pfLeiSanc = await req("/v1/preflight", { lei: "TESTSANCTIONSUB00119", domain: "example.com" });
+  assert.strictEqual(pfLeiSanc.body.verdict, "fail");
+  const pfLeiMissing = await req("/v1/preflight", { lei: "TESTNOTKNOWNLEI00104" });
+  assert.strictEqual(pfLeiMissing.status, 200);
+  assert.strictEqual(pfLeiMissing.body.verdict, "fail", "an LEI GLEIF does not know is a definitive fail, not an outage");
+  assert.strictEqual((await req("/v1/preflight", { lei: "NOTANLEI" })).status, 422);
+  for (const [r, route] of [[dt, "/v1/domain-trust"], [bv, "/v1/brand-verify"], [st, "/v1/seller-trust"], [sc, "/v1/sanctions-check"], [ethRep, "/v1/reputation"], [eoa, "/v1/reputation"], [ethFallback, "/v1/reputation"], [contract, "/v1/reputation"], [pfClean, "/v1/preflight"], [pfListed, "/v1/preflight"], [pfName, "/v1/preflight"], [pfBpDown, "/v1/preflight"], [co, "/v1/domain-trust"], [coSeller, "/v1/seller-trust"], [coPf, "/v1/preflight"], [own, "/v1/ownership"], [ownTop, "/v1/ownership"], [ownOpaque, "/v1/ownership"], [ownSanc, "/v1/ownership"], [ownAmb, "/v1/ownership"], [pfLei, "/v1/preflight"], [pfLeiSanc, "/v1/preflight"]]) {
     const v = r.body.verified;
     assert.ok(v, `${route}: verified missing`);
     assert.deepStrictEqual(validate(schema, v), [], `${route}: verified fails the schema`);
@@ -263,10 +319,12 @@ async function main() {
     assert.strictEqual(v.service_version, require("../package.json").version);
     assert.ok(v.evidence.length >= 1, `${route}: evidence listed`);
   }
-  // 2.0.0: envelope v2 fields.
-  for (const r of [dt, st, sc, ethRep, pfClean, pfListed, coPf]) {
+  // 2.0.0: envelope v2 fields; 1.11.0: v3 (findings, authority type per evidence item).
+  for (const r of [dt, st, sc, ethRep, pfClean, pfListed, coPf, own, pfLei]) {
     const v = r.body.verified;
-    assert.strictEqual(v.schema, "pocket-agentic-envelope/2");
+    assert.strictEqual(v.schema, "pocket-agentic-envelope/3");
+    assert.strictEqual(v.findings[0].finding_id, "headline");
+    assert.ok(v.evidence.every((e) => e.authority_type), "every evidence item has an authority type");
     assert.ok(v.method.id.startsWith("agent-trust-"), "method id");
     assert.ok(v.limitations.length >= 2, "family + route limitations");
     assert.ok(v.coverage.scope, "scope");
@@ -300,6 +358,19 @@ async function main() {
   assert.ok(pfListed.body.verified.evidence.some((e) => e.source_ref === "ofac-sdn"));
   assert.ok(pfListed.body.verified.gaps.some((g) => g.field === "sanctions_address_scope"));
   assert.strictEqual(pfBpDown.body.verified.assessment.status, "insufficient_data");
+  assert.strictEqual(own.body.verified.subject.id, "company:lei:TESTSUBSIDIARY000106");
+  assert.deepStrictEqual(own.body.verified.subject.links.map((l) => [l.rel, l.id]), [["parent", "company:lei:TESTDIRECTPARENT0175"], ["parent", "company:lei:TESTULTIMATEPAR00119"]]);
+  assert.deepStrictEqual(own.body.verified.evidence.map((e) => e.source_ref), ["gleif:TESTSUBSIDIARY000106", "gleif:TESTDIRECTPARENT0175", "gleif:TESTULTIMATEPAR00119", "csl"]);
+  assert.strictEqual(own.body.verified.evidence[0].authority_type, "registry");
+  assert.strictEqual(own.body.verified.evidence[0].content_hash, own.body.source.content_hash);
+  assert.strictEqual(own.body.verified.assessment.decision, "pass");
+  assert.ok(ownTop.body.verified.gaps.some((g) => g.field === "direct_parent"));
+  const sancFinding = ownSanc.body.verified.findings.find((f) => f.finding_id === "check:sanctions_owner");
+  assert.strictEqual(sancFinding.materiality, "high");
+  assert.ok(sancFinding.evidence_refs.includes("csl") && sancFinding.evidence_refs.includes("gleif:TESTSANCTIONEDP00142"));
+  assert.strictEqual(ownAmb.body.verified.assessment.status, "insufficient_data");
+  assert.ok(pfLei.body.verified.evidence.some((e) => e.source_ref === "gleif:TESTSUBSIDIARY000106"));
+  assert.ok(pfListed.body.verified.findings.some((f) => f.finding_id === "check:sanctions_address" && f.evidence_refs[0] === "ofac-sdn"));
 
   // 1.3.0: Keccak-256 and ENS namehash against published vectors.
   const { keccak256, namehash } = require("../lib/keccak");

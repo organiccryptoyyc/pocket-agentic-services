@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Agent Trust and Compliance API",
-    "version": "1.10.0",
+    "version": "1.11.0",
     "description": "agent-trust on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every check is a real live call (RDAP, DNS, a live TLS handshake, the U.S. Consolidated Screening List, the public Blockscout explorer, or Pocket Network's public RPC) made at request time. POST /v1/preflight runs every check that applies to one counterparty and returns one verdict. Since 1.8.0: POST /v1/action-preflight checks a proposed on-chain transaction against the agent's stated intent (decode, simulate, compare, screen) and returns a signed verdict; GET /v1/signing-key returns the public key. Since 1.9.0: an optional mandate (ERC-8196 field names) is checked rule by rule; the answer says inside or outside and why."
   },
   "servers": [
@@ -495,14 +495,14 @@
     "/v1/preflight": {
       "post": {
         "summary": "Counterparty preflight: every check that applies to one domain, URL, wallet address or name, and one verdict",
-        "description": "Runs, in parallel under an 8 s budget: domain registration and DNS posture (RDAP, DNS), the TLS certificate, brand impersonation (lookalike findings of the brands watched by the brand-protection service), seller trust (url only), the U.S. Consolidated Screening List (name), the OFAC SDN list of sanctioned wallet addresses (exact match, refreshed daily), and address reputation (EVM addresses). Verdict: fail if a definitive check fails; warn if a heuristic check fails or any check warns; unknown if any check could not answer (unknown never counts as a pass); otherwise pass. not_available checks (no coverage or not applicable) are left out. With since, only checks whose result changed after that time are returned. Not legal advice.",
+        "description": "Runs, in parallel under an 8 s budget: domain registration and DNS posture (RDAP, DNS), the TLS certificate, brand impersonation (lookalike findings of the brands watched by the brand-protection service), seller trust (url only), the U.S. Consolidated Screening List (name), the OFAC SDN list of sanctioned wallet addresses (exact match, refreshed daily), address reputation (EVM addresses), and since 1.11.0 the GLEIF legal entity, its parents and their screening (lei). Verdict: fail if a definitive check fails; warn if a heuristic check fails or any check warns; unknown if any check could not answer (unknown never counts as a pass); otherwise pass. not_available checks (no coverage or not applicable) are left out. With since, only checks whose result changed after that time are returned. Not legal advice.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "At least one of url, domain, address, name. One subject per call.",
+                "description": "At least one of url, domain, address, name, lei. One subject per call.",
                 "properties": {
                   "url": {
                     "type": "string",
@@ -534,6 +534,11 @@
                     "type": "string",
                     "format": "date-time",
                     "description": "Return only checks whose result changed after this time"
+                  },
+                  "lei": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9]{18}[0-9]{2}$",
+                    "description": "Since 1.11.0. A legal entity's ISO 17442 LEI (check digits verified). Adds legal_entity (GLEIF record and LEI registration, definitive), ownership (direct and ultimate parents or the reason none is named, heuristic) and sanctions_owner (the entity's and its parents' legal names on the U.S. Consolidated Screening List). An LEI GLEIF does not know is a definitive fail."
                   }
                 }
               }
@@ -917,6 +922,161 @@
           }
         }
       }
+    },
+    "/v1/ownership": {
+      "post": {
+        "summary": "Legal entity ownership: a company's GLEIF record, its direct and ultimate parents, and their sanctions screening",
+        "description": "Since 1.11.0. Give an lei, or the exact legal name (with an optional ISO 3166 alpha-2 country). A name resolves only when exactly one active entity has exactly that legal name (case, accents and punctuation ignored); otherwise the answer is resolved: false with status ambiguous or not_found and up to 10 candidates, and no lookup is made. For a resolved entity: the GLEIF (CC0 1.0) LEI record, the direct and ultimate accounting-consolidation parents (or the reporting exception the entity gives instead), child counts, and three checks with a verdict as in /v1/preflight: legal_entity (definitive: inactive or annulled fails, lapsed or retired warns), ownership (heuristic: a withheld or unreported owner, or an ended parent relationship, warns) and sanctions_owner (the entity's and each parent's legal name on the U.S. Consolidated Screening List; exact match fails, similar names warn; not_available without TRADE_GOV_SUBSCRIPTION_KEY). Parents are accounting parents reported by the entity, not beneficial owners; people are never named. Cached 6 h.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "lei, or name (with optional country).",
+                "properties": {
+                  "lei": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9]{18}[0-9]{2}$",
+                    "description": "ISO 17442 LEI; check digits are verified (422 if wrong)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The exact legal name, e.g. \"Lockheed Martin Corporation\""
+                  },
+                  "country": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2}$",
+                    "description": "ISO 3166 alpha-2 country of the legal address, to narrow a name"
+                  }
+                }
+              },
+              "examples": {
+                "lei": {
+                  "value": {
+                    "lei": "DPRBOZP0K5RM2YE8UU08"
+                  }
+                },
+                "name": {
+                  "value": {
+                    "name": "Lockheed Martin Corporation",
+                    "country": "US"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success: resolved true with the entity, parents, checks and verdict; or resolved false with candidates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resolved": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ambiguous",
+                        "not_found"
+                      ],
+                      "description": "Only when resolved is false"
+                    },
+                    "candidates": {
+                      "type": "array"
+                    },
+                    "matched_by": {
+                      "type": "string",
+                      "enum": [
+                        "exact_legal_name"
+                      ]
+                    },
+                    "entity": {
+                      "type": "object",
+                      "description": "One GLEIF LEI record: legal name, jurisdiction, legal address, registration authority (registered_at, an RA code) and number (registered_as), entity_status (ACTIVE / INACTIVE), registration (status ISSUED / LAPSED / RETIRED / ANNULLED / ..., next_renewal, corroboration) and record_url."
+                    },
+                    "direct_parent": {
+                      "type": "object",
+                      "description": "status reported (parent: an entity record; relationship: type, status, start_date, corroboration), exception (reason, e.g. NATURAL_PERSONS, NON_CONSOLIDATING, NO_KNOWN_PERSON, NON_PUBLIC, NO_LEI; meaning in plain words) or not_reported."
+                    },
+                    "ultimate_parent": {
+                      "type": "object",
+                      "description": "status reported (parent: an entity record; relationship: type, status, start_date, corroboration), exception (reason, e.g. NATURAL_PERSONS, NON_CONSOLIDATING, NO_KNOWN_PERSON, NON_PUBLIC, NO_LEI; meaning in plain words) or not_reported."
+                    },
+                    "children": {
+                      "type": "object",
+                      "properties": {
+                        "direct": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "ultimate": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "warn",
+                        "fail",
+                        "unknown"
+                      ]
+                    },
+                    "checks": {
+                      "type": "array"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "description": "GLEIF, licence CC0 1.0, golden_copy_published and content_hash (sha256 of every record read)"
+                    },
+                    "verified": {
+                      "$ref": "#/components/schemas/Verified"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GLEIF has no record for this LEI (code: not_found)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bad input (no lei or name, wrong check digits, bad country)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -942,7 +1102,7 @@
       },
       "Verified": {
         "type": "object",
-        "description": "Since 1.2.0. The shared pocket-agentic-envelope/2 block (since the v2 release: also request_id, method, freshness, coverage, limitations and, where the route decides, assessment.decision and recommended_action, which never authorizes an action) on every successful POST answer: who it is about (domain:dns:<domain>; wallet:caip10:eip155:<chain id>:<address> for reputation; an address or name for sanctions-check), when the lookups ran (as_of = when the answer was computed, so a cached answer shows its real age), what was concluded (assessment: the route's 0-100 score, higher is more trustworthy; sanctions-check is not_scored), each live lookup as an evidence item (RDAP, DNS, TLS, the screening list, the explorer or RPC) and what is missing (gaps). Full schema: https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/docs/envelope/pocket-agentic-envelope-v2.schema.json",
+        "description": "Since 1.11.0 the shared pocket-agentic-envelope/3 block (v2 plus findings, and authority_type, published_at, content_hash and verification_status on each evidence item). Since 1.2.0. The shared pocket-agentic-envelope/2 block (since the v2 release: also request_id, method, freshness, coverage, limitations and, where the route decides, assessment.decision and recommended_action, which never authorizes an action) on every successful POST answer: who it is about (domain:dns:<domain>; wallet:caip10:eip155:<chain id>:<address> for reputation; an address or name for sanctions-check), when the lookups ran (as_of = when the answer was computed, so a cached answer shows its real age), what was concluded (assessment: the route's 0-100 score, higher is more trustworthy; sanctions-check is not_scored), each live lookup as an evidence item (RDAP, DNS, TLS, the screening list, the explorer or RPC) and what is missing (gaps). Full schema: https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/docs/envelope/pocket-agentic-envelope-v2.schema.json",
         "properties": {
           "schema": {
             "const": "pocket-agentic-envelope/2"
