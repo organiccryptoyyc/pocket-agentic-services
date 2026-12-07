@@ -12,6 +12,38 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Company coverage: 26 companies; company pack 0.14.0 (2026-12-06)
+
+Batch 2.2 of the vertical build-out plan: the Company pack grows past 14 companies, starting with the suppliers found
+in Batch 2.1.
+
+- **Twelve federal contractors**: Lockheed Martin, RTX, General Dynamics, Boeing, Northrop Grumman, Huntington
+  Ingalls, McKesson, Cencora, Humana, Booz Allen Hamilton, SAIC and CACI. These are the largest US-listed parents
+  of federal contract recipients in USAspending from December 2025 to November 2026. Optum's parent, UnitedHealth,
+  was already covered; private recipients (TriWest, Fisher Sand & Gravel, SpaceX, national laboratory operators)
+  have no SEC filings.
+- **Where each identifier comes from**:
+  - CIK from SEC `company_tickers.json`.
+  - CUSIP from the SEC Official List of Section 13(f) Securities, 2026 Q3. Microsoft's CUSIP in that list matches
+    the one already configured.
+  - LEI, legal name and register number from GLEIF, found by the ISIN built from the CUSIP (`gleif_isin_matches_cusip`;
+    all 12 are active).
+  - Wikipedia article titles checked as canonical (not redirects).
+- **Skipped metrics**: `skip_metrics` comes from the XBRL frames each company reports since 2024. GD, NOC and
+  Cencora report no interest expense, and Boeing no interest expense or buybacks. SAIC has no fiscal-year interest
+  expense. CACI pays no dividends.
+- **Industries**: aerospace_defense, government_services, health_care (Humana, as UnitedHealth) and
+  pharma_distribution (McKesson, Cencora). The distributors are deliberately not `pharma`, so the FDA and
+  ClinicalTrials.gov feeds stay with the drug makers, and the Pharma pack does not cover them.
+- **Series**: 1,327 in the catalog (SEC 742, Wikipedia 52, fails-to-deliver 26, 13F 52). On the Pi's next run the
+  13F windows are read once more, about 950 MB, to backfill the new CUSIPs.
+- **Company pack 0.14.0**: the 26 entities, evidence packets and resolution by LEI, CIK, CUSIP, ISIN, register
+  number or name; peer ranking now ranks all 26. The OpenAPI and portal descriptor list 26.
+- **The on-chain card is unchanged**: the generator keeps the registered card's lead and peer-ranking question
+  (14 companies) until the owner next re-registers it.
+- **Tests**: new test "batch 2.2: twelve federal contractors..." in `test/packs.test.js`; the registry test checks
+  every company's LEI, register number and ISIN.
+
 ## Procurement and awards; public-sector pack 0.11.0 (2026-12-06)
 
 Batch 2.1 of the vertical build-out plan: large public contract and grant awards, US and Canada, as series, events

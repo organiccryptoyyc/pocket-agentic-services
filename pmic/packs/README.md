@@ -75,7 +75,7 @@ sources apply to each; the route reads only the hub's `/v1/events` and `/v1/sour
 costs 25 points. Each medium-severity 8-K or 13D costs 8, and any other 8-K costs 1. Routine 10-K,
 10-Q and 13G filings don't count. Insider Form 4 activity is a watch item.
 
-**Peer ranking** ranks the 14 companies on the latest value of each metric (year-over-year growth
+**Peer ranking** ranks the 26 companies on the latest value of each metric (year-over-year growth
 for revenue, operating income and operating cash flow; levels for operating margin, net margin and
 current ratio). Each metric gives first place 100 and last place 0, and a company's score is the mean
 of its positions. It compares companies with each other, unlike every other vertical.

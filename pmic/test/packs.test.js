@@ -228,6 +228,32 @@ test("company batch 2: insider activity, balance sheet and peer ranking", async 
   assert.equal((await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "peer-ranking" })).json.error.code, "invalid_input");
 });
 
+test("batch 2.2: twelve federal contractors, resolved by any identifier, ranked against all 26", async () => {
+  const b = "pmic-company-signals";
+  const list = (await call(b, "POST", "/v1/verticals", {})).json;
+  assert.ok(list.verticals.some((v) => v.id === "peer-ranking"));
+  // Lockheed Martin by LEI, CUSIP, ISIN, CIK and name; all resolve to lmt.
+  for (const id of ["DPRBOZP0K5RM2YE8UU08", "539830109", "US5398301094", "0000936468", "Lockheed Martin"]) {
+    const r = await call(b, "POST", "/v1/brief", { vertical: "fundamentals", entity_id: id });
+    assert.equal(r.status, 200, `${id}: ${JSON.stringify(r.json).slice(0, 300)}`);
+    assert.equal(r.json.entity.entity_id, "lmt", id);
+    assert.equal(r.json.entity.identifiers.lei, "DPRBOZP0K5RM2YE8UU08");
+  }
+  for (const t of ["rtx", "gd", "ba", "noc", "hii", "mck", "cor", "hum", "bah", "saic", "caci"]) {
+    const r = (await call(b, "POST", "/v1/brief", { vertical: "fundamentals", entity_id: t })).json;
+    checkBrief(r, b);
+  }
+  const peer = (await call(b, "POST", "/v1/brief", { vertical: "peer-ranking", entity_id: "noc" })).json;
+  assert.ok(peer.peers.length > 14, `ranked against the new companies too: ${peer.peers.length}`);
+  assert.ok(peer.peers.some((p) => p.entity_id === "lmt") && peer.peers.some((p) => p.entity_id === "aapl"));
+  // Skipped metrics stay out: Boeing reports no buybacks since 2024.
+  const ret = (await call(b, "POST", "/v1/brief", { vertical: "shareholder-returns", entity_id: "ba" })).json;
+  assert.ok(![...(ret.inputs || []), ...(ret.watch || [])].some((m) => /buybacks/.test(m.series_id)));
+  // McKesson is a drug distributor, not a pharma pack company.
+  const mck = await call("pmic-pharma-signals", "POST", "/v1/brief", { vertical: "company-safety", entity_id: "MCK" });
+  assert.equal(mck.status, 400);
+});
+
 test("peer table: rank positions, polarity and too few metrics", () => {
   const V = require("../packs/lib/verticals");
   const sig = (id, v) => ({ status: "ok", entity: { entity_id: id, name: id.toUpperCase() }, metric: { label: "M", unit: "ratio", polarity: 1 }, value: { current: v, transformed: v, as_of: "2026-06-30" }, provenance: { citation_url: "https://www.sec.gov/x" } });
