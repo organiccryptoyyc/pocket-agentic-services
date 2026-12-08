@@ -583,6 +583,33 @@ test("every brief, for every company and horizon, matches the declared Brief sch
   }
 });
 
+test("every route's answer, and an error, passes the portal outputSchema (PNF applies one schema per service, 2026-12-07)", async () => {
+  for (const b of BUNDLES) {
+    const portal = require(`../packs/ops/${b}/portal-descriptor.json`);
+    const bundle = require(`../packs/bundles/${b}.json`);
+    const ent = (bundle.entities || [])[0];
+    const plain = bundle.verticals.find((v) => !["entity_composite", "entity_events", "peer_table"].includes(v.kind)) || bundle.verticals[0];
+    const cat = (await call(b, "POST", "/v1/catalog", {})).json;
+    const sid = JSON.stringify(cat).match(/"series_id":"([^"]+)"/)[1];
+    const bodies = {
+      "POST /v1/brief": { vertical: plain.id, ...(plain === bundle.verticals.find((v) => v.kind !== "composite") && ent ? { entity_id: ent } : {}) },
+      "POST /v1/overview": ent && !bundle.verticals.some((v) => !["entity_composite", "entity_events", "peer_table"].includes(v.kind)) ? { entity_id: ent } : {},
+      "POST /v1/signals": { limit: 5 }, "POST /v1/signal": { series_id: sid }, "POST /v1/explain": { series_id: sid },
+      "POST /v1/events": { entity_id: ent, limit: 5 }, "POST /v1/evidence-packet": { entity_id: ent },
+      "POST /v1/inflation/adjust": { amount: 100, from: "2026-01" }, "POST /v1/tools/address": { address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" },
+      "POST /v1/tools/units": { amount: "1.5", from: "eth", to: "gwei" },
+    };
+    for (const m of Object.keys(portal.methods)) {
+      const [method, route] = m.split(" ");
+      const r = await call(b, method, route, method === "GET" ? undefined : bodies[m] || {});
+      assert.deepEqual(schemaErrors(portal.outputSchema, r.json), [], `${b} ${m} (HTTP ${r.status})`);
+    }
+    const bad = await call(b, "POST", "/v1/brief", { vertical: "no-such-vertical" });
+    assert.equal(bad.status, 400);
+    assert.deepEqual(schemaErrors(portal.outputSchema, bad.json), [], `${b} error body`);
+  }
+});
+
 test("inputs the hub has never collected are pending, not missing", () => {
   const V = require("../packs/lib/verticals");
   const cur = (id, status, score) => ({ series_id: id, status, metric: { label: id, polarity: 1 }, composite_score: score, percentile: 50, trend: "flat", confidence: { score: 90 }, risk_flags: [] });

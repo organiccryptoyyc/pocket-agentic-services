@@ -12,6 +12,18 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Portal schema and CPI history (2026-12-07)
+
+- **Portal descriptors (all 5 packs):** the Agentic Portal applies one `outputSchema` to every route of a
+  service, so a `POST /v1/verticals` answer (also a PNF health check) and `/v1/overview` were refused for lacking
+  the brief's `vertical`/`status`/`summary` (pmic-public-sector-signals `supplier-schema-violation`). The
+  descriptor schema now requires nothing and leaves `status` open; field types are unchanged. The openapi spec
+  keeps the strict Brief schema on `/v1/brief`. Cards unchanged (no on-chain update). New test: every route's
+  answer and an error body pass the portal schema.
+- **CPI history:** `fred:CPIAUCSL` moves to the `slow` retention class (10 years), so `POST /v1/inflation/adjust`
+  accepts months back to late 2016 again, including its own published example (`from: "2020-01"`). It had a
+  rolling 800 days (2024-10 onward). Scores are unaffected (they use a 365-day window).
+
 ## Change detection; company pack 0.15.0, public-sector pack 0.12.0 (2026-12-07)
 
 Batch 2.4 of the vertical build-out plan: "what changed since?" for one entity, from what the hub already keeps.

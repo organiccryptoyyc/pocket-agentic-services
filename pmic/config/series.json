@@ -69,7 +69,7 @@
     { "entity_id": "us-federal", "entity_type": "sector", "name": "U.S. federal government finances", "geography": "US", "industry": "public_budget" }
   ],
   "series": [
-    { "series_id": "fred:CPIAUCSL", "source_id": "fred", "entity_id": "us", "metric_name": "cpi_all_items", "label": "CPI, all items (SA)", "unit": "index", "frequency": "monthly", "category": "macro", "industry": "economy", "polarity": -1, "transform": "yoy_pct", "params": { "id": "CPIAUCSL" } },
+    { "series_id": "fred:CPIAUCSL", "source_id": "fred", "entity_id": "us", "metric_name": "cpi_all_items", "label": "CPI, all items (SA)", "unit": "index", "frequency": "monthly", "category": "macro", "industry": "economy", "polarity": -1, "transform": "yoy_pct", "retention_class": "slow", "params": { "id": "CPIAUCSL" } },
     { "series_id": "fred:CPILFESL", "source_id": "fred", "entity_id": "us", "metric_name": "cpi_core", "label": "Core CPI, less food and energy (SA)", "unit": "index", "frequency": "monthly", "category": "macro", "industry": "economy", "polarity": -1, "transform": "yoy_pct", "params": { "id": "CPILFESL" } },
     { "series_id": "fred:PPIACO", "source_id": "fred", "entity_id": "us", "metric_name": "ppi_all_commodities", "label": "PPI, all commodities", "unit": "index", "frequency": "monthly", "category": "macro", "industry": "economy", "polarity": -1, "transform": "yoy_pct", "params": { "id": "PPIACO" } },
     { "series_id": "fred:PAYEMS", "source_id": "fred", "entity_id": "us", "metric_name": "nonfarm_payrolls", "label": "Total nonfarm payrolls", "unit": "thousands", "frequency": "monthly", "category": "macro", "industry": "labor", "polarity": 1, "transform": "diff", "params": { "id": "PAYEMS" }, "cross_check": "us_payrolls" },

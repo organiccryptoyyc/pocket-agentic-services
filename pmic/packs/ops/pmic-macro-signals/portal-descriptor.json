@@ -86,13 +86,6 @@
       "horizon": {
         "type": "string"
       },
-      "status": {
-        "type": "string",
-        "enum": [
-          "ok",
-          "insufficient_data"
-        ]
-      },
       "score": {
         "type": [
           "integer",
@@ -505,15 +498,13 @@
             ]
           }
         }
+      },
+      "status": {
+        "type": "string",
+        "description": "ok or insufficient_data on briefs; other routes use their own values"
       }
     },
-    "required": [
-      "service",
-      "vertical",
-      "status",
-      "summary"
-    ],
-    "description": "The answer to POST /v1/brief. score, label and trend_basis are null on insufficient_data briefs; entity is an object on company briefs. Errors return {error: {code, message}} with HTTP 400; other routes return their own JSON objects (see the openapi spec)."
+    "description": "One schema for every route, so nothing is required: POST /v1/brief answers carry service, vertical, status and summary; other routes (overview, verticals, signals, catalog, health, version) return their own JSON objects (see the openapi spec). score, label and trend_basis are null on insufficient_data briefs; entity is an object on company briefs. Errors return {error: {code, message}} with HTTP 4xx."
   },
   "methods": {
     "GET /v1/health": "read",

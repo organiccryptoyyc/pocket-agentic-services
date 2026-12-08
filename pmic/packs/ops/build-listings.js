@@ -112,6 +112,16 @@ const OWNER = "pokt16cqt2tjzec6gsxdncl0v6k2aa7awya0wghevlw";
 const ENDPOINT = "https://agentic.organiccryptoyyc.com";
 const CU = 100000;
 
+// The portal applies one outputSchema to every route of a service (2026-12-07: a POST /v1/verticals
+// answer, which is also a PNF health check, was refused for lacking vertical/status/summary). The
+// descriptor therefore requires nothing and leaves status open (signals use no_data, health ok);
+// the openapi spec keeps the strict brief schema on /v1/brief.
+function portalOutput(schema) {
+  const { required, ...rest } = schema;
+  const { status, ...props } = rest.properties;
+  return { ...rest, properties: { ...props, status: { type: "string", description: "ok or insufficient_data on briefs; other routes use their own values" } } };
+}
+
 // BRIEF plus the pack's own extra fields, placed after attestation and before verified.
 function briefFor(b) {
   const extra = OUTPUT_PROPERTIES[b.service_id] || {};
@@ -223,8 +233,8 @@ function portal(b) {
       required: ["vertical"],
     },
     outputSchema: {
-      ...briefFor(b),
-      description: "The answer to POST /v1/brief. score, label and trend_basis are null on insufficient_data briefs; entity is an object on company briefs. Errors return {error: {code, message}} with HTTP 400; other routes return their own JSON objects (see the openapi spec).",
+      ...portalOutput(briefFor(b)),
+      description: "One schema for every route, so nothing is required: POST /v1/brief answers carry service, vertical, status and summary; other routes (overview, verticals, signals, catalog, health, version) return their own JSON objects (see the openapi spec). score, label and trend_basis are null on insufficient_data briefs; entity is an object on company briefs. Errors return {error: {code, message}} with HTTP 4xx.",
     },
     methods,
     example: { method: "POST", path: "/v1/brief", request: SAMPLES[b.service_id] ? SAMPLES[b.service_id].request : example(b), responseSummary: SAMPLES[b.service_id] ? SAMPLES[b.service_id].response : shapeOnly(b) },
