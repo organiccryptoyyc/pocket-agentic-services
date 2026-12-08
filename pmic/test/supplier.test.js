@@ -32,7 +32,7 @@ function fakeUsa(log = []) {
   return async (method, p, body) => {
     log.push({ method, p, body });
     if (p === "/api/v2/recipient/") {
-      const kw = body.keyword.toUpperCase();
+      const kw = body.keyword.toUpperCase().replace(/\.$/, "");
       return { results: RECIPIENTS.filter((r) => r.name.includes(kw) || r.uei === kw) };
     }
     const m = /^\/api\/v2\/recipient\/([^/]+)\/\?year=latest$/.exec(p);
@@ -116,6 +116,7 @@ test("profile from the registry: the suffix-free name finds the largest parent r
   assert.equal(out.resolution.matched_on, "registry_entity_id+name");
   assert.equal(out.resolution.other_parent_records[0].uei, "CWM4UN76ZQW8", "the other parent record under the same name is named");
   assert.ok(!out.resolution.other_parent_records.some((c) => c.uei === "LMXYZ1234567"), "a different name is never a match");
+  assert.equal(out.resolution.other_parent_records.filter((c) => c.uei === "CWM4UN76ZQW8").length, 1, "a record found by both searches is listed once");
   assert.match(out.evidence_hash, /^[0-9a-f]{64}$/);
   assert.equal(out.citations[0].url, "https://www.usaspending.gov/recipient/b97d-P/latest");
   noDuns(out);
