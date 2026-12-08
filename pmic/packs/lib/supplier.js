@@ -137,7 +137,8 @@ async function resolve(input, { usa, gleif, hubResolve }) {
   // USAspending's keyword is a substring match on the recipient name, largest first, so "LOCKHEED MARTIN CORPORATION"
   // misses the "LOCKHEED MARTIN CORP" parent record. Search the suffix-free key, then the name as given.
   const queries = [...new Set([...keys, names[0]])].slice(0, 3);
-  const found = (await Promise.all(queries.map((q) => recipients(usa, q)))).flat();
+  // The searches overlap, so one record can come back twice: keep each recipient record (id) once.
+  const found = [...new Map((await Promise.all(queries.map((q) => recipients(usa, q)))).flat().map((x) => [x.id, x])).values()];
   const exact = found.filter((x) => keys.has(nameKey(x.name)));
   const rec = pick(exact);
   if (!rec) {
