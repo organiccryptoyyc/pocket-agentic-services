@@ -12,6 +12,18 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Supplier Intelligence pack 0.1.0 (2026-12-08)
+
+Batch 3.1 of the vertical build-out plan (R1): a new paid service, `pmic-supplier-signals`, with three routes.
+
+- `POST /v1/supplier/profile`, `/v1/supplier/contracts` and `/v1/supplier/relationships` (`packs/lib/supplier.js`),
+  answered live from USAspending.gov (recipient profiles and hierarchy, prime awards, spending by agency and NAICS,
+  FFATA subawards) and GLEIF, with the hub registry (`POST /v1/resolve`) for identifiers. All free, no key.
+- Packs server: a bundle with no verticals serves only its own routes; its selftest is a live profile.
+- Listings: card, OpenAPI, portal descriptor, SAGE entry and health-check entry for the new service (other cards
+  unchanged). The card is new, so it needs a registration on MainNet (the owner's step in PSM).
+- Tests: `test/supplier.test.js` (8) against a fake USAspending and GLEIF; 174/174 in all.
+
 ## Change detection; company pack 0.15.0, public-sector pack 0.12.0 (2026-12-07)
 
 Batch 2.4 of the vertical build-out plan: "what changed since?" for one entity, from what the hub already keeps.

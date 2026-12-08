@@ -22,7 +22,7 @@
 
 const path = require("path");
 const { createServer, ClientError } = require("./lib/http");
-const { fetchJSON, cached } = require("./lib/net");
+const { fetchJSON, cached, withRetry } = require("./lib/net");
 const V = require("./lib/verticals");
 
 const PACK = require(path.resolve(__dirname, process.env.PACK_FILE || "bundle.json"));
@@ -489,6 +489,8 @@ const routes = new Map([
   ["POST /v1/explain", async (raw, req) => { const b = obj(raw); await inScope(b.series_id); req.usageTag = `series=${b.series_id}`; return wrap(await hub("/v1/explain", { series_id: b.series_id, horizon: horizonOf(b) })); }],
   ["POST /v1/catalog", async (raw) => wrap(await catalog(obj(raw)))],
 ]);
+// A bundle with no verticals (the supplier pack, Batch 3.1) sells only its own routes: no briefs or hub series.
+if (!PACK.verticals.length) for (const k of ["POST /v1/verticals", "POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/signal", "POST /v1/explain", "POST /v1/catalog"]) routes.delete(k);
 // The fields /v1/events reads. Anything else is refused (0.9.0): a misspelt filter such as 'entity'
 // used to be ignored, so the caller got every event back unfiltered.
 const EVENT_FIELDS = ["entity_id", "event_type", "severity", "since", "limit"];
@@ -616,6 +618,47 @@ if ((PACK.extra_routes || []).includes("token_risk")) {
     return withVerified(out, VF.forTokenRisk);
   });
 }
+// Batch 3.1 (R1): Supplier Intelligence. Live USAspending.gov and GLEIF reads (free, public, no key), plus the hub
+// registry for identifiers; lib/supplier.js has the logic and the sources. Answers about a company the registry
+// knows are recorded in the hub's snapshot history, like every other entity answer.
+let SUPPLIER = null;
+if ((PACK.extra_routes || []).includes("supplier")) {
+  const S = require("./lib/supplier");
+  const SUP_TTL = (PACK.supplier_cache_seconds || 3600) * 1000;
+  const USA = (process.env.USASPENDING_URL || "https://api.usaspending.gov").replace(/\/$/, "");
+  const GLEIF = (process.env.GLEIF_URL || "https://api.gleif.org/api/v1").replace(/\/$/, "");
+  const SUP_TIMEOUT = Number(process.env.SUPPLIER_TIMEOUT_MS || 20000);
+  const usa = async (method, p, body) => (await cached(`usa ${method} ${p} ${body ? JSON.stringify(body) : ""}`, SUP_TTL, async () => {
+    const res = await withRetry(() => fetchJSON(`${USA}${p}`, method === "GET" ? {} : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, SUP_TIMEOUT));
+    if (!res.ok) throw new ClientError(400, "upstream_unavailable", `USAspending answered HTTP ${res.status}; try again shortly`);
+    return res.body;
+  })).value;
+  const gleif = async (p) => (await cached(`gleif ${p}`, SUP_TTL, () => withRetry(() => fetchJSON(`${GLEIF}${p}`, { headers: { Accept: "application/vnd.api+json" } }, SUP_TIMEOUT)))).value;
+  const hubResolve = async (id) => {
+    const r = await hub("/v1/resolve", { ids: [id] });
+    return (r && r.resolved && r.resolved[0]) || null;
+  };
+  const deps = () => ({ usa, gleif, hubResolve, now: Date.now() });
+  const FIELDS = { profile: ["supplier"], contracts: ["supplier", "from", "to", "sort", "limit", "family"], relationships: ["supplier", "from", "to"] };
+  const run = (name) => async (raw, req) => {
+    const b = obj(raw);
+    const unknown = Object.keys(b).filter((k) => !FIELDS[name].includes(k));
+    if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/supplier/${name} takes ${FIELDS[name].join(", ")}`);
+    let r;
+    try {
+      r = await S[name](b, deps());
+    } catch (e) {
+      if (e instanceof S.SupplierError) throw new ClientError(e.status, e.code, e.message, e.details);
+      throw e;
+    }
+    req.usageTag = `supplier=${r.out.supplier.uei}`;
+    const out = wrap(r.out);
+    if (r.entityId) snapshot(`supplier:${name}`, r.entityId, out);
+    return out;
+  };
+  for (const name of Object.keys(FIELDS)) routes.set(`POST /v1/supplier/${name}`, run(name));
+  SUPPLIER = { profile: (b) => S.profile(b, deps()) };
+}
 if ((PACK.extra_routes || []).includes("inflation_adjust")) routes.set("POST /v1/inflation/adjust", async (raw) => wrap(await inflationAdjust(obj(raw))));
 if ((PACK.extra_routes || []).includes("crypto_tools")) {
   // Deterministic utilities: no hub, no network. Bad input is a 400 with the reason.
@@ -636,6 +679,19 @@ if ((PACK.extra_routes || []).includes("crypto_tools")) {
 // income), so an entity vertical passes when any of up to three companies scores, tried in order:
 // the bundle's selftest_entities, then the rest.
 async function selftest() {
+  // A pack with no verticals proves its supplier routes instead: one live profile of the bundle's selftest supplier.
+  if (!PACK.verticals.length && SUPPLIER) {
+    const who = PACK.selftest_supplier || "lmt";
+    let r;
+    try {
+      const { out } = await SUPPLIER.profile({ supplier: who });
+      r = { route: "supplier/profile", supplier: who, uei: out.supplier.uei, pass: !!out.supplier.uei && typeof out.federal_totals.obligations_usd === "number" };
+    } catch (e) {
+      r = { route: "supplier/profile", supplier: who, status: "error", code: e && e.code ? e.code : "unavailable", pass: false };
+    }
+    if (!r.pass) throw new ClientError(400, "selftest_failed", `supplier/profile: ${r.code || "no UEI or totals"}`);
+    return { service: PACK.service_id, pack_version: PACK.version, pass: true, results: [r] };
+  }
   const preferred = PACK.selftest_entities || ((PACK.entities || []).includes("pfe") ? ["pfe"] : []);
   const order = [...new Set([...preferred, ...(PACK.entities || [])])].slice(0, 3);
   const one = async (v, entity) => {
@@ -671,9 +727,13 @@ function health() {
 // correct its call without reading the spec. Only routes this pack serves get an entry.
 const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
 function routeExamples() {
-  const plain = PACK.verticals.find((v) => !needsEntity(v)) || PACK.verticals[0];
+  const plain = PACK.verticals.find((v) => !needsEntity(v)) || PACK.verticals[0] || { id: null };
   const ent = (PACK.entities || [])[0];
+  const sup = PACK.selftest_supplier || "lmt";
   const all = {
+    "POST /v1/supplier/profile": { supplier: sup },
+    "POST /v1/supplier/contracts": { supplier: sup, limit: 10 },
+    "POST /v1/supplier/relationships": { supplier: sup },
     "POST /v1/verticals": {},
     "POST /v1/brief": { vertical: plain.id, horizon: PACK.default_horizon, ...(needsEntity(plain) && ent ? { entity_id: ent } : {}) },
     "POST /v1/overview": PACK.verticals.some((v) => !needsEntity(v)) ? {} : { entity_id: ent },

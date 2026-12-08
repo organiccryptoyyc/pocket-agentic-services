@@ -121,11 +121,126 @@ function briefFor(b) {
 
 const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "peer_table";
 
+// Batch 3.1 (2026-12-08): the supplier pack has no verticals and sells three routes of its own (lib/supplier.js).
+const isSupplier = (b) => !b.verticals.length && (b.extra_routes || []).includes("supplier");
+const SUPPLIER_ROUTES = ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships"];
+// From a local run against live USAspending and GLEIF on 2026-12-08 (trimmed; every field keeps its real type).
+const SUPPLIER_SAMPLE = {
+  request: { supplier: "lmt" },
+  response: { service: "pmic-supplier-signals", pack_version: "0.1.0", supplier: { name: "LOCKHEED MARTIN CORP", uei: "ZFN2JJXBLZT3", record_level: "parent", alternate_names: [], business_types: ["other_than_small_business"], small_business: false, location: { city: "BETHESDA", state: "MD", zip5: "20817", country: "USA", congressional_district: "MD-08" }, parent: null, other_parent_records: [] }, federal_totals: { period: "latest 12 months (USAspending 'latest')", obligations_usd: 48766000000, transactions: 9000, loans_face_value_usd: 0, note: "All award types obligated to this record; a parent record sums its children." }, registry: { entity_id: "lmt", matched_on: "entity_id", name: "Lockheed Martin Corp.", ticker: "LMT", cik: "0000936468", lei: "DPRBOZP0K5RM2YE8UU08" }, lei_record: { status: "ok", lei: "DPRBOZP0K5RM2YE8UU08", legal_name: "LOCKHEED MARTIN CORPORATION", jurisdiction: "US-MD", entity_status: "ACTIVE", direct_parent: { status: "exception", reason: "NON_CONSOLIDATING" } }, resolution: { input: "lmt", matched_on: "registry_entity_id+name", entity_id: "lmt", uei: "ZFN2JJXBLZT3" }, citations: [{ source: "USAspending.gov recipient profile", url: "https://www.usaspending.gov/recipient/b97d19b0-833c-8d8f-3a2c-157d04ea55ef-P/latest" }], as_of: "2026-12-08", evidence_hash: "0".repeat(64) },
+};
+const SUPPLIER_DESC = "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs.";
+const SUPPLIER_OUTPUT = {
+  type: "object",
+  description: "Every supplier answer: the supplier ({name, uei, record_level}), the route's own sections, resolution (what the input matched and, for a name held by several parent records, the others), citations, as_of and an evidence_hash (SHA-256 of the sections). Errors return {error: {code, message}} with HTTP 400.",
+  properties: {
+    service: { type: "string" }, pack_version: { type: "string" },
+    supplier: { type: "object", properties: { name: { type: "string" }, uei: { type: "string" }, record_level: { type: "string", enum: ["parent", "child", "recipient"] } } },
+    federal_totals: { type: "object", description: "profile: obligations and transactions over the latest 12 months, all award types." },
+    registry: { description: "profile: the PMIC registry entry ({entity_id, ticker, cik, lei}) when the supplier is one, else null." },
+    lei_record: { description: "profile and relationships: the GLEIF record and its accounting parents when the registry holds an LEI, else null." },
+    window: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } },
+    summary: { type: "object", description: "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards." },
+    by_agency: { type: "array", items: { type: "object" } }, by_naics: { type: "array", items: { type: "object" } }, awards: { type: "array", items: { type: "object" } },
+    corporate_family: { type: "object" }, legal_parents: { description: "relationships: as lei_record." }, customers: { type: "object" }, supplies_to_primes: { type: "object" }, subcontractors: { type: "object" },
+    resolution: { type: "object" }, citations: { type: "array", items: { type: "object", properties: { source: { type: "string" }, url: { type: "string" } } } },
+    as_of: { type: "string" }, evidence_hash: { type: "string" },
+  },
+  required: ["service", "supplier", "resolution", "as_of"],
+};
+const SUPPLIER_BODIES = {
+  "/v1/supplier/profile": { summary: "Who a federal supplier is: name, UEI, record level (parent, child or standalone), alternate names, business types, small-business status, location and congressional district, parent record, obligations over the latest 12 months, and the GLEIF legal record with its accounting parents when the registry holds its LEI.", props: {} },
+  "/v1/supplier/contracts": { summary: "Prime contract awards with actions in a window (default the last 365 days, at most five years), across the corporate family when the supplier is a parent record: obligations in the window by awarding agency and by NAICS (the whole family), the top agency's share, and the largest awards (or the newest) with agency, dates, NAICS, PSC, lifetime amount and a USAspending link.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" }, sort: { type: "string", enum: ["amount", "start_date"] }, limit: { type: "integer", minimum: 1, maximum: 50 }, family: { type: "boolean", description: "Default true: a parent record's children are included." } } },
+  "/v1/supplier/relationships": { summary: "Who a supplier is tied to in federal records: parent and child recipients (SAM.gov hierarchy via USAspending), GLEIF direct and ultimate accounting parents, customer agencies by obligations in the window, the primes it subcontracts to (FFATA reports naming it), and the subcontractors under its five largest prime contracts in the window (its own family listed apart).", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } } },
+};
+
+function supplierCard(b, updated) {
+  return {
+    schema: "pocket-service-card/v1",
+    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}. supplier is a UEI, LEI, CIK, ticker or exact company name. Every response is a single JSON object. Public records, not a credit, legal or investment opinion.`,
+    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `${SUPPLIER_ROUTES.join(", ")}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
+    apis: [`${b.service_id}-supplier`],
+    specs: [{ kind: "openapi", api: `${b.service_id}-supplier`, url: `${RAW}/ops/${b.service_id}/openapi.json` }],
+    access: "public",
+    results: "variable",
+    serving: {
+      backend: "Node.js HTTP server (zero npm dependencies) behind a RelayMiner at http://<container>:8080. No caller auth. Reads api.usaspending.gov and api.gleif.org live (free, no key; 1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS.",
+      implementations: [`${b.service_id} >= 0.1`],
+      min_disk_gb: 1,
+      min_ram_gb: 1,
+      healthcheck: [
+        { rpc_type: "REST", request: { path: "/v1/version", method: "GET" }, expect: { json_path: "$.service", matches: `^${b.service_id}$` }, notes: "Identity probe." },
+        { rpc_type: "REST", request: { path: "/v1/health", method: "GET" }, expect: { json_path: "$.status", matches: "^ok$" }, notes: "Readiness probe." },
+        { rpc_type: "REST", request: { path: "/v1/supplier/profile", method: "POST", body: { supplier: "ZFN2JJXBLZT3" } }, expect: { json_path: "$.supplier.uei", matches: "^ZFN2JJXBLZT3$" }, notes: "Functional probe: a live USAspending profile (cached for an hour)." },
+      ],
+      notes: "Each upstream read has a 20 s timeout and one retry; use a relay timeout of 30 s. Gateway operators: configure as type passthrough with rpc_types [\"rest\"].",
+    },
+    docs: `${REPO}/blob/main/pmic/packs/README.md`,
+    updated,
+  };
+}
+
+function supplierPortal(b) {
+  const methods = { "GET /v1/health": "read", "GET /v1/version": "read" };
+  for (const r of SUPPLIER_ROUTES) methods[r] = "read";
+  return {
+    serviceId: b.service_id,
+    displayName: b.display_name,
+    description: `${b.description} Results vary as public records update (1-hour cache). Not a credit, legal or investment opinion. Pay per request in USDC; no account, no API key.`,
+    category: b.category,
+    protocols: ["rest"],
+    inputSchema: {
+      type: "object",
+      description: "Body for POST /v1/supplier/profile (contracts and relationships take the same supplier field plus a window).",
+      properties: { supplier: { type: "string", description: SUPPLIER_DESC } },
+      required: ["supplier"],
+    },
+    outputSchema: SUPPLIER_OUTPUT,
+    methods,
+    example: { method: "POST", path: "/v1/supplier/profile", request: SUPPLIER_SAMPLE.request, responseSummary: SUPPLIER_SAMPLE.response },
+    pocket: {
+      network: "mainnet",
+      serviceId: b.service_id,
+      computeUnitsPerRelay: CU,
+      supplierOperator: SUPPLIER,
+      supplierEndpoint: ENDPOINT,
+      owner: OWNER,
+      registrationTx: REGISTRATION_TX[b.service_id] || "{{REGISTRATION_TX}}",
+      healthChecks: [`GET /v1/version contains "service":"${b.service_id}"`, 'GET /v1/health contains "status":"ok"', 'POST /v1/supplier/profile {"supplier":"ZFN2JJXBLZT3"} contains "ZFN2JJXBLZT3"'],
+    },
+  };
+}
+
+function supplierOpenapi(b) {
+  const err = { description: "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };
+  const ok = { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Supplier" } } } };
+  const paths = {};
+  for (const [p, d] of Object.entries(SUPPLIER_BODIES)) {
+    paths[p] = { post: { summary: d.summary, requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { supplier: { type: "string", description: SUPPLIER_DESC }, ...d.props }, required: ["supplier"] } } } }, responses: { 200: ok, 400: err } } };
+  }
+  paths["/v1/version"] = { get: { summary: "Service identity.", responses: { 200: { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } } } } };
+  paths["/v1/health"] = { get: { summary: "Readiness.", responses: { 200: { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } } } } };
+  return {
+    openapi: "3.0.3",
+    info: { title: b.display_name, version: b.version, description: b.description },
+    servers: [{ url: ENDPOINT }],
+    paths,
+    components: {
+      schemas: {
+        Object: { type: "object" },
+        Error: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string", description: "invalid_input, supplier_not_found, upstream_unavailable or request_not_served" }, message: { type: "string" }, field: { type: "string" }, candidates: { type: "array", items: { type: "object", properties: { name: { type: "string" }, uei: { type: "string" }, level: { type: "string" }, obligations_12m_usd: { type: "number" } } } }, example: { type: "object" }, routes: { type: "array", items: { type: "string" } } } } } },
+        Supplier: oas30(SUPPLIER_OUTPUT),
+      },
+    },
+  };
+}
+
 // card: the on-chain card's list. Routes added since the last registration (Batch 2.4's /v1/changes) are served and
 // documented in the OpenAPI and portal files, but join the card only when the owner next re-registers it.
 const CARD_PENDING_ROUTES = new Set(["POST /v1/changes"]);
 function routesOf(b, { card = false } = {}) {
   if (card) return routesOf(b).filter((r) => !CARD_PENDING_ROUTES.has(r));
+  if (isSupplier(b)) return SUPPLIER_ROUTES.slice();
   const r = ["POST /v1/verticals", "POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/signal", "POST /v1/explain", "POST /v1/catalog"];
   if (b.events_scope) r.push("POST /v1/events");
   if (b.evidence_packet) r.push("POST /v1/evidence-packet");
@@ -176,6 +291,7 @@ function cardDescription(b) {
 
 // `updated` is passed in: the existing card's date when nothing else changed.
 function card(b, updated = new Date().toISOString().slice(0, 10)) {
+  if (isSupplier(b)) return supplierCard(b, updated);
   return {
     schema: "pocket-service-card/v1",
     description: cardDescription(b),
@@ -204,6 +320,7 @@ function card(b, updated = new Date().toISOString().slice(0, 10)) {
 }
 
 function portal(b) {
+  if (isSupplier(b)) return supplierPortal(b);
   const methods = { "GET /v1/health": "read", "GET /v1/version": "read" };
   for (const r of routesOf(b)) methods[r] = "read";
   return {
@@ -241,7 +358,13 @@ function portal(b) {
   };
 }
 
+// The third probe: POST /v1/verticals on brief packs, a live profile on the supplier pack.
+const probe = (b) => (isSupplier(b)
+  ? { name: "supplier-profile", path: "/v1/supplier/profile", body: '{"supplier":"ZFN2JJXBLZT3"}', contains: '"ZFN2JJXBLZT3"', timeout: "30s" }
+  : { name: "verticals", path: "/v1/verticals", body: "{}", contains: `"service":"${b.service_id}"`, timeout: "5s" });
+
 function sage(b) {
+  const pr = probe(b);
   return `# SAGE gateway configuration for ${b.service_id}. Send to the Pocket partner channel /
 # portal@pokt.foundation. Gateways do NOT read the service card; without this entry SAGE refuses
 # REST requests for the service and it is not discoverable on agent.pocket.network.
@@ -251,7 +374,7 @@ gateway_config:
       type: passthrough
       rpc_types: ["rest"]
       timeout_config:
-        relay_timeout: 15s        # relay path is a hub read behind a 5-minute cache
+        relay_timeout: ${isSupplier(b) ? "30s        # live USAspending and GLEIF reads behind a 1-hour cache" : "15s        # relay path is a hub read behind a 5-minute cache"}
   active_health_checks:
     local:
       - service_id: ${b.service_id}
@@ -271,15 +394,15 @@ gateway_config:
             expected_status_code: 200
             reputation_signal: major_error
             timeout: 5s
-          - name: verticals
+          - name: ${pr.name}
             type: rest
             method: POST
-            path: /v1/verticals
-            body: '{}'
+            path: ${pr.path}
+            body: '${pr.body}'
             expected_status_code: 200
-            expected_response_contains: '"service":"${b.service_id}"'
+            expected_response_contains: '${pr.contains}'
             reputation_signal: major_error
-            timeout: 5s
+            timeout: ${pr.timeout}
         # No sync_check / sync_allowance: not a blockchain service.
 `;
 }
@@ -304,6 +427,7 @@ function oas30(schema) {
 }
 
 function openapi(b) {
+  if (isSupplier(b)) return supplierOpenapi(b);
   const err = { description: "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };
   const ok = (ref) => ({ description: "OK", content: { "application/json": { schema: { $ref: `#/components/schemas/${ref}` } } } });
   const body = (props, required = []) => ({ required: true, content: { "application/json": { schema: { type: "object", properties: props, required } } } });
@@ -367,6 +491,7 @@ function openapi(b) {
 }
 
 function healthEntry(b) {
+  const pr = probe(b);
   return `- service_id: ${b.service_id}
   # ${b.display_name}: an agentic REST service (not a blockchain), so no sync_check or
   # sync_allowance. Identity, readiness and one functional check, matching the service card.
@@ -389,14 +514,14 @@ function healthEntry(b) {
       expected_response_contains: '"status":"ok"'
       timeout: 5s
       reputation_signal: major_error
-    - name: verticals
+    - name: ${pr.name}
       type: rest
       method: POST
-      path: /v1/verticals
-      body: '{}'
+      path: ${pr.path}
+      body: '${pr.body}'
       expected_status_code: 200
-      expected_response_contains: '"service":"${b.service_id}"'
-      timeout: 5s
+      expected_response_contains: '${pr.contains}'
+      timeout: ${pr.timeout}
       reputation_signal: major_error
 `;
 }

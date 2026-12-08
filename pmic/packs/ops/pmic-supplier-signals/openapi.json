@@ -1,0 +1,393 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "PMIC Supplier Intelligence",
+    "version": "0.1.0",
+    "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, location, business types, small-business status, parent record, federal obligations over the latest 12 months and the GLEIF legal record. Contracts: prime contract awards in a window (up to five years) across the corporate family, with obligations by awarding agency and NAICS. Relationships: parent and child recipients, GLEIF accounting parents, customer agencies, the primes it subcontracts to and the subcontractors under its largest prime contracts (FFATA reports). Sources: USAspending.gov (U.S. Treasury) and GLEIF, both free and public; every answer cites them and carries an evidence hash."
+  },
+  "servers": [
+    {
+      "url": "https://agentic.organiccryptoyyc.com"
+    }
+  ],
+  "paths": {
+    "/v1/supplier/profile": {
+      "post": {
+        "summary": "Who a federal supplier is: name, UEI, record level (parent, child or standalone), alternate names, business types, small-business status, location and congressional district, parent record, obligations over the latest 12 months, and the GLEIF legal record with its accounting parents when the registry holds its LEI.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supplier": {
+                    "type": "string",
+                    "description": "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs."
+                  }
+                },
+                "required": [
+                  "supplier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/contracts": {
+      "post": {
+        "summary": "Prime contract awards with actions in a window (default the last 365 days, at most five years), across the corporate family when the supplier is a parent record: obligations in the window by awarding agency and by NAICS (the whole family), the top agency's share, and the largest awards (or the newest) with agency, dates, NAICS, PSC, lifetime amount and a USAspending link.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supplier": {
+                    "type": "string",
+                    "description": "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs."
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "sort": {
+                    "type": "string",
+                    "enum": [
+                      "amount",
+                      "start_date"
+                    ]
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "family": {
+                    "type": "boolean",
+                    "description": "Default true: a parent record's children are included."
+                  }
+                },
+                "required": [
+                  "supplier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/relationships": {
+      "post": {
+        "summary": "Who a supplier is tied to in federal records: parent and child recipients (SAM.gov hierarchy via USAspending), GLEIF direct and ultimate accounting parents, customer agencies by obligations in the window, the primes it subcontracts to (FFATA reports naming it), and the subcontractors under its five largest prime contracts in the window (its own family listed apart).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supplier": {
+                    "type": "string",
+                    "description": "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs."
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "supplier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/version": {
+      "get": {
+        "summary": "Service identity.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "summary": "Readiness.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Object": {
+        "type": "object"
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "invalid_input, supplier_not_found, upstream_unavailable or request_not_served"
+              },
+              "message": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "uei": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "string"
+                    },
+                    "obligations_12m_usd": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "type": "object"
+              },
+              "routes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Supplier": {
+        "type": "object",
+        "description": "Every supplier answer: the supplier ({name, uei, record_level}), the route's own sections, resolution (what the input matched and, for a name held by several parent records, the others), citations, as_of and an evidence_hash (SHA-256 of the sections). Errors return {error: {code, message}} with HTTP 400.",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "pack_version": {
+            "type": "string"
+          },
+          "supplier": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "uei": {
+                "type": "string"
+              },
+              "record_level": {
+                "type": "string",
+                "enum": [
+                  "parent",
+                  "child",
+                  "recipient"
+                ]
+              }
+            }
+          },
+          "federal_totals": {
+            "type": "object",
+            "description": "profile: obligations and transactions over the latest 12 months, all award types."
+          },
+          "registry": {
+            "description": "profile: the PMIC registry entry ({entity_id, ticker, cik, lei}) when the supplier is one, else null."
+          },
+          "lei_record": {
+            "description": "profile and relationships: the GLEIF record and its accounting parents when the registry holds an LEI, else null."
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          },
+          "summary": {
+            "type": "object",
+            "description": "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards."
+          },
+          "by_agency": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "by_naics": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "awards": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "corporate_family": {
+            "type": "object"
+          },
+          "legal_parents": {
+            "description": "relationships: as lei_record."
+          },
+          "customers": {
+            "type": "object"
+          },
+          "supplies_to_primes": {
+            "type": "object"
+          },
+          "subcontractors": {
+            "type": "object"
+          },
+          "resolution": {
+            "type": "object"
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "as_of": {
+            "type": "string"
+          },
+          "evidence_hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "supplier",
+          "resolution",
+          "as_of"
+        ]
+      }
+    }
+  }
+}
