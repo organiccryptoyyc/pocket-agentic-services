@@ -12,6 +12,17 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Name lookup and /v1/changes summary (2026-12-08, PNF report)
+
+- Hub registry: a company name no longer has to be the full legal name. "Holding" and "Holdings" are
+  dropped like "Corporation", so "Booz Allen Hamilton" now matches "Booz Allen Hamilton Holding
+  Corporation". When there's still no exact match, a name that starts with every word sent is used
+  (`matched_on: "name_prefix"`; whole words, at least 4 letters). Two or more such entities answer
+  `ambiguous_identifier` with candidates, never a guess. Needs a `pmic-hub` redeploy.
+- Portal descriptors: `summary` is a string on briefs and an object of counts on `/v1/changes`; the
+  one outputSchema now allows both. The schema test calls `/v1/changes` with a real entity (it failed
+  on the old descriptor with PNF's exact error). PNF re-pulls the descriptors. 184/184.
+
 ## Supplier Intelligence pack 0.2.0 (2026-12-08)
 
 Batch 3.2 of the vertical build-out plan (R1 with R5 data): two more routes on `pmic-supplier-signals`.

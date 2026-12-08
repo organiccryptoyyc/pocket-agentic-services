@@ -669,7 +669,7 @@
           },
           "entity_resolution": {
             "type": "object",
-            "description": "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, ...)."
+            "description": "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, name_prefix, ...)."
           },
           "horizon": {
             "type": "string"

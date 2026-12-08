@@ -53,6 +53,20 @@ test("resolve: bare values find their scheme; a prefix or scheme field pins it",
   assert.equal(R.resolveOne(reg, "Tesla").code, "unknown_identifier");
 });
 
+test("a short form of a legal name finds the entity (PNF 2026-12-08: 'Booz Allen Hamilton')", () => {
+  for (const input of ["Booz Allen Hamilton", "Booz Allen Hamilton Holding Corporation", "booz allen hamilton holding", "Booz Allen"]) {
+    assert.equal(R.resolveOne(reg, input).entity_id, "bah", input);
+  }
+  assert.equal(R.resolveOne(reg, "Booz Allen Hamilton").matched_on, "name", "Holding is a suffix like Corporation");
+  assert.equal(R.resolveOne(reg, "Booz Allen").matched_on, "name_prefix");
+  assert.equal(R.resolveOne(reg, "Booz Al").code, "unknown_identifier", "whole words only");
+  assert.equal(R.resolveOne(reg, "Boo").code, "unknown_identifier", "too short to search");
+  const overlay = { sources: {}, entities: { aapl: { aliases: ["Acme Widgets"] }, msft: { aliases: ["Acme Tools"] } } };
+  const r = R.resolveOne(R.build(catalog, { overlay }), "Acme");
+  assert.equal(r.code, "ambiguous_identifier", "two entities start with the name: candidates, never a guess");
+  assert.deepEqual(r.candidates.map((c) => c.entity_id).sort(), ["aapl", "msft"]);
+});
+
 test("an ambiguous name answers with its candidates, never a guess", () => {
   const overlay = { sources: {}, entities: { aapl: { aliases: ["Acme"] }, msft: { aliases: ["ACME Inc."] } } };
   const r = R.resolveOne(R.build(catalog, { overlay }), "acme");

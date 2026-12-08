@@ -60,7 +60,7 @@ const isinFromCusip = (cusip, country = "US") => `${country}${cusip}${isinCheck(
 
 // ---- normalization: one key per identifier ---------------------------------------------------
 
-const SUFFIXES = new Set(["inc", "incorporated", "corp", "corporation", "co", "company", "plc", "ltd", "limited", "llc", "sa", "ag", "nv", "se", "group"]);
+const SUFFIXES = new Set(["inc", "incorporated", "corp", "corporation", "co", "company", "plc", "ltd", "limited", "llc", "sa", "ag", "nv", "se", "group", "holding", "holdings"]);
 function nameKey(s) {
   const words = String(s).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
   if (words[0] === "the" && words.length > 1) words.shift();
@@ -195,13 +195,22 @@ function resolveOne(reg, input, scheme = null) {
     const key = NORMALIZE[s](raw);
     if (key === null) continue;
     if (s === "name") {
-      const hits = reg.index.name.get(key);
+      let hits = reg.index.name.get(key);
+      let how = "name";
+      // No exact name: a name that starts with every word sent ("Booz Allen Hamilton" -> "Booz Allen Hamilton
+      // Holding Corporation", PNF 2026-12-08). Whole words only, at least 4 letters sent; two or more entities
+      // answer as ambiguous with candidates, never a guess.
+      if (!hits && key.length >= 4) {
+        const found = new Set();
+        for (const [k, ids] of reg.index.name) if (k.startsWith(key + " ")) for (const id of ids) found.add(id);
+        if (found.size) { hits = found; how = "name_prefix"; }
+      }
       if (!hits) continue;
       if (hits.size > 1) {
-        const candidates = [...hits].map((id) => ({ entity_id: id, name: reg.records.get(id).name }));
+        const candidates = [...hits].slice(0, 10).map((id) => ({ entity_id: id, name: reg.records.get(id).name }));
         return { input, code: "ambiguous_identifier", message: `'${input}' names more than one entity (${candidates.map((c) => `${c.entity_id}: ${c.name}`).join("; ")}); send an exact identifier (LEI, CIK, ticker or entity_id)`, candidates };
       }
-      return { input, entity_id: [...hits][0], matched_on: "name" };
+      return { input, entity_id: [...hits][0], matched_on: how };
     }
     const id = reg.index[s].get(key);
     if (id) return { input, entity_id: id, matched_on: s };

@@ -81,7 +81,7 @@
       },
       "entity_resolution": {
         "type": "object",
-        "description": "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, ...)."
+        "description": "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, name_prefix, ...)."
       },
       "horizon": {
         "type": "string"
@@ -111,9 +111,6 @@
           "null"
         ],
         "description": "score_history, input_trends, or null when there is no trend."
-      },
-      "summary": {
-        "type": "string"
       },
       "drivers": {
         "type": "array",
@@ -502,6 +499,13 @@
       "status": {
         "type": "string",
         "description": "ok or insufficient_data on briefs; other routes use their own values"
+      },
+      "summary": {
+        "type": [
+          "string",
+          "object"
+        ],
+        "description": "Text on briefs; on /v1/changes an object of counts (data_changes, revisions, events, high_severity_events, changed, ...)"
       }
     },
     "description": "One schema for every route, so nothing is required: POST /v1/brief answers carry service, vertical, status and summary; other routes (overview, verticals, signals, catalog, health, version) return their own JSON objects (see the openapi spec). score, label and trend_basis are null on insufficient_data briefs; entity is an object on company briefs. Errors return {error: {code, message}} with HTTP 4xx."

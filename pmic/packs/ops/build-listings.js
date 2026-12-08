@@ -85,7 +85,7 @@ const BRIEF = {
   properties: {
     service: { type: "string" }, pack_version: { type: "string" }, vertical: { type: "string" }, title: { type: "string" }, question: { type: "string" },
     entity: { description: "The company ({entity_id, name, ticker, industry, identifiers {lei, cik, isin}}) on company briefs; absent otherwise." },
-    entity_resolution: { type: "object", description: "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, ...)." },
+    entity_resolution: { type: "object", description: "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, name_prefix, ...)." },
     horizon: { type: "string" }, status: { type: "string", enum: ["ok", "insufficient_data"] },
     score: { type: ["integer", "null"], minimum: 0, maximum: 100, description: "Integer 0-100, or null when status is insufficient_data." },
     label: { type: ["string", "null"], description: "The vertical's label for the score, or null with no score." }, trend: { type: "string" },
@@ -120,8 +120,9 @@ const CU = 100000;
 // the openapi spec keeps the strict brief schema on /v1/brief.
 function portalOutput(schema) {
   const { required, ...rest } = schema;
-  const { status, ...props } = rest.properties;
-  return { ...rest, properties: { ...props, status: { type: "string", description: "ok or insufficient_data on briefs; other routes use their own values" } } };
+  const { status, summary, ...props } = rest.properties;
+  // summary is text on briefs and an object of counts on /v1/changes (PNF 2026-12-08), so the one schema takes both.
+  return { ...rest, properties: { ...props, status: { type: "string", description: "ok or insufficient_data on briefs; other routes use their own values" }, summary: { type: ["string", "object"], description: "Text on briefs; on /v1/changes an object of counts (data_changes, revisions, events, high_severity_events, changed, ...)" } } };
 }
 
 // BRIEF plus the pack's own extra fields, placed after attestation and before verified.
