@@ -1,14 +1,14 @@
 {
   "serviceId": "pmic-supplier-signals",
   "displayName": "PMIC Supplier Intelligence",
-  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, location, business types, small-business status, parent record, federal obligations over the latest 12 months and the GLEIF legal record. Contracts: prime contract awards in a window (up to five years) across the corporate family, with obligations by awarding agency and NAICS. Relationships: parent and child recipients, GLEIF accounting parents, customer agencies, the primes it subcontracts to and the subcontractors under its largest prime contracts (FFATA reports). Sources: USAspending.gov (U.S. Treasury) and GLEIF, both free and public; every answer cites them and carries an evidence hash. Results vary as public records update (1-hour cache). Not a credit, legal or investment opinion. Pay per request in USDC; no account, no API key.",
+  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, business types, parent record, federal obligations (12 months) and the GLEIF record. Contracts: prime awards in a window across the corporate family, by agency and NAICS. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes it subcontracts to and its subcontractors (FFATA). Compliance: 11 U.S. sanctions and export lists, EPA violations and penalties, OSHA inspections. Financial risk: SEC distress indicators, bankruptcy, restatement and late-filing events, going-concern mentions, federal dependence. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them and carries an evidence hash. Results vary as public records update (1-hour cache). Not a credit, legal or investment opinion. Pay per request in USDC; no account, no API key.",
   "category": "business",
   "protocols": [
     "rest"
   ],
   "inputSchema": {
     "type": "object",
-    "description": "Body for POST /v1/supplier/profile (contracts and relationships take the same supplier field plus a window).",
+    "description": "Body for POST /v1/supplier/profile (contracts, relationships, compliance and financial-risk take the same supplier field plus a window).",
     "properties": {
       "supplier": {
         "type": "string",
@@ -71,7 +71,7 @@
       },
       "summary": {
         "type": "object",
-        "description": "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards."
+        "description": "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards. compliance: sanctions status, epa and osha counts, flags. financial-risk: highest_severity and flags ({severity: info|watch|warn|severe, source, text, url?})."
       },
       "by_agency": {
         "type": "array",
@@ -106,6 +106,53 @@
       "subcontractors": {
         "type": "object"
       },
+      "sanctions": {
+        "type": "object",
+        "description": "compliance: status (match, possible_match, no_match or unavailable), the lists screened, entries_screened, list_read_at and matches ({match: exact|partial, list, listed_name, programs, start_date, country, source_list_url})."
+      },
+      "epa": {
+        "type": "object",
+        "description": "compliance: EPA ECHO facilities named for the supplier, with significant violators, current violations, formal actions, penalties and the 15 most notable facilities; or status not_checked or unavailable with a reason."
+      },
+      "osha": {
+        "type": "object",
+        "description": "compliance: OSHA inspections opened in the window with serious, willful and repeat violations and current penalties; status not_checked when the server has no Department of Labor key."
+      },
+      "not_covered": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "compliance and financial-risk: what the answer does not check."
+      },
+      "sec_filer": {
+        "type": "object",
+        "description": "financial-risk: status (ok, not_a_filer, not_checked or unavailable), cik, how it matched, filer name and EDGAR link."
+      },
+      "indicators": {
+        "description": "financial-risk: the latest fiscal year's revenue and change, net and operating margin, current ratio, liabilities to assets, equity, interest coverage, cash, operating cash flow and loss years; null when not an SEC filer."
+      },
+      "annual": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        },
+        "description": "financial-risk: up to four fiscal years of XBRL values."
+      },
+      "filing_events": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        },
+        "description": "financial-risk: 8-K items 1.03, 2.04, 2.06, 3.01, 4.01 and 4.02, and late-filing notices, in the window, with links."
+      },
+      "going_concern_mentions": {
+        "description": "financial-risk: 10-K and 10-Q filings in the window that mention substantial doubt about going concern (EDGAR full-text search)."
+      },
+      "federal_dependence": {
+        "type": "object",
+        "description": "financial-risk: federal obligations over the latest 12 months and their share of the latest fiscal year's revenue."
+      },
       "resolution": {
         "type": "object"
       },
@@ -136,7 +183,9 @@
     "GET /v1/version": "read",
     "POST /v1/supplier/profile": "read",
     "POST /v1/supplier/contracts": "read",
-    "POST /v1/supplier/relationships": "read"
+    "POST /v1/supplier/relationships": "read",
+    "POST /v1/supplier/compliance": "read",
+    "POST /v1/supplier/financial-risk": "read"
   },
   "example": {
     "method": "POST",

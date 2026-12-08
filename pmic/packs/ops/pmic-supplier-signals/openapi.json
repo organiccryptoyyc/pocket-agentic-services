@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Supplier Intelligence",
-    "version": "0.1.0",
-    "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, location, business types, small-business status, parent record, federal obligations over the latest 12 months and the GLEIF legal record. Contracts: prime contract awards in a window (up to five years) across the corporate family, with obligations by awarding agency and NAICS. Relationships: parent and child recipients, GLEIF accounting parents, customer agencies, the primes it subcontracts to and the subcontractors under its largest prime contracts (FFATA reports). Sources: USAspending.gov (U.S. Treasury) and GLEIF, both free and public; every answer cites them and carries an evidence hash."
+    "version": "0.2.0",
+    "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, business types, parent record, federal obligations (12 months) and the GLEIF record. Contracts: prime awards in a window across the corporate family, by agency and NAICS. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes it subcontracts to and its subcontractors (FFATA). Compliance: 11 U.S. sanctions and export lists, EPA violations and penalties, OSHA inspections. Financial risk: SEC distress indicators, bankruptcy, restatement and late-filing events, going-concern mentions, federal dependence. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them and carries an evidence hash."
   },
   "servers": [
     {
@@ -130,6 +130,114 @@
     "/v1/supplier/relationships": {
       "post": {
         "summary": "Who a supplier is tied to in federal records: parent and child recipients (SAM.gov hierarchy via USAspending), GLEIF direct and ultimate accounting parents, customer agencies by obligations in the window, the primes it subcontracts to (FFATA reports naming it), and the subcontractors under its five largest prime contracts in the window (its own family listed apart).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supplier": {
+                    "type": "string",
+                    "description": "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs."
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "supplier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/compliance": {
+      "post": {
+        "summary": "Compliance records over a window (default five years): the supplier's names screened against the Consolidated Screening List (11 U.S. sanctions and export lists, among them OFAC SDN, the BIS Entity List and Denied Persons), EPA ECHO facilities named for it with significant violators, violations, formal actions and penalties, and OSHA inspections with serious, willful and repeat violations when the server has a Department of Labor key. Flags say what the records show; not a legal opinion.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supplier": {
+                    "type": "string",
+                    "description": "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs."
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "supplier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/financial-risk": {
+      "post": {
+        "summary": "Financial distress signals for SEC filers over a window (default three years): indicators from the latest annual XBRL filings (revenue change, margins, current ratio, leverage, interest coverage, loss years), 8-K bankruptcy, debt-acceleration, delisting, restatement and auditor-change items, late-filing notices, going-concern mentions, and federal obligations as a share of revenue. Private companies get the federal figures only. Not a credit opinion.",
         "requestBody": {
           "required": true,
           "content": {
@@ -322,7 +430,7 @@
           },
           "summary": {
             "type": "object",
-            "description": "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards."
+            "description": "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards. compliance: sanctions status, epa and osha counts, flags. financial-risk: highest_severity and flags ({severity: info|watch|warn|severe, source, text, url?})."
           },
           "by_agency": {
             "type": "array",
@@ -356,6 +464,53 @@
           },
           "subcontractors": {
             "type": "object"
+          },
+          "sanctions": {
+            "type": "object",
+            "description": "compliance: status (match, possible_match, no_match or unavailable), the lists screened, entries_screened, list_read_at and matches ({match: exact|partial, list, listed_name, programs, start_date, country, source_list_url})."
+          },
+          "epa": {
+            "type": "object",
+            "description": "compliance: EPA ECHO facilities named for the supplier, with significant violators, current violations, formal actions, penalties and the 15 most notable facilities; or status not_checked or unavailable with a reason."
+          },
+          "osha": {
+            "type": "object",
+            "description": "compliance: OSHA inspections opened in the window with serious, willful and repeat violations and current penalties; status not_checked when the server has no Department of Labor key."
+          },
+          "not_covered": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "compliance and financial-risk: what the answer does not check."
+          },
+          "sec_filer": {
+            "type": "object",
+            "description": "financial-risk: status (ok, not_a_filer, not_checked or unavailable), cik, how it matched, filer name and EDGAR link."
+          },
+          "indicators": {
+            "description": "financial-risk: the latest fiscal year's revenue and change, net and operating margin, current ratio, liabilities to assets, equity, interest coverage, cash, operating cash flow and loss years; null when not an SEC filer."
+          },
+          "annual": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "financial-risk: up to four fiscal years of XBRL values."
+          },
+          "filing_events": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "financial-risk: 8-K items 1.03, 2.04, 2.06, 3.01, 4.01 and 4.02, and late-filing notices, in the window, with links."
+          },
+          "going_concern_mentions": {
+            "description": "financial-risk: 10-K and 10-Q filings in the window that mention substantial doubt about going concern (EDGAR full-text search)."
+          },
+          "federal_dependence": {
+            "type": "object",
+            "description": "financial-risk: federal obligations over the latest 12 months and their share of the latest fiscal year's revenue."
           },
           "resolution": {
             "type": "object"

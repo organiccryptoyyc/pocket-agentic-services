@@ -12,7 +12,7 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 | `pmic-pharma-signals` | drug-market, company-safety, clinical-pipeline, drug-shortages, device-safety, drug-prices, fda-enforcement | company-safety and clinical-pipeline: pfe, lly, jnj |
 | `pmic-public-sector-signals` | product-recalls, political-money, federal-spending, natural-hazards, cyber-threat, disease-activity, wildfire-activity, climate-anomaly, travel-demand, rulemaking, medicare-providers, legislation, environmental-compliance, nonprofit-finance | no |
 | `pmic-crypto-signals` | stablecoin-supply, crypto-liquidity, futures-positioning, crypto-prices, network-fees, pokt-network-health, pokt-staking (+ address check and unit conversion tools) | no |
-| `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), live from USAspending.gov and GLEIF | `supplier`: a UEI, LEI, CIK, ticker or exact name |
+| `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), `/v1/supplier/compliance`, `/v1/supplier/financial-risk` (Batch 3.2), live from public records | `supplier`: a UEI, LEI, CIK, ticker or exact name |
 
 All data is free and public (FRED, BLS, BEA, SEC EDGAR, openFDA, World Bank, ECB, FDIC, CFPB, Wikimedia,
 ClinicalTrials.gov, CPSC, NHTSA, FEC, Senate LDA, USAspending, Treasury, FEMA, USGS, NWS, CISA, NVD, CDC,
@@ -103,7 +103,7 @@ first, with UTC times.
 **Inflation calculator.** `POST /v1/inflation/adjust {"amount":100,"from":"2025-03"}` works for the
 months the hub holds (the first backfill is about a year, and it grows with retention).
 
-## Supplier Intelligence (`pmic-supplier-signals`, Batch 3.1)
+## Supplier Intelligence (`pmic-supplier-signals`, Batches 3.1 and 3.2)
 
 A pack with no verticals. Each route takes `supplier`: a SAM.gov UEI, an LEI, CIK, ticker or entity_id the hub
 registry knows, or a company's exact name (legal suffixes ignored; no nearest-name guesses: an unmatched name is a
@@ -119,12 +119,29 @@ registry knows, or a company's exact name (legal suffixes ignored; no nearest-na
 - `POST /v1/supplier/relationships {supplier, from?, to?}`: the SAM.gov family hierarchy, GLEIF parents, customer
   agencies, the primes it subcontracts to (FFATA reports naming it) and the subcontractors under its five largest
   prime contracts in the window, its own family listed apart.
+- `POST /v1/supplier/compliance {supplier, from?, to?}` (Batch 3.2, `lib/supplier-risk.js`; default window five
+  years): the supplier's names screened against trade.gov's Consolidated Screening List (11 sanctions and export
+  lists, read once a day; exact and partial name matches), EPA ECHO facilities whose name contains the supplier's
+  (significant violators, current violations, formal actions, penalties), and OSHA inspections opened in the window
+  with serious, willful and repeat violations and current penalties.
+- `POST /v1/supplier/financial-risk {supplier, from?, to?}` (default three years): for SEC filers (registry CIK, or
+  one exact name in SEC's ticker file), indicators from the annual XBRL frames, 8-K items 1.03, 2.04, 2.06, 3.01,
+  4.01 and 4.02 and late-filing notices in the window, going-concern mentions (EDGAR full-text search), and federal
+  obligations as a share of revenue. Others get the federal figures and `sec_filer.status: not_a_filer`.
+  Both answer `summary.flags` ({severity info, watch, warn or severe; source; text}) and list what they do not cover;
+  there is no score (that is `/v1/supplier/score`, Batch 3.3).
 
 Sources: USAspending.gov API (U.S. Treasury, public domain) and GLEIF (CC0), both free with no key, read live with a
 1-hour cache, so the container needs outbound HTTPS. DUNS numbers (Dun & Bradstreet data) are never returned. Every
 answer carries citations and an `evidence_hash`; answers about a registry company are recorded in the hub's snapshot
 history (kind `supplier:<route>`), so `/v1/changes` on the company pack sees them change. `GET /v1/selftest` runs a
 live profile of the bundle's `selftest_supplier`.
+
+Batch 3.2 sources: the Consolidated Screening List download, EPA ECHO (both free, no key), the U.S. Department of
+Labor API for OSHA (free key, `DOL_API_KEY`) and SEC EDGAR (no key, but SEC fair access needs a User-Agent naming a
+contact, `PMIC_SEC_USER_AGENT`). Put either line in `pmic\.secrets\hub.env`; `ops/package-psm.js` copies it into
+the supplier pack's compose file (never printed). Without one, that section answers `not_checked` with the reason
+and everything else works. SAM.gov exclusions (needs a SAM key) and PACER (paid) are not used.
 
 ## Files
 

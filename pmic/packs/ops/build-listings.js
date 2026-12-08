@@ -133,9 +133,10 @@ function briefFor(b) {
 
 const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "peer_table";
 
-// Batch 3.1 (2026-12-08): the supplier pack has no verticals and sells three routes of its own (lib/supplier.js).
+// Batch 3.1 (2026-12-08): the supplier pack has no verticals and sells routes of its own (lib/supplier.js);
+// Batch 3.2 added compliance and financial-risk (lib/supplier-risk.js).
 const isSupplier = (b) => !b.verticals.length && (b.extra_routes || []).includes("supplier");
-const SUPPLIER_ROUTES = ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships"];
+const SUPPLIER_ROUTES = ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships", "POST /v1/supplier/compliance", "POST /v1/supplier/financial-risk"];
 // From a local run against live USAspending and GLEIF on 2026-12-08 (trimmed; every field keeps its real type).
 const SUPPLIER_SAMPLE = {
   request: { supplier: "lmt" },
@@ -152,9 +153,19 @@ const SUPPLIER_OUTPUT = {
     registry: { description: "profile: the PMIC registry entry ({entity_id, ticker, cik, lei}) when the supplier is one, else null." },
     lei_record: { description: "profile and relationships: the GLEIF record and its accounting parents when the registry holds an LEI, else null." },
     window: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } },
-    summary: { type: "object", description: "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards." },
+    summary: { type: "object", description: "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards. compliance: sanctions status, epa and osha counts, flags. financial-risk: highest_severity and flags ({severity: info|watch|warn|severe, source, text, url?})." },
     by_agency: { type: "array", items: { type: "object" } }, by_naics: { type: "array", items: { type: "object" } }, awards: { type: "array", items: { type: "object" } },
     corporate_family: { type: "object" }, legal_parents: { description: "relationships: as lei_record." }, customers: { type: "object" }, supplies_to_primes: { type: "object" }, subcontractors: { type: "object" },
+    sanctions: { type: "object", description: "compliance: status (match, possible_match, no_match or unavailable), the lists screened, entries_screened, list_read_at and matches ({match: exact|partial, list, listed_name, programs, start_date, country, source_list_url})." },
+    epa: { type: "object", description: "compliance: EPA ECHO facilities named for the supplier, with significant violators, current violations, formal actions, penalties and the 15 most notable facilities; or status not_checked or unavailable with a reason." },
+    osha: { type: "object", description: "compliance: OSHA inspections opened in the window with serious, willful and repeat violations and current penalties; status not_checked when the server has no Department of Labor key." },
+    not_covered: { type: "array", items: { type: "string" }, description: "compliance and financial-risk: what the answer does not check." },
+    sec_filer: { type: "object", description: "financial-risk: status (ok, not_a_filer, not_checked or unavailable), cik, how it matched, filer name and EDGAR link." },
+    indicators: { description: "financial-risk: the latest fiscal year's revenue and change, net and operating margin, current ratio, liabilities to assets, equity, interest coverage, cash, operating cash flow and loss years; null when not an SEC filer." },
+    annual: { type: "array", items: { type: "object" }, description: "financial-risk: up to four fiscal years of XBRL values." },
+    filing_events: { type: "array", items: { type: "object" }, description: "financial-risk: 8-K items 1.03, 2.04, 2.06, 3.01, 4.01 and 4.02, and late-filing notices, in the window, with links." },
+    going_concern_mentions: { description: "financial-risk: 10-K and 10-Q filings in the window that mention substantial doubt about going concern (EDGAR full-text search)." },
+    federal_dependence: { type: "object", description: "financial-risk: federal obligations over the latest 12 months and their share of the latest fiscal year's revenue." },
     resolution: { type: "object" }, citations: { type: "array", items: { type: "object", properties: { source: { type: "string" }, url: { type: "string" } } } },
     as_of: { type: "string" }, evidence_hash: { type: "string" },
   },
@@ -164,19 +175,21 @@ const SUPPLIER_BODIES = {
   "/v1/supplier/profile": { summary: "Who a federal supplier is: name, UEI, record level (parent, child or standalone), alternate names, business types, small-business status, location and congressional district, parent record, obligations over the latest 12 months, and the GLEIF legal record with its accounting parents when the registry holds its LEI.", props: {} },
   "/v1/supplier/contracts": { summary: "Prime contract awards with actions in a window (default the last 365 days, at most five years), across the corporate family when the supplier is a parent record: obligations in the window by awarding agency and by NAICS (the whole family), the top agency's share, and the largest awards (or the newest) with agency, dates, NAICS, PSC, lifetime amount and a USAspending link.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" }, sort: { type: "string", enum: ["amount", "start_date"] }, limit: { type: "integer", minimum: 1, maximum: 50 }, family: { type: "boolean", description: "Default true: a parent record's children are included." } } },
   "/v1/supplier/relationships": { summary: "Who a supplier is tied to in federal records: parent and child recipients (SAM.gov hierarchy via USAspending), GLEIF direct and ultimate accounting parents, customer agencies by obligations in the window, the primes it subcontracts to (FFATA reports naming it), and the subcontractors under its five largest prime contracts in the window (its own family listed apart).", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } } },
+  "/v1/supplier/compliance": { summary: "Compliance records over a window (default five years): the supplier's names screened against the Consolidated Screening List (11 U.S. sanctions and export lists, among them OFAC SDN, the BIS Entity List and Denied Persons), EPA ECHO facilities named for it with significant violators, violations, formal actions and penalties, and OSHA inspections with serious, willful and repeat violations when the server has a Department of Labor key. Flags say what the records show; not a legal opinion.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } } },
+  "/v1/supplier/financial-risk": { summary: "Financial distress signals for SEC filers over a window (default three years): indicators from the latest annual XBRL filings (revenue change, margins, current ratio, leverage, interest coverage, loss years), 8-K bankruptcy, debt-acceleration, delisting, restatement and auditor-change items, late-filing notices, going-concern mentions, and federal obligations as a share of revenue. Private companies get the federal figures only. Not a credit opinion.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } } },
 };
 
 function supplierCard(b, updated) {
   return {
     schema: "pocket-service-card/v1",
-    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}. supplier is a UEI, LEI, CIK, ticker or exact company name. Every response is a single JSON object. Public records, not a credit, legal or investment opinion.`,
+    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}; POST /v1/supplier/compliance {supplier, from?, to?}; POST /v1/supplier/financial-risk {supplier, from?, to?}. supplier is a UEI, LEI, CIK, ticker or exact company name. Every response is a single JSON object. Public records, not a credit, legal or investment opinion.`,
     rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `${SUPPLIER_ROUTES.join(", ")}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
     apis: [`${b.service_id}-supplier`],
     specs: [{ kind: "openapi", api: `${b.service_id}-supplier`, url: `${RAW}/ops/${b.service_id}/openapi.json` }],
     access: "public",
     results: "variable",
     serving: {
-      backend: "Node.js HTTP server (zero npm dependencies) behind a RelayMiner at http://<container>:8080. No caller auth. Reads api.usaspending.gov and api.gleif.org live (free, no key; 1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS.",
+      backend: "Node.js HTTP server (zero npm dependencies) behind a RelayMiner at http://<container>:8080. No caller auth. Reads USAspending, GLEIF, EPA ECHO, trade.gov, the DOL API and SEC EDGAR live (1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS.",
       implementations: [`${b.service_id} >= 0.1`],
       min_disk_gb: 1,
       min_ram_gb: 1,
@@ -185,7 +198,7 @@ function supplierCard(b, updated) {
         { rpc_type: "REST", request: { path: "/v1/health", method: "GET" }, expect: { json_path: "$.status", matches: "^ok$" }, notes: "Readiness probe." },
         { rpc_type: "REST", request: { path: "/v1/supplier/profile", method: "POST", body: { supplier: "ZFN2JJXBLZT3" } }, expect: { json_path: "$.supplier.uei", matches: "^ZFN2JJXBLZT3$" }, notes: "Functional probe: a live USAspending profile (cached for an hour)." },
       ],
-      notes: "Each upstream read has a 20 s timeout and one retry; use a relay timeout of 30 s. Gateway operators: configure as type passthrough with rpc_types [\"rest\"].",
+      notes: "Each upstream read has a 20 s timeout (USAspending, GLEIF and SEC with one retry); use a relay timeout of 30 s. Gateway operators: configure as type passthrough with rpc_types [\"rest\"].",
     },
     docs: `${REPO}/blob/main/pmic/packs/README.md`,
     updated,
@@ -203,7 +216,7 @@ function supplierPortal(b) {
     protocols: ["rest"],
     inputSchema: {
       type: "object",
-      description: "Body for POST /v1/supplier/profile (contracts and relationships take the same supplier field plus a window).",
+      description: "Body for POST /v1/supplier/profile (contracts, relationships, compliance and financial-risk take the same supplier field plus a window).",
       properties: { supplier: { type: "string", description: SUPPLIER_DESC } },
       required: ["supplier"],
     },
