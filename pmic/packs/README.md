@@ -12,6 +12,7 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 | `pmic-pharma-signals` | drug-market, company-safety, clinical-pipeline, drug-shortages, device-safety, drug-prices, fda-enforcement | company-safety and clinical-pipeline: pfe, lly, jnj |
 | `pmic-public-sector-signals` | product-recalls, political-money, federal-spending, natural-hazards, cyber-threat, disease-activity, wildfire-activity, climate-anomaly, travel-demand, rulemaking, medicare-providers, legislation, environmental-compliance, nonprofit-finance | no |
 | `pmic-crypto-signals` | stablecoin-supply, crypto-liquidity, futures-positioning, crypto-prices, network-fees, pokt-network-health, pokt-staking (+ address check and unit conversion tools) | no |
+| `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), live from USAspending.gov and GLEIF | `supplier`: a UEI, LEI, CIK, ticker or exact name |
 
 All data is free and public (FRED, BLS, BEA, SEC EDGAR, openFDA, World Bank, ECB, FDIC, CFPB, Wikimedia,
 ClinicalTrials.gov, CPSC, NHTSA, FEC, Senate LDA, USAspending, Treasury, FEMA, USGS, NWS, CISA, NVD, CDC,
@@ -101,6 +102,29 @@ first, with UTC times.
 
 **Inflation calculator.** `POST /v1/inflation/adjust {"amount":100,"from":"2025-03"}` works for the
 months the hub holds (the first backfill is about a year, and it grows with retention).
+
+## Supplier Intelligence (`pmic-supplier-signals`, Batch 3.1)
+
+A pack with no verticals. Each route takes `supplier`: a SAM.gov UEI, an LEI, CIK, ticker or entity_id the hub
+registry knows, or a company's exact name (legal suffixes ignored; no nearest-name guesses: an unmatched name is a
+400 `supplier_not_found` with candidates and their UEIs). Code: `lib/supplier.js`; GLEIF reads use `lib/gleif.js`
+(a copy of agent-trust's).
+
+- `POST /v1/supplier/profile {supplier}`: name, UEI, record level (parent, child, standalone), alternate names,
+  business types, small-business status, location and congressional district, parent record, obligations over the
+  latest 12 months, the registry entry and the GLEIF record with its accounting parents.
+- `POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}`: prime contracts with actions in the
+  window (default 365 days, at most five years). Totals by agency and NAICS use the parent record, which covers the
+  whole family; the award list searches the parent and up to 15 children (USAspending refuses 25 UEIs at once).
+- `POST /v1/supplier/relationships {supplier, from?, to?}`: the SAM.gov family hierarchy, GLEIF parents, customer
+  agencies, the primes it subcontracts to (FFATA reports naming it) and the subcontractors under its five largest
+  prime contracts in the window, its own family listed apart.
+
+Sources: USAspending.gov API (U.S. Treasury, public domain) and GLEIF (CC0), both free with no key, read live with a
+1-hour cache, so the container needs outbound HTTPS. DUNS numbers (Dun & Bradstreet data) are never returned. Every
+answer carries citations and an `evidence_hash`; answers about a registry company are recorded in the hub's snapshot
+history (kind `supplier:<route>`), so `/v1/changes` on the company pack sees them change. `GET /v1/selftest` runs a
+live profile of the bundle's `selftest_supplier`.
 
 ## Files
 

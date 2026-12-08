@@ -1,0 +1,225 @@
+{
+  "serviceId": "pmic-supplier-signals",
+  "displayName": "PMIC Supplier Intelligence",
+  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, location, business types, small-business status, parent record, federal obligations over the latest 12 months and the GLEIF legal record. Contracts: prime contract awards in a window (up to five years) across the corporate family, with obligations by awarding agency and NAICS. Relationships: parent and child recipients, GLEIF accounting parents, customer agencies, the primes it subcontracts to and the subcontractors under its largest prime contracts (FFATA reports). Sources: USAspending.gov (U.S. Treasury) and GLEIF, both free and public; every answer cites them and carries an evidence hash. Results vary as public records update (1-hour cache). Not a credit, legal or investment opinion. Pay per request in USDC; no account, no API key.",
+  "category": "business",
+  "protocols": [
+    "rest"
+  ],
+  "inputSchema": {
+    "type": "object",
+    "description": "Body for POST /v1/supplier/profile (contracts and relationships take the same supplier field plus a window).",
+    "properties": {
+      "supplier": {
+        "type": "string",
+        "description": "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs."
+      }
+    },
+    "required": [
+      "supplier"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "description": "One schema for every route, so nothing is required: supplier answers carry service, supplier, resolution and as_of; /v1/health and /v1/version return their own objects. Every supplier answer: the supplier ({name, uei, record_level}), the route's own sections, resolution (what the input matched and, for a name held by several parent records, the others), citations, as_of and an evidence_hash (SHA-256 of the sections). Errors return {error: {code, message}} with HTTP 400.",
+    "properties": {
+      "service": {
+        "type": "string"
+      },
+      "pack_version": {
+        "type": "string"
+      },
+      "supplier": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "uei": {
+            "type": "string"
+          },
+          "record_level": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "child",
+              "recipient"
+            ]
+          }
+        }
+      },
+      "federal_totals": {
+        "type": "object",
+        "description": "profile: obligations and transactions over the latest 12 months, all award types."
+      },
+      "registry": {
+        "description": "profile: the PMIC registry entry ({entity_id, ticker, cik, lei}) when the supplier is one, else null."
+      },
+      "lei_record": {
+        "description": "profile and relationships: the GLEIF record and its accounting parents when the registry holds an LEI, else null."
+      },
+      "window": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "summary": {
+        "type": "object",
+        "description": "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards."
+      },
+      "by_agency": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "by_naics": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "awards": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "corporate_family": {
+        "type": "object"
+      },
+      "legal_parents": {
+        "description": "relationships: as lei_record."
+      },
+      "customers": {
+        "type": "object"
+      },
+      "supplies_to_primes": {
+        "type": "object"
+      },
+      "subcontractors": {
+        "type": "object"
+      },
+      "resolution": {
+        "type": "object"
+      },
+      "citations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "as_of": {
+        "type": "string"
+      },
+      "evidence_hash": {
+        "type": "string"
+      }
+    }
+  },
+  "methods": {
+    "GET /v1/health": "read",
+    "GET /v1/version": "read",
+    "POST /v1/supplier/profile": "read",
+    "POST /v1/supplier/contracts": "read",
+    "POST /v1/supplier/relationships": "read"
+  },
+  "example": {
+    "method": "POST",
+    "path": "/v1/supplier/profile",
+    "request": {
+      "supplier": "lmt"
+    },
+    "responseSummary": {
+      "service": "pmic-supplier-signals",
+      "pack_version": "0.1.0",
+      "supplier": {
+        "name": "LOCKHEED MARTIN CORP",
+        "uei": "ZFN2JJXBLZT3",
+        "record_level": "parent",
+        "alternate_names": [],
+        "business_types": [
+          "other_than_small_business"
+        ],
+        "small_business": false,
+        "location": {
+          "city": "BETHESDA",
+          "state": "MD",
+          "zip5": "20817",
+          "country": "USA",
+          "congressional_district": "MD-08"
+        },
+        "parent": null,
+        "other_parent_records": []
+      },
+      "federal_totals": {
+        "period": "latest 12 months (USAspending 'latest')",
+        "obligations_usd": 48766000000,
+        "transactions": 9000,
+        "loans_face_value_usd": 0,
+        "note": "All award types obligated to this record; a parent record sums its children."
+      },
+      "registry": {
+        "entity_id": "lmt",
+        "matched_on": "entity_id",
+        "name": "Lockheed Martin Corp.",
+        "ticker": "LMT",
+        "cik": "0000936468",
+        "lei": "DPRBOZP0K5RM2YE8UU08"
+      },
+      "lei_record": {
+        "status": "ok",
+        "lei": "DPRBOZP0K5RM2YE8UU08",
+        "legal_name": "LOCKHEED MARTIN CORPORATION",
+        "jurisdiction": "US-MD",
+        "entity_status": "ACTIVE",
+        "direct_parent": {
+          "status": "exception",
+          "reason": "NON_CONSOLIDATING"
+        }
+      },
+      "resolution": {
+        "input": "lmt",
+        "matched_on": "registry_entity_id+name",
+        "entity_id": "lmt",
+        "uei": "ZFN2JJXBLZT3"
+      },
+      "citations": [
+        {
+          "source": "USAspending.gov recipient profile",
+          "url": "https://www.usaspending.gov/recipient/b97d19b0-833c-8d8f-3a2c-157d04ea55ef-P/latest"
+        }
+      ],
+      "as_of": "2026-12-08",
+      "evidence_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "pocket": {
+    "network": "mainnet",
+    "serviceId": "pmic-supplier-signals",
+    "computeUnitsPerRelay": 100000,
+    "supplierOperator": "pokt1a0e9xlhmrpsw44upzmxqj7ct6eh7enqr7tzysx",
+    "supplierEndpoint": "https://agentic.organiccryptoyyc.com",
+    "owner": "pokt16cqt2tjzec6gsxdncl0v6k2aa7awya0wghevlw",
+    "registrationTx": "{{REGISTRATION_TX}}",
+    "healthChecks": [
+      "GET /v1/version contains \"service\":\"pmic-supplier-signals\"",
+      "GET /v1/health contains \"status\":\"ok\"",
+      "POST /v1/supplier/profile {\"supplier\":\"ZFN2JJXBLZT3\"} contains \"ZFN2JJXBLZT3\""
+    ]
+  }
+}

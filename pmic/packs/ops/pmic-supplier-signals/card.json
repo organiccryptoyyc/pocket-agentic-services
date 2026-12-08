@@ -1,0 +1,76 @@
+{
+  "schema": "pocket-service-card/v1",
+  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, location, business types, small-business status, parent record, federal obligations over the latest 12 months and the GLEIF legal record. Contracts: prime contract awards in a window (up to five years) across the corporate family, with obligations by awarding agency and NAICS. Relationships: parent and child recipients, GLEIF accounting parents, customer agencies, the primes it subcontracts to and the subcontractors under its largest prime contracts (FFATA reports). Sources: USAspending.gov (U.S. Treasury) and GLEIF, both free and public; every answer cites them and carries an evidence hash. POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}. supplier is a UEI, LEI, CIK, ticker or exact company name. Every response is a single JSON object. Public records, not a credit, legal or investment opinion.",
+  "rpc_types": [
+    {
+      "type": "REST",
+      "intent": "expected",
+      "backend_hint": "pmic-supplier-signals-backend on :8080; mount at /",
+      "notes": "POST /v1/supplier/profile, POST /v1/supplier/contracts, POST /v1/supplier/relationships; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON."
+    }
+  ],
+  "apis": [
+    "pmic-supplier-signals-supplier"
+  ],
+  "specs": [
+    {
+      "kind": "openapi",
+      "api": "pmic-supplier-signals-supplier",
+      "url": "https://raw.githubusercontent.com/organiccryptoyyc/pocket-agentic-services/main/pmic/packs/ops/pmic-supplier-signals/openapi.json"
+    }
+  ],
+  "access": "public",
+  "results": "variable",
+  "serving": {
+    "backend": "Node.js HTTP server (zero npm dependencies) behind a RelayMiner at http://<container>:8080. No caller auth. Reads api.usaspending.gov and api.gleif.org live (free, no key; 1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS.",
+    "implementations": [
+      "pmic-supplier-signals >= 0.1"
+    ],
+    "min_disk_gb": 1,
+    "min_ram_gb": 1,
+    "healthcheck": [
+      {
+        "rpc_type": "REST",
+        "request": {
+          "path": "/v1/version",
+          "method": "GET"
+        },
+        "expect": {
+          "json_path": "$.service",
+          "matches": "^pmic-supplier-signals$"
+        },
+        "notes": "Identity probe."
+      },
+      {
+        "rpc_type": "REST",
+        "request": {
+          "path": "/v1/health",
+          "method": "GET"
+        },
+        "expect": {
+          "json_path": "$.status",
+          "matches": "^ok$"
+        },
+        "notes": "Readiness probe."
+      },
+      {
+        "rpc_type": "REST",
+        "request": {
+          "path": "/v1/supplier/profile",
+          "method": "POST",
+          "body": {
+            "supplier": "ZFN2JJXBLZT3"
+          }
+        },
+        "expect": {
+          "json_path": "$.supplier.uei",
+          "matches": "^ZFN2JJXBLZT3$"
+        },
+        "notes": "Functional probe: a live USAspending profile (cached for an hour)."
+      }
+    ],
+    "notes": "Each upstream read has a 20 s timeout and one retry; use a relay timeout of 30 s. Gateway operators: configure as type passthrough with rpc_types [\"rest\"]."
+  },
+  "docs": "https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md",
+  "updated": "2026-12-08"
+}
