@@ -17,7 +17,7 @@ const V = require("./verified");
 const VERSION = require("../package.json").version;
 
 const SCHEMA = "capital-integrity-dossier/1.0";
-const PRICE_PER_CALL_USD = 0.005; // agent.pocket.network: "Every service costs $0.005 per call" (owner 2026-10-25)
+const PRICE_PER_CALL_USD = 0.025; // agent.pocket.network priceUsd for this service (repriced by PNF 2026-12-07; was $0.005)
 
 const SECTIONS = [
   ["holdings_map", "Every counted position by wallet and chain: value, haircut, value after haircut, flags and price source; what was left out and why; and stablecoin exposure by issuer"],

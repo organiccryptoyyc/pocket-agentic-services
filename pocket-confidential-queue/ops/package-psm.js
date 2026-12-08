@@ -30,5 +30,5 @@ fs.writeFileSync(path.join(OUT, "deploy/docker-compose.yaml"), fs.readFileSync(p
   .replaceAll("{{NETWORK}}", NETWORK).replaceAll("{{DEPLOY_ID}}", DEPLOY_ID).replaceAll("{{ROUTE}}", ROUTE)
   .replaceAll("{{DEPLOY_STAMP}}", new Date().toISOString()).replaceAll("{{JOB_TOKEN}}", token));
 fs.writeFileSync(path.join(OUT, "deploy/routes.json"), JSON.stringify({ routes: [{ path: ROUTE, port: 8090 }] }, null, 2) + "\n");
-fs.writeFileSync(path.join(OUT, "service.json"), JSON.stringify({ service_id: DEPLOY_ID, name: "Pocket Confidential Queue", compute_units_per_relay: 100000, networks: {} }, null, 2) + "\n");
+fs.writeFileSync(path.join(OUT, "service.json"), JSON.stringify({ service_id: DEPLOY_ID, name: "Pocket Confidential Queue", compute_units_per_relay: 500000, networks: {} }, null, 2) + "\n");
 console.log(JSON.stringify({ network: NETWORK, deploy_id: DEPLOY_ID, job_route: ROUTE, folder: OUT }));

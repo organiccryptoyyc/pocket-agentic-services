@@ -1,7 +1,7 @@
 {
   "serviceId": "capital-integrity-dossier",
   "displayName": "Capital Integrity Dossier",
-  "description": "A deep, section-by-section treasury dossier on the DeFi protocols scored by TCS-6 (treasury-capital-score): where every dollar sits wallet by wallet, who can move it (Safe thresholds and shared signers), what is owed, what could be sold now, how the protocol's own reported total reconciles with what is observed on chain, and every gap we could not verify. Multi-call and disclosed up front: a full dossier takes up to 7 calls (up to $0.035 at $0.005 per call). Call POST /v1/dossier/plan {entity_id} first: it states the sections, the number of calls and the estimated total before you commit, and includes a buyer notice. Then POST /v1/dossier/section {dossier_id, section} once per section, in any order, and stop whenever you like; every response shows calls_used and calls_remaining. A dossier_id pins one snapshot for 24 hours. Every response is one JSON object with the signed TCS-6 attestation reference; charts are JSON series. One-call option: POST /v1/dossier/availability {entity_id} ($0.005) splits the verified treasury into available now, own token, loan collateral, restricted, illiquid now and unresolved, summing to the observed total. Research, not investment advice. Pay per request in USDC; no account, no API key.",
+  "description": "A deep, section-by-section treasury dossier on the DeFi protocols scored by TCS-6 (treasury-capital-score): where every dollar sits wallet by wallet, who can move it (Safe thresholds and shared signers), what is owed, what could be sold now, how the protocol's own reported total reconciles with what is observed on chain, and every gap we could not verify. Multi-call and disclosed up front: a full dossier takes up to 7 calls (up to $0.175 at $0.025 per call). Call POST /v1/dossier/plan {entity_id} first: it states the sections, the number of calls and the estimated total before you commit, and includes a buyer notice. Then POST /v1/dossier/section {dossier_id, section} once per section, in any order, and stop whenever you like; every response shows calls_used and calls_remaining. A dossier_id pins one snapshot for 24 hours. Every response is one JSON object with the signed TCS-6 attestation reference; charts are JSON series. One-call option: POST /v1/dossier/availability {entity_id} ($0.025) splits the verified treasury into available now, own token, loan collateral, restricted, illiquid now and unresolved, summing to the observed total. Research, not investment advice. Pay per request in USDC; no account, no API key.",
   "category": "finance",
   "protocols": [
     "rest"
@@ -124,15 +124,15 @@
       "dossier_id": "dos_926a17488a6946dc9898d66a",
       "calls_required": 7,
       "calls_remaining": 6,
-      "estimate": { "price_per_call_usd": 0.005, "total_usd": 0.035, "remaining_usd": 0.03 },
-      "notice": "Heads-up for your security and cost control: this dossier is a disclosed multi-call product. A full dossier takes 7 calls (the plan call plus one call per section), about $0.035 at $0.005 per call. You pay only for the calls you make and can stop after any section; each response shows how many calls remain. Thank you for understanding.",
+      "estimate": { "price_per_call_usd": 0.025, "total_usd": 0.175, "remaining_usd": 0.15 },
+      "notice": "Heads-up for your security and cost control: this dossier is a disclosed multi-call product. A full dossier takes 7 calls (the plan call plus one call per section), about $0.175 at $0.025 per call. You pay only for the calls you make and can stop after any section; each response shows how many calls remain. Thank you for understanding.",
       "note": "Abridged; captured on Pocket Beta TestNet 2026-10-26. Next call: POST /v1/dossier/section {\"dossier_id\":\"dos_926a17488a6946dc9898d66a\",\"section\":\"authority_graph\"} -> \"3 signer(s) sit on 12 of 12 Safes.\""
     }
   },
   "pocket": {
     "network": "mainnet",
     "serviceId": "capital-integrity-dossier",
-    "computeUnitsPerRelay": 100000,
+    "computeUnitsPerRelay": 500000,
     "supplierOperator": "pokt1a0e9xlhmrpsw44upzmxqj7ct6eh7enqr7tzysx",
     "supplierEndpoint": "https://agentic.organiccryptoyyc.com",
     "owner": "pokt16cqt2tjzec6gsxdncl0v6k2aa7awya0wghevlw",

@@ -16,7 +16,7 @@ It is a companion to `treasury-capital-score` (TCS-6), which you already list.
 - **Service ID:** `capital-integrity-dossier` ("Capital Integrity Dossier")
 - **Owner:** `pokt16cqt2tjzec6gsxdncl0v6k2aa7awya0wghevlw`
 - **Supplier:** `pokt1a0e9xlhmrpsw44upzmxqj7ct6eh7enqr7tzysx` (same supplier as TCS-6), endpoint `https://agentic.organiccryptoyyc.com` (REST)
-- **Registered:** MainNet tx `67458FE223E8E68FF13AB0D747737CF16B74387EE0E487A509C2512BE4A5B86A` (block 981,477), 100,000 CU per relay. Beta TestNet tx `17160AA02AE03353ACE25FB81BEE9E3D577D1150C76F51A2002946E3524DCA85`.
+- **Registered:** MainNet tx `67458FE223E8E68FF13AB0D747737CF16B74387EE0E487A509C2512BE4A5B86A` (block 981,477), 100,000 CU per relay; raised to 500,000 on 2026-12-08 (block 1,041,896). Beta TestNet tx `17160AA02AE03353ACE25FB81BEE9E3D577D1150C76F51A2002946E3524DCA85`.
 - **Category:** finance
 
 **What it does:** a deep, section-by-section treasury dossier on the protocols TCS-6 scores: every position by wallet
@@ -24,8 +24,8 @@ and chain with its haircut and price source, who can move the money (Safe thresh
 wallets), the obligations register with a score breakdown, what could be sold now (locks, loan health), the
 protocol's own reported total against what we observe on chain, and every unresolved gap.
 
-**This is a multi-call service, disclosed up front.** A full dossier takes **up to 7 calls** (up to **$0.035** at
-the portal's $0.005 per call):
+**This is a multi-call service, disclosed up front.** A full dossier takes **up to 7 calls** (up to **$0.175** at
+the portal's $0.025 per call):
 1. `POST /v1/dossier/plan {"entity_id":"inverse-finance"}` returns a `dossier_id`, the sections available for that
    protocol, `calls_required`, the estimated total and a buyer notice, before the buyer commits.
 2. `POST /v1/dossier/section {"dossier_id":"…","section":"…"}` once per section, in any order; the buyer can stop at
