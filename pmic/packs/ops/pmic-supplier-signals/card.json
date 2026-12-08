@@ -1,12 +1,12 @@
 {
   "schema": "pocket-service-card/v1",
-  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, location, business types, small-business status, parent record, federal obligations over the latest 12 months and the GLEIF legal record. Contracts: prime contract awards in a window (up to five years) across the corporate family, with obligations by awarding agency and NAICS. Relationships: parent and child recipients, GLEIF accounting parents, customer agencies, the primes it subcontracts to and the subcontractors under its largest prime contracts (FFATA reports). Sources: USAspending.gov (U.S. Treasury) and GLEIF, both free and public; every answer cites them and carries an evidence hash. POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}. supplier is a UEI, LEI, CIK, ticker or exact company name. Every response is a single JSON object. Public records, not a credit, legal or investment opinion.",
+  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, business types, parent record, federal obligations (12 months) and the GLEIF record. Contracts: prime awards in a window across the corporate family, by agency and NAICS. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes it subcontracts to and its subcontractors (FFATA). Compliance: 11 U.S. sanctions and export lists, EPA violations and penalties, OSHA inspections. Financial risk: SEC distress indicators, bankruptcy, restatement and late-filing events, going-concern mentions, federal dependence. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them and carries an evidence hash. POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}; POST /v1/supplier/compliance {supplier, from?, to?}; POST /v1/supplier/financial-risk {supplier, from?, to?}. supplier is a UEI, LEI, CIK, ticker or exact company name. Every response is a single JSON object. Public records, not a credit, legal or investment opinion.",
   "rpc_types": [
     {
       "type": "REST",
       "intent": "expected",
       "backend_hint": "pmic-supplier-signals-backend on :8080; mount at /",
-      "notes": "POST /v1/supplier/profile, POST /v1/supplier/contracts, POST /v1/supplier/relationships; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON."
+      "notes": "POST /v1/supplier/profile, POST /v1/supplier/contracts, POST /v1/supplier/relationships, POST /v1/supplier/compliance, POST /v1/supplier/financial-risk; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON."
     }
   ],
   "apis": [
@@ -22,7 +22,7 @@
   "access": "public",
   "results": "variable",
   "serving": {
-    "backend": "Node.js HTTP server (zero npm dependencies) behind a RelayMiner at http://<container>:8080. No caller auth. Reads api.usaspending.gov and api.gleif.org live (free, no key; 1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS.",
+    "backend": "Node.js HTTP server (zero npm dependencies) behind a RelayMiner at http://<container>:8080. No caller auth. Reads USAspending, GLEIF, EPA ECHO, trade.gov, the DOL API and SEC EDGAR live (1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS.",
     "implementations": [
       "pmic-supplier-signals >= 0.1"
     ],
@@ -69,7 +69,7 @@
         "notes": "Functional probe: a live USAspending profile (cached for an hour)."
       }
     ],
-    "notes": "Each upstream read has a 20 s timeout and one retry; use a relay timeout of 30 s. Gateway operators: configure as type passthrough with rpc_types [\"rest\"]."
+    "notes": "Each upstream read has a 20 s timeout (USAspending, GLEIF and SEC with one retry); use a relay timeout of 30 s. Gateway operators: configure as type passthrough with rpc_types [\"rest\"]."
   },
   "docs": "https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md",
   "updated": "2026-12-08"

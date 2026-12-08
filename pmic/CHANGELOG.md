@@ -12,6 +12,27 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Supplier Intelligence pack 0.2.0 (2026-12-08)
+
+Batch 3.2 of the vertical build-out plan (R1 with R5 data): two more routes on `pmic-supplier-signals`.
+
+- `POST /v1/supplier/compliance` (`packs/lib/supplier-risk.js`): name screening against trade.gov's Consolidated
+  Screening List (OFAC SDN and non-SDN lists, the BIS Entity, Denied Persons, Unverified and Military End User lists,
+  State's ITAR debarred and nonproliferation lists; read daily, about 26,000 entries), EPA ECHO facility compliance
+  and penalties, and OSHA inspections and violations through the Department of Labor API.
+- `POST /v1/supplier/financial-risk`: SEC XBRL indicators, distress 8-K items and late-filing notices, going-concern
+  mentions and federal dependence. No composite score yet (Batch 3.3).
+- Checked live against the real sources: OSHA citations OSHA withdrew (`delete_flag`) are left out and counted as
+  `withdrawn_citations` (15 of Lockheed Martin's 44 in the window were withdrawn, including both "repeat" ones); an
+  8-K item 3.01 filing is read before it is flagged, so a voluntary move to another exchange (SAIC, NYSE to Nasdaq,
+  2024) is `info`, a listing-rule deficiency stays `warn`, and an unreadable one stays `warn` and says so.
+- Optional source credentials: `DOL_API_KEY` and `PMIC_SEC_USER_AGENT` from `pmic\.secrets\hub.env`, passed to
+  the supplier pack's compose file by `ops/package-psm.js`. Missing ones make that section `not_checked`.
+- Skipped, per the standing rule: SAM.gov exclusions (key) and PACER dockets (paid; Batch 6.2).
+- Listings: the card lists the two new routes, so it changed and needs re-registration (the owner's step in PSM);
+  OpenAPI and portal descriptor describe the new sections.
+- Tests: `test/supplier-risk.test.js` (8) against fakes shaped like each source.
+
 ## Supplier Intelligence pack 0.1.0 (2026-12-08)
 
 Batch 3.1 of the vertical build-out plan (R1): a new paid service, `pmic-supplier-signals`, with three routes.

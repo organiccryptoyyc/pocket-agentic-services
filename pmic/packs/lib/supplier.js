@@ -393,4 +393,4 @@ async function relationships(body, deps) {
   return { out, entityId: r.registry ? r.registry.entity_id : null };
 }
 
-module.exports = { SupplierError, profile, contracts, relationships, resolve, isUei, nameKey, windowOf, USA_WEB };
+module.exports = { SupplierError, profile, contracts, relationships, resolve, isUei, nameKey, windowOf, USA_WEB, LEVEL };

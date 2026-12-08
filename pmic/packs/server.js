@@ -638,15 +638,91 @@ if ((PACK.extra_routes || []).includes("supplier")) {
     const r = await hub("/v1/resolve", { ids: [id] });
     return (r && r.resolved && r.resolved[0]) || null;
   };
-  const deps = () => ({ usa, gleif, hubResolve, now: Date.now() });
-  const FIELDS = { profile: ["supplier"], contracts: ["supplier", "from", "to", "sort", "limit", "family"], relationships: ["supplier", "from", "to"] };
+  // Batch 3.2: compliance and financial risk (lib/supplier-risk.js). EPA ECHO and the Consolidated Screening List
+  // need no key; the Department of Labor API needs DOL_API_KEY and SEC EDGAR a contact User-Agent
+  // (PMIC_SEC_USER_AGENT). Without them those sections answer not_checked and the rest still works.
+  const R = require("./lib/supplier-risk");
+  const ECHO = (process.env.ECHO_URL || "https://echodata.epa.gov/echo").replace(/\/$/, "");
+  const DOL = (process.env.DOL_API_URL || "https://apiprod.dol.gov/v4/get").replace(/\/$/, "");
+  const DOL_KEY = process.env.DOL_API_KEY || "";
+  const SEC_UA = process.env.PMIC_SEC_USER_AGENT || "";
+  const CSL_URL = process.env.CSL_URL || "https://data.trade.gov/downloadable_consolidated_screening_list/v1/consolidated.json";
+  const CSL_TIMEOUT = Number(process.env.CSL_TIMEOUT_MS || 120000);
+  const BROWSER_UA = { "User-Agent": "Mozilla/5.0 (compatible; PMIC-supplier/0.2)" }; // ECHO answers 503 to Node's default agent
+  const echo = async (p) => (await cached(`echo ${p}`, SUP_TTL, async () => {
+    const res = await fetchJSON(`${ECHO}${p}`, { headers: BROWSER_UA }, SUP_TIMEOUT); // no retry: ECHO answers bursts with 429
+    if (!res.ok) throw Object.assign(new Error(`echo ${res.status}`), { status: res.status });
+    return res.body;
+  })).value;
+  const dol = async (endpoint, params) => {
+    if (!DOL_KEY) return null;
+    const qs = new URLSearchParams({ ...params, "X-API-KEY": DOL_KEY }).toString();
+    // The key rides in the query (the DOL API's documented form): it is in the cache key but never logged or returned.
+    return (await cached(`dol ${endpoint} ${JSON.stringify(params)}`, SUP_TTL, async () => {
+      let res;
+      try {
+        res = await fetchJSON(`${DOL}/${endpoint}/json?${qs}`, {}, SUP_TIMEOUT);
+      } catch (e) {
+        throw new Error(`dol ${endpoint}: no answer`); // the upstream error quotes the URL, which holds the key
+      }
+      if (!res.ok) throw new Error(`dol ${endpoint} ${res.status}`);
+      return res.body;
+    })).value;
+  };
+  const sec = async (url) => {
+    if (!SEC_UA) return null;
+    return (await cached(`sec ${url}`, SUP_TTL, async () => {
+      const res = await withRetry(() => fetchJSON(url, { headers: { "User-Agent": SEC_UA } }, SUP_TIMEOUT));
+      if (!res.ok) throw new Error(`sec ${res.status}`);
+      return res.body;
+    })).value;
+  };
+  const secText = async (url) => {
+    if (!SEC_UA || !/^https:\/\/www\.sec\.gov\/Archives\//.test(url)) return null;
+    return (await cached(`sectext ${url}`, SUP_TTL, async () => {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), SUP_TIMEOUT);
+      try {
+        const res = await fetch(url, { headers: { "User-Agent": SEC_UA }, signal: ctl.signal });
+        if (!res.ok) throw new Error(`sec ${res.status}`);
+        return (await res.text()).slice(0, 400000);
+      } finally {
+        clearTimeout(t);
+      }
+    })).value;
+  };
+  const secTickers = async () => (SEC_UA ? (await cached("sec tickers", 24 * 3600000, () => sec("https://www.sec.gov/files/company_tickers.json"))).value : null);
+  // The screening list (about 34 MB, about 26,000 entries) is read once a day; the last good copy is kept if a refresh fails.
+  let cslState = null;
+  let cslLoading = null;
+  const loadCsl = async () => {
+    const res = await fetchJSON(CSL_URL, { headers: BROWSER_UA }, CSL_TIMEOUT);
+    if (!res.ok || !res.body || !Array.isArray(res.body.results)) throw new Error(`csl ${res.status}`);
+    const results = res.body.results.map((e) => ({ source: e.source, name: e.name, alt_names: e.alt_names, programs: e.programs, start_date: e.start_date, addresses: (e.addresses || []).slice(0, 1).map((a) => ({ country: a.country })), country: e.country, federal_register_notice: e.federal_register_notice, source_list_url: e.source_list_url, id: e.id }));
+    cslState = { results, sources: [...new Set(results.map((e) => e.source))].sort(), loaded_at: new Date().toISOString(), fetched: Date.now() };
+    return cslState;
+  };
+  const csl = async () => {
+    if (cslState && Date.now() - cslState.fetched < 24 * 3600000) return cslState;
+    if (!cslLoading) cslLoading = loadCsl().finally(() => { cslLoading = null; });
+    try {
+      return await cslLoading;
+    } catch (e) {
+      if (cslState) return cslState;
+      throw e;
+    }
+  };
+  if (process.env.CSL_PRELOAD !== "0") csl().catch(() => {}); // warm it at start, so the first answer does not wait
+  const deps = () => ({ usa, gleif, hubResolve, echo, dol, sec, secText, secTickers, csl, now: Date.now() });
+  const FIELDS = { profile: ["supplier"], contracts: ["supplier", "from", "to", "sort", "limit", "family"], relationships: ["supplier", "from", "to"], compliance: ["supplier", "from", "to"], "financial-risk": ["supplier", "from", "to"] };
+  const FN = { profile: S.profile, contracts: S.contracts, relationships: S.relationships, compliance: R.compliance, "financial-risk": R.financialRisk };
   const run = (name) => async (raw, req) => {
     const b = obj(raw);
     const unknown = Object.keys(b).filter((k) => !FIELDS[name].includes(k));
     if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/supplier/${name} takes ${FIELDS[name].join(", ")}`);
     let r;
     try {
-      r = await S[name](b, deps());
+      r = await FN[name](b, deps());
     } catch (e) {
       if (e instanceof S.SupplierError) throw new ClientError(e.status, e.code, e.message, e.details);
       throw e;
@@ -734,6 +810,8 @@ function routeExamples() {
     "POST /v1/supplier/profile": { supplier: sup },
     "POST /v1/supplier/contracts": { supplier: sup, limit: 10 },
     "POST /v1/supplier/relationships": { supplier: sup },
+    "POST /v1/supplier/compliance": { supplier: sup },
+    "POST /v1/supplier/financial-risk": { supplier: sup },
     "POST /v1/verticals": {},
     "POST /v1/brief": { vertical: plain.id, horizon: PACK.default_horizon, ...(needsEntity(plain) && ent ? { entity_id: ent } : {}) },
     "POST /v1/overview": PACK.verticals.some((v) => !needsEntity(v)) ? {} : { entity_id: ent },

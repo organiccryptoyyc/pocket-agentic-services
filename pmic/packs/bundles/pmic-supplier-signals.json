@@ -1,15 +1,17 @@
 {
-  "_comment": "Supplier Intelligence (Batch 3.1, plan R1). No verticals: the pack sells POST /v1/supplier/profile, /v1/supplier/contracts and /v1/supplier/relationships (lib/supplier.js), answered live from USAspending.gov and GLEIF with the hub registry for identifiers. Answers about a company the registry knows are recorded in the hub's snapshot history.",
+  "_comment": "Supplier Intelligence (Batch 3.1, plan R1; Batch 3.2 added compliance and financial-risk). No verticals: the pack sells POST /v1/supplier/profile, /contracts and /relationships (lib/supplier.js) and /compliance and /financial-risk (lib/supplier-risk.js), answered live from public sources with the hub registry for identifiers. Answers about a company the registry knows are recorded in the hub's snapshot history.",
   "service_id": "pmic-supplier-signals",
   "display_name": "PMIC Supplier Intelligence",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "business",
-  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, location, business types, small-business status, parent record, federal obligations over the latest 12 months and the GLEIF legal record. Contracts: prime contract awards in a window (up to five years) across the corporate family, with obligations by awarding agency and NAICS. Relationships: parent and child recipients, GLEIF accounting parents, customer agencies, the primes it subcontracts to and the subcontractors under its largest prime contracts (FFATA reports). Sources: USAspending.gov (U.S. Treasury) and GLEIF, both free and public; every answer cites them and carries an evidence hash.",
+  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, business types, parent record, federal obligations (12 months) and the GLEIF record. Contracts: prime awards in a window across the corporate family, by agency and NAICS. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes it subcontracts to and its subcontractors (FFATA). Compliance: 11 U.S. sanctions and export lists, EPA violations and penalties, OSHA inspections. Financial risk: SEC distress indicators, bankruptcy, restatement and late-filing events, going-concern mentions, federal dependence. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them and carries an evidence hash.",
   "default_horizon": "365d",
   "cache_seconds": 300,
   "supplier_cache_seconds": 3600,
   "selftest_supplier": "lmt",
-  "extra_routes": ["supplier"],
+  "extra_routes": [
+    "supplier"
+  ],
   "hub_scope": [],
   "verticals": []
 }
