@@ -21,6 +21,7 @@
 // No network code here. Callers pass, besides lib/supplier.js's usa, gleif and hubResolve:
 //   csl() -> { results, loaded_at, sources } or throws; echo(path) -> parsed JSON;
 //   dol(endpoint, params) -> parsed JSON, or null when no key is configured;
+//   secText(url) -> the text of an SEC filing page, or null when no User-Agent is configured;
 //   sec(url) -> parsed JSON, or null when no contact is configured; secTickers() -> company_tickers.json or null.
 "use strict";
 
@@ -202,7 +203,9 @@ async function osha(key, w, deps) {
     return { status: "partial", reason: "violations could not be read", inspections: inspections.length, listed: inspections.slice(0, 15) };
   }
   const byInsp = new Map();
+  let deleted = 0;
   for (const v of viols) {
+    if (v.delete_flag) { deleted += 1; continue; } // citations OSHA withdrew (delete_flag "X") are not violations
     const k = String(v.activity_nr);
     const g = byInsp.get(k) || { violations: 0, serious: 0, willful: 0, repeat: 0, penalty_usd: 0 };
     g.violations += 1;
@@ -221,9 +224,10 @@ async function osha(key, w, deps) {
     with_violations: listed.filter((x) => x.violations > 0).length,
     violations: sum("violations"), serious: sum("serious"), willful: sum("willful"), repeat: sum("repeat"),
     current_penalties_usd: round(sum("penalty_usd")),
+    ...(deleted ? { withdrawn_citations: deleted } : {}),
     ...(rows.length >= OSHA_MAX ? { note_limit: `the newest ${OSHA_MAX} inspections were read` } : {}),
     listed: listed.slice(0, 15),
-    note: "Inspections opened in the window at establishments whose name contains the supplier's name. Penalties are current (after settlement or contest), not initial.",
+    note: "Inspections opened in the window at establishments whose name contains the supplier's name. Penalties are current (after settlement or contest), not initial; withdrawn citations are left out.",
   };
 }
 
@@ -245,7 +249,7 @@ async function compliance(body, deps) {
     if (ex.penalized_in_window) flags.push({ severity: "watch", source: "epa", text: `${ex.penalized_in_window} facility(ies) penalized in the window` });
   }
   if (ox.status === "ok") {
-    if (ox.willful || ox.repeat) flags.push({ severity: "warn", source: "osha", text: `${ox.willful} willful and ${ox.repeat} repeat OSHA violation(s) in the window` });
+    if (ox.willful || ox.repeat) flags.push({ severity: "warn", source: "osha", text: `${[ox.willful ? `${ox.willful} willful` : "", ox.repeat ? `${ox.repeat} repeat` : ""].filter(Boolean).join(" and ")} OSHA violation(s) in the window` });
     else if (ox.serious) flags.push({ severity: "watch", source: "osha", text: `${ox.serious} serious OSHA violation(s) in the window` });
   }
   const out = {
@@ -386,6 +390,32 @@ function filingEvents(sub, cik, w) {
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }
 
+// Item 3.01 covers both a delisting warning and a voluntary move to another exchange (SAIC, NYSE to Nasdaq, 2024):
+// read the filing before warning. A filing that cannot be read keeps the warning and says so.
+const TRANSFER = /transfer(?:ring)?\s+(?:of\s+)?(?:the\s+|its\s+)?listing|voluntar(?:y|ily)\s+(?:delist|transfer)/i;
+const DEFICIENT = /fail(?:ed|s|ure)?\s+to\s+(?:satisfy|meet|comply)|not\s+in\s+compliance|non-?compliance|deficien|below\s+the\s+(?:minimum|continued)/i;
+function listingKind(text) {
+  const t = String(text || "").replace(/<[^>]+>/g, " ").replace(/&#?\w+;/g, " ").replace(/\s+/g, " ");
+  const i = t.search(/item\s*3\.01/i);
+  // The item's own heading names both cases ("Notice of Delisting or Failure to Satisfy ...; Transfer of Listing"): drop it.
+  const part = (i >= 0 ? t.slice(i, i + 4000) : t).replace(/notice\s+of\s+delisting\s+or\s+failure\s+to\s+satisfy\s+a\s+continued\s+listing\s+rule\s+or\s+standard;?\s*(?:transfer\s+of\s+listing)?/gi, " ");
+  if (TRANSFER.test(part) && !DEFICIENT.test(part)) return "transfer";
+  if (DEFICIENT.test(part)) return "deficiency";
+  return "unknown";
+}
+async function refineListing(events, deps) {
+  const todo = events.filter((e) => e.item === "3.01").slice(0, 5);
+  for (const e of todo) {
+    let text = null;
+    try { text = deps.secText ? await deps.secText(e.url) : null; } catch (err) { text = null; }
+    const kind = text ? listingKind(text) : "unread";
+    if (kind === "transfer") Object.assign(e, { severity: "info", label: "voluntary transfer of listing to another exchange" });
+    else if (kind === "deficiency") e.label = "delisting notice or failure to meet a listing rule";
+    else e.label = `listing notice (delisting warning or transfer of listing${kind === "unread" ? "; filing not read" : "; read the filing"})`;
+  }
+  return events;
+}
+
 async function goingConcern(cik, w, deps) {
   const q = encodeURIComponent('"substantial doubt" "going concern"');
   const res = await deps.sec(`https://efts.sec.gov/LATEST/search-index?q=${q}&ciks=${cik}&forms=10-K,10-Q&dateRange=custom&startdt=${w.from}&enddt=${w.to}`);
@@ -422,7 +452,7 @@ async function financialRisk(body, deps) {
       const [facts, sub] = await Promise.all([deps.sec(`https://data.sec.gov/api/xbrl/companyfacts/CIK${c.cik}.json`), deps.sec(`https://data.sec.gov/submissions/CIK${c.cik}.json`)]);
       years = annual(facts);
       ind = indicatorsOf(years);
-      events = filingEvents(sub, c.cik, w);
+      events = await refineListing(filingEvents(sub, c.cik, w), deps);
       gc = await goingConcern(c.cik, w, deps).catch(() => null);
       sec = { status: "ok", cik: c.cik, matched_on: c.matched_on, filer_name: (sub && sub.name) || null, ...(c.ticker ? { ticker: c.ticker } : {}), url: `${EDGAR_WEB}${c.cik}` };
     } catch (e) {
@@ -474,4 +504,4 @@ async function financialRisk(body, deps) {
   return { out, entityId: r.registry ? r.registry.entity_id : null };
 }
 
-module.exports = { compliance, financialRisk, screen, annual, indicatorsOf, filingEvents, isoDate };
+module.exports = { compliance, financialRisk, screen, annual, indicatorsOf, filingEvents, isoDate, listingKind };

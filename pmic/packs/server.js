@@ -677,6 +677,20 @@ if ((PACK.extra_routes || []).includes("supplier")) {
       return res.body;
     })).value;
   };
+  const secText = async (url) => {
+    if (!SEC_UA || !/^https:\/\/www\.sec\.gov\/Archives\//.test(url)) return null;
+    return (await cached(`sectext ${url}`, SUP_TTL, async () => {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), SUP_TIMEOUT);
+      try {
+        const res = await fetch(url, { headers: { "User-Agent": SEC_UA }, signal: ctl.signal });
+        if (!res.ok) throw new Error(`sec ${res.status}`);
+        return (await res.text()).slice(0, 400000);
+      } finally {
+        clearTimeout(t);
+      }
+    })).value;
+  };
   const secTickers = async () => (SEC_UA ? (await cached("sec tickers", 24 * 3600000, () => sec("https://www.sec.gov/files/company_tickers.json"))).value : null);
   // The screening list (about 34 MB, about 26,000 entries) is read once a day; the last good copy is kept if a refresh fails.
   let cslState = null;
@@ -699,7 +713,7 @@ if ((PACK.extra_routes || []).includes("supplier")) {
     }
   };
   if (process.env.CSL_PRELOAD !== "0") csl().catch(() => {}); // warm it at start, so the first answer does not wait
-  const deps = () => ({ usa, gleif, hubResolve, echo, dol, sec, secTickers, csl, now: Date.now() });
+  const deps = () => ({ usa, gleif, hubResolve, echo, dol, sec, secText, secTickers, csl, now: Date.now() });
   const FIELDS = { profile: ["supplier"], contracts: ["supplier", "from", "to", "sort", "limit", "family"], relationships: ["supplier", "from", "to"], compliance: ["supplier", "from", "to"], "financial-risk": ["supplier", "from", "to"] };
   const FN = { profile: S.profile, contracts: S.contracts, relationships: S.relationships, compliance: R.compliance, "financial-risk": R.financialRisk };
   const run = (name) => async (raw, req) => {

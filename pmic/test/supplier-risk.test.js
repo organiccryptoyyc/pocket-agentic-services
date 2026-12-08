@@ -61,6 +61,7 @@ function fakeDol(log = []) {
       { activity_nr: 1001, viol_type: "S", current_penalty: "15625.5" },
       { activity_nr: 1002, viol_type: "S", current_penalty: "4000" },
       { activity_nr: 1002, viol_type: "O", current_penalty: "0" },
+      { activity_nr: 1002, viol_type: "R", current_penalty: "0", delete_flag: "X" }, // withdrawn: not counted
     ] };
     throw new Error(`unexpected dol ${endpoint}`);
   };
@@ -111,10 +112,11 @@ test("compliance: OSHA says not_checked with no DOL key, and counts violations w
   assert.equal(o.inspections, 2, "one before the window, one not a word match");
   assert.deepEqual([o.violations, o.serious, o.willful, o.repeat], [4, 2, 1, 0]);
   assert.equal(o.current_penalties_usd, 89625.5);
+  assert.equal(o.withdrawn_citations, 1);
   assert.equal(o.listed[0].activity_nr, "1001", "willful first");
   assert.deepEqual(JSON.parse(log[0].params.filter_object), { field: "estab_name", operator: "like", value: "%ACME DEFENSE SYSTEMS%" });
   assert.deepEqual(JSON.parse(log[1].params.filter_object).value, ["1001", "1002"]);
-  assert.ok(out.summary.flags.some((f) => f.source === "osha" && f.severity === "warn"));
+  assert.ok(out.summary.flags.some((f) => f.source === "osha" && f.severity === "warn" && f.text === "1 willful OSHA violation(s) in the window"));
 });
 
 test("compliance: an unreadable source is reported as such, never as clean", async () => {
@@ -182,6 +184,21 @@ test("financial-risk: indicators from annual XBRL frames, distress filings in th
   const texts = out.summary.flags.map((f) => f.text).join(" | ");
   for (const re of [/current ratio 0\.8/, /negative stockholders/, /covers interest 1\.2x/, /losses in 2 of the last 3 years/, /revenue down 20%/, /going concern/, /75% of FY2025 revenue/]) assert.match(texts, re);
   assert.equal(out.federal_dependence.share_of_revenue, 0.75);
+});
+
+test("financial-risk: an item 3.01 filing is read, so a voluntary exchange transfer is not a delisting warning", async () => {
+  const H = "Item&#8201;3.01. Notice of Delisting or Failure to Satisfy a Continued Listing Rule or Standard; Transfer of Listing. ";
+  assert.equal(R.listingKind(`${H}The Company intends to have its shares voluntarily delisted from the NYSE and to voluntarily transfer the listing to Nasdaq.`), "transfer");
+  assert.equal(R.listingKind(`${H}The Company received a letter from Nasdaq stating it was not in compliance with the minimum bid price rule.`), "deficiency");
+  const sub = { ...SUB, filings: { recent: { form: ["8-K", "8-K", "8-K"], filingDate: ["2026-02-20", "2025-06-01", "2025-01-10"], accessionNumber: ["0001-26-7", "0001-25-8", "0001-25-9"], primaryDocument: ["t.htm", "d.htm", "u.htm"], items: ["3.01,9.01", "3.01", "3.01"] } } };
+  const sec = async (url) => (url.includes("submissions/") ? sub : fakeSec()(url));
+  const texts = { "t.htm": `${H}voluntarily transfer the listing of its common stock to Nasdaq`, "d.htm": `${H}failed to satisfy the continued listing standard` };
+  const secText = async (url) => { const f = url.split("/").pop(); if (!texts[f]) throw new Error("sec 503"); return texts[f]; };
+  const { out } = await R.financialRisk({ supplier: "acme" }, baseDeps({ sec, secText, secTickers: async () => ({}) }));
+  assert.deepEqual(out.filing_events.map((e) => [e.date, e.severity]), [["2026-02-20", "info"], ["2025-06-01", "warn"], ["2025-01-10", "warn"]]);
+  assert.match(out.filing_events[0].label, /voluntary transfer/);
+  assert.match(out.filing_events[1].label, /delisting notice/);
+  assert.match(out.filing_events[2].label, /filing not read/);
 });
 
 test("financial-risk: no SEC contact means not_checked; a company SEC does not know is not_a_filer", async () => {
