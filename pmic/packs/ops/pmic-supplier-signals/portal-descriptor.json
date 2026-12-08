@@ -215,7 +215,7 @@
     "supplierOperator": "pokt1a0e9xlhmrpsw44upzmxqj7ct6eh7enqr7tzysx",
     "supplierEndpoint": "https://agentic.organiccryptoyyc.com",
     "owner": "pokt16cqt2tjzec6gsxdncl0v6k2aa7awya0wghevlw",
-    "registrationTx": "{{REGISTRATION_TX}}",
+    "registrationTx": "03AD2C9BFB5F5CD76EB55031D00D8C56A91DD84B4DC87D88FB2FAC508DB04E38",
     "healthChecks": [
       "GET /v1/version contains \"service\":\"pmic-supplier-signals\"",
       "GET /v1/health contains \"status\":\"ok\"",
