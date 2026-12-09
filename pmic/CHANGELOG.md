@@ -12,6 +12,31 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Supplier Intelligence pack 0.3.0 (2026-12-08)
+
+Batch 3.3 of the vertical build-out plan (R1, R17): the supplier score with evidence packets, and SourceProof and
+Pocket Confidential connected.
+
+- `POST /v1/supplier/score {supplier, from?, to?, verify?}` (`packs/lib/supplier-score.js`): 100 minus 40 per
+  severe, 15 per warn and 5 per watch flag from compliance and financial-risk; each side capped at 50; an exact
+  screening-list match caps it at 20. Bands low, moderate, elevated, high; decision, confidence and coverage of the
+  four record sets (screening list, EPA, OSHA, SEC). No score without the screening list; `provisional` under three
+  sets or when a set did not answer this time (an outage never reads as a cleaner score).
+- Evidence packet: the shared `verified` block in envelope v3 (method `pmic-supplier-score/1`): each record as
+  evidence (authority, retrieval and observation time) and each flag as a finding citing the records behind it.
+  New subject namespace `company:sam-uei:<uei>` for suppliers with no SEC CIK (`docs/envelope/README.md`).
+- SourceProof: a ready `POST /v1/verify` request for every finding whose record is a web page; with `verify: true`
+  the pack checks up to three on `http://sourceproof-backend:8080` (`SOURCEPROOF_URL`, set by `ops/package-psm.js`)
+  and grades their evidence (supported = valid, contradicted = invalid).
+- Pocket Confidential: queue 0.10.0 adds a `suppliers` part to its reference bundle (the score of each federal
+  supplier among the companies PMIC Company and Pharma follow; MainNet), and the worker's new `supplier-screen`
+  job (branch `supplier-screen` in organiccryptoyyc/pocket-confidential) matches a buyer's sealed supplier list
+  against it. The job needs a Liskov policy publish (the owner's step) before the queue lists it.
+- Card: the score route, and "12 U.S. sanctions and export lists" (trade.gov's list has 12 since CAPTA). The card
+  changed, so it needs re-registration (the owner's step in PSM).
+- Tests: `test/supplier-score.test.js` (6), a queue test for the suppliers part, and the worker's
+  `test/supplier-screen.test.ts` (2).
+
 ## Supplier Intelligence pack 0.2.0 (2026-12-08)
 
 Batch 3.2 of the vertical build-out plan (R1 with R5 data): two more routes on `pmic-supplier-signals`.

@@ -203,7 +203,7 @@ test("the supplier pack: only its own routes, unknown fields refused, a 400 for 
   const { routes, PACK, routeExamples } = require("../packs/server");
   delete process.env.PACK_FILE;
   assert.equal(PACK.service_id, "pmic-supplier-signals");
-  for (const r of ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships", "POST /v1/supplier/compliance", "POST /v1/supplier/financial-risk", "GET /v1/selftest"]) assert.ok(routes.has(r), r);
+  for (const r of ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships", "POST /v1/supplier/compliance", "POST /v1/supplier/financial-risk", "POST /v1/supplier/score", "GET /v1/selftest"]) assert.ok(routes.has(r), r);
   for (const r of ["POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/catalog", "POST /v1/verticals"]) assert.ok(!routes.has(r), `${r} is not sold here`);
   assert.deepEqual(routeExamples()["POST /v1/supplier/profile"], { supplier: "lmt" });
   await assert.rejects(routes.get("POST /v1/supplier/profile")({ supplier: "lmt", entity: "x" }, {}), (e) => e.status === 400 && /unknown field/.test(e.message));

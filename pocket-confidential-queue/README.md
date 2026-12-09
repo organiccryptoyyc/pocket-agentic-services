@@ -82,6 +82,17 @@ processor's address, never you or the rest of your list, and the answer says so 
 A domain registered under 90 days ago, with no RDAP record, or with an untrusted certificate is flagged. A
 match is a lead for review, not a legal determination.
 
+### Supplier scores for supplier-screen (queue 0.10.0; job release pending)
+
+Plan Batch 3.3. On MainNet the queue adds a `suppliers` part to the public reference bundle every 12 hours: the
+PMIC Supplier Intelligence score (`POST /v1/supplier/score` on `pmic-supplier-signals`, method
+`pmic-supplier-score/1`) of every company PMIC Company and Pharma follow that is a U.S. federal supplier, one at a
+time with a 4-second gap. Each row keeps the score, band, decision, confidence, coverage, up to 12 flags, the
+record's UEI and the UEIs of other parent records of the same name, the SEC CIK, the windows and the answer's
+evidence hash. Only companies the packs list are ever sent; nothing depends on a customer. The `supplier-screen`
+job (worker branch `supplier-screen`) matches a buyer's sealed supplier list against it; it is listed as a service
+here once that job is released. Beta has no supplier pack, so a Beta bundle has no `suppliers` part.
+
 ### Watchlist screen (sealed answer)
 
 `watchlist-screen` input: `items[]` (1-200; each a `ticker`, `name` or `cik`, optional `ref`), `reply_key` and

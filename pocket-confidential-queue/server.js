@@ -17,7 +17,7 @@
 //   GET  /job/witness                 the oldest open witness task set (leased 30 minutes) or null
 //   POST /job/witness                 {task_set_id, witness, signature} | {task_set_id, error}
 //   GET  /job/lists?have=<sha256>     public screening lists for counterparty-screen, or {unchanged}
-//   GET  /job/reference?have=<sha256> public TCS-6 peers + token-risk quotes (private-treasury) and PMIC per-company briefs (watchlist-screen), or {unchanged}
+//   GET  /job/reference?have=<sha256> public TCS-6 peers + token-risk quotes (private-treasury) PMIC per-company briefs (watchlist-screen) and PMIC supplier scores (supplier-screen, MainNet), or {unchanged}
 //
 // Peer API on :8091 (internal Docker network only: no Caddy route, no RelayMiner; our own
 // backends such as TCS-6 call it):
@@ -41,7 +41,7 @@ const { createReference } = require("./lib/reference");
 const { createSupply } = require("./lib/supply");
 
 const SERVICE = "pocket-confidential-queue";
-const VERSION = "0.9.0";
+const VERSION = "0.10.0";
 const { forResult } = require("./lib/verified");
 const MAX_BODY = 256 * 1024;
 const MAX_WITNESS_BODY = 1024 * 1024;

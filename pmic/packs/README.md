@@ -12,7 +12,7 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 | `pmic-pharma-signals` | drug-market, company-safety, clinical-pipeline, drug-shortages, device-safety, drug-prices, fda-enforcement | company-safety and clinical-pipeline: pfe, lly, jnj |
 | `pmic-public-sector-signals` | product-recalls, political-money, federal-spending, natural-hazards, cyber-threat, disease-activity, wildfire-activity, climate-anomaly, travel-demand, rulemaking, medicare-providers, legislation, environmental-compliance, nonprofit-finance | no |
 | `pmic-crypto-signals` | stablecoin-supply, crypto-liquidity, futures-positioning, crypto-prices, network-fees, pokt-network-health, pokt-staking (+ address check and unit conversion tools) | no |
-| `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), `/v1/supplier/compliance`, `/v1/supplier/financial-risk` (Batch 3.2), live from public records | `supplier`: a UEI, LEI, CIK, ticker or exact name |
+| `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), `/v1/supplier/compliance`, `/v1/supplier/financial-risk` (Batch 3.2), `/v1/supplier/score` (Batch 3.3), live from public records | `supplier`: a UEI, LEI, CIK, ticker or exact name |
 
 All data is free and public (FRED, BLS, BEA, SEC EDGAR, openFDA, World Bank, ECB, FDIC, CFPB, Wikimedia,
 ClinicalTrials.gov, CPSC, NHTSA, FEC, Senate LDA, USAspending, Treasury, FEMA, USGS, NWS, CISA, NVD, CDC,
@@ -103,7 +103,7 @@ first, with UTC times.
 **Inflation calculator.** `POST /v1/inflation/adjust {"amount":100,"from":"2025-03"}` works for the
 months the hub holds (the first backfill is about a year, and it grows with retention).
 
-## Supplier Intelligence (`pmic-supplier-signals`, Batches 3.1 and 3.2)
+## Supplier Intelligence (`pmic-supplier-signals`, Batches 3.1 to 3.3)
 
 A pack with no verticals. Each route takes `supplier`: a SAM.gov UEI, an LEI, CIK, ticker or entity_id the hub
 registry knows, or a company's exact name (legal suffixes ignored; no nearest-name guesses: an unmatched name is a
@@ -120,7 +120,7 @@ registry knows, or a company's exact name (legal suffixes ignored; no nearest-na
   agencies, the primes it subcontracts to (FFATA reports naming it) and the subcontractors under its five largest
   prime contracts in the window, its own family listed apart.
 - `POST /v1/supplier/compliance {supplier, from?, to?}` (Batch 3.2, `lib/supplier-risk.js`; default window five
-  years): the supplier's names screened against trade.gov's Consolidated Screening List (11 sanctions and export
+  years): the supplier's names screened against trade.gov's Consolidated Screening List (12 sanctions and export
   lists, read once a day; exact and partial name matches), EPA ECHO facilities whose name contains the supplier's
   (significant violators, current violations, formal actions, penalties), and OSHA inspections opened in the window
   with serious, willful and repeat violations and current penalties.
@@ -129,7 +129,21 @@ registry knows, or a company's exact name (legal suffixes ignored; no nearest-na
   4.01 and 4.02 and late-filing notices in the window, going-concern mentions (EDGAR full-text search), and federal
   obligations as a share of revenue. Others get the federal figures and `sec_filer.status: not_a_filer`.
   Both answer `summary.flags` ({severity info, watch, warn or severe; source; text}) and list what they do not cover;
-  there is no score (that is `/v1/supplier/score`, Batch 3.3).
+  the score is `/v1/supplier/score`.
+- `POST /v1/supplier/score {supplier, from?, to?, verify?}` (Batch 3.3, `lib/supplier-score.js`): one score from
+  those flags. 100, minus 40 per severe, 15 per warn and 5 per watch flag; compliance (screening, EPA, OSHA) and
+  financial (SEC) each take off at most 50; an exact screening-list match caps it at 20. Bands 80-100 low, 60-79
+  moderate, 40-59 elevated, 0-39 high (higher is less risk found). Coverage counts the four record sets (screening
+  list, EPA, OSHA, SEC): no screening list or under two sets means no score (`insufficient_data`); under three, or a
+  set that did not answer this time, means `provisional`. A private company's missing SEC filings lower confidence,
+  never the score. The answer carries the evidence packet: the shared `verified` block in envelope v3, with each
+  record as evidence (authority, retrieval and observation time) and each flag as a finding citing the records
+  behind it (subject `company:sec-cik:<cik>`, else `company:sam-uei:<uei>`).
+  SourceProof: every finding whose record is a web page gets a ready `POST /v1/verify {claim, sources}` request in
+  `sourceproof.requests`. With `verify: true` the pack sends up to three (high materiality first) to SourceProof on
+  the same Docker network (`SOURCEPROOF_URL`, set to `http://sourceproof-backend:8080` by `ops/package-psm.js`) and
+  grades that evidence: supported is `valid`, contradicted `invalid`. SourceProof matches keywords; the result is a
+  hint, and ECHO's facility pages are drawn by script, so they rarely confirm.
 
 Sources: USAspending.gov API (U.S. Treasury, public domain) and GLEIF (CC0), both free with no key, read live with a
 1-hour cache, so the container needs outbound HTTPS. DUNS numbers (Dun & Bradstreet data) are never returned. Every

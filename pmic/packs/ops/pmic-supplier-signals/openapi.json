@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Supplier Intelligence",
-    "version": "0.2.0",
-    "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, business types, parent record, federal obligations (12 months) and the GLEIF record. Contracts: prime awards in a window across the corporate family, by agency and NAICS. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes it subcontracts to and its subcontractors (FFATA). Compliance: 11 U.S. sanctions and export lists, EPA violations and penalties, OSHA inspections. Financial risk: SEC distress indicators, bankruptcy, restatement and late-filing events, going-concern mentions, federal dependence. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them and carries an evidence hash."
+    "version": "0.3.0",
+    "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them."
   },
   "servers": [
     {
@@ -183,7 +183,7 @@
     },
     "/v1/supplier/compliance": {
       "post": {
-        "summary": "Compliance records over a window (default five years): the supplier's names screened against the Consolidated Screening List (11 U.S. sanctions and export lists, among them OFAC SDN, the BIS Entity List and Denied Persons), EPA ECHO facilities named for it with significant violators, violations, formal actions and penalties, and OSHA inspections with serious, willful and repeat violations when the server has a Department of Labor key. Flags say what the records show; not a legal opinion.",
+        "summary": "Compliance records over a window (default five years): the supplier's names screened against the Consolidated Screening List (12 U.S. sanctions and export lists, among them OFAC SDN, the BIS Entity List and Denied Persons), EPA ECHO facilities named for it with significant violators, violations, formal actions and penalties, and OSHA inspections with serious, willful and repeat violations when the server has a Department of Labor key. Flags say what the records show; not a legal opinion.",
         "requestBody": {
           "required": true,
           "content": {
@@ -202,6 +202,64 @@
                   "to": {
                     "type": "string",
                     "format": "date"
+                  }
+                },
+                "required": [
+                  "supplier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/score": {
+      "post": {
+        "summary": "One supplier risk score (0-100, higher is less risk found) from the compliance and financial-risk flags: 100 minus severe 40, warn 15, watch 5 per flag, each side capped at 50, an exact screening-list match capping it at 20. Band, decision, confidence and coverage; no score without the screening list. The answer carries an evidence packet (envelope v3) whose findings cite every record behind each flag. With verify: true, up to 3 cited pages are checked by SourceProof.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supplier": {
+                    "type": "string",
+                    "description": "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs."
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "verify": {
+                    "type": "boolean",
+                    "description": "Default false: check up to 3 cited pages with SourceProof."
                   }
                 },
                 "required": [
@@ -511,6 +569,37 @@
           "federal_dependence": {
             "type": "object",
             "description": "financial-risk: federal obligations over the latest 12 months and their share of the latest fiscal year's revenue."
+          },
+          "windows": {
+            "type": "object",
+            "description": "score: the compliance and financial windows used."
+          },
+          "score": {
+            "type": "object",
+            "description": "score: value (0-100, higher is less risk found; null when too little could be read), band (low, moderate, elevated, high), status (ok, provisional, insufficient_data), confidence, coverage_pct and decision (pass, warn, fail, unknown)."
+          },
+          "components": {
+            "type": "object",
+            "description": "score: compliance and financial deductions with their caps, the record-set summaries, and sanctions_cap when an exact screening-list match capped the score."
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "score: every flag with severity, source, component, points taken off and text."
+          },
+          "method": {
+            "type": "object",
+            "description": "score: the rule, bands and method version."
+          },
+          "sourceproof": {
+            "type": "object",
+            "description": "score: status (not_requested, not_configured or checked), SourceProof results for up to 3 findings when verify is true, and a ready SourceProof POST /v1/verify request for every finding whose record is a web page."
+          },
+          "verified": {
+            "type": "object",
+            "description": "score: the evidence packet, pocket-agentic-envelope/3: assessment, evidence (each record with authority, retrieval and observation time, verification status), findings (each flag with materiality, coverage and the records it rests on), gaps and limitations."
           },
           "resolution": {
             "type": "object"

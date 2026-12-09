@@ -13,6 +13,10 @@
 //               Pharma (company safety, clinical pipeline; 3 drug makers), for every company
 //               those packs cover. The job matches a sealed watchlist against them. Additive: a
 //               job that does not know this part ignores it, so the schema stays 0.1.
+//   suppliers:  (plan Batch 3.3, supplier-screen) the PMIC Supplier Intelligence score of every
+//               company PMIC Company and Pharma cover that is a U.S. federal supplier: score, band,
+//               decision, confidence, the flags behind it and the record's UEIs. The job matches a
+//               buyer's sealed supplier list against it. Additive, like watch.
 //
 // Refreshed every 12 hours (a failed part keeps its last good copy); kept on disk.
 "use strict";
@@ -41,6 +45,8 @@ function defaultBases(network) {
     crypto: process.env.CQ_SIGNAL_CRYPTO_URL || `http://pmic-crypto-signals${suffix}-backend:8080`,
     company: process.env.CQ_SIGNAL_COMPANY_URL || `http://pmic-company-signals${suffix}-backend:8080`,
     pharma: process.env.CQ_SIGNAL_PHARMA_URL || `http://pmic-pharma-signals${suffix}-backend:8080`,
+    // MainNet only: the supplier pack has no Beta deployment, so a Beta queue has no supplier part.
+    supplier: process.env.CQ_SUPPLIER_URL || (suffix ? null : "http://pmic-supplier-signals-backend:8080"),
   };
 }
 
@@ -85,6 +91,37 @@ const WATCH = [
   { pack: "pharma", service: "pmic-pharma-signals", vertical: "company-safety", concern: ["elevated"] },
   { pack: "pharma", service: "pmic-pharma-signals", vertical: "clinical-pipeline", concern: ["stalling"] },
 ];
+// Supplier scores: one call per company, one at a time with a gap (EPA ECHO answers bursts with 429).
+const SUPPLIER_TIMEOUT_MS = 90_000;
+const SUPPLIER_GAP_MS = 4_000;
+const FLAGS_KEPT = 12;
+const UEI = /^[A-Z0-9]{12}$/;
+
+// One /v1/supplier/score answer -> the fields the supplier-screen answer shows.
+function supplierFrom(id, a) {
+  const v = a.verified || {};
+  const idf = (v.subject && v.subject.identifiers) || {};
+  const others = ((a.resolution && a.resolution.other_parent_records) || []).map((r) => r && r.uei).filter((u) => typeof u === "string" && UEI.test(u));
+  const sc = a.score || {};
+  return {
+    entity_id: id,
+    name: clip(a.supplier && a.supplier.name, 160),
+    uei: a.supplier && UEI.test(a.supplier.uei || "") ? a.supplier.uei : null,
+    other_ueis: [...new Set(others)].slice(0, 20),
+    cik: typeof idf.sec_cik === "string" ? idf.sec_cik.replace(/^0+/, "") : null,
+    score: num(sc.value),
+    band: clip(sc.band, 20),
+    status: clip(sc.status, 30) || "unavailable",
+    confidence: clip(sc.confidence, 10),
+    decision: clip(sc.decision, 10),
+    coverage_pct: num(sc.coverage_pct),
+    flags: (Array.isArray(a.flags) ? a.flags : []).slice(0, FLAGS_KEPT).map((f) => ({ severity: clip(f.severity, 10), source: clip(f.source, 20), text: clip(f.text, 200) })),
+    windows: a.windows || null,
+    as_of: clip(a.as_of, 30),
+    evidence_hash: clip(a.evidence_hash, 64),
+  };
+}
+
 const EVENTS_KEPT = 5;
 const clip = (v, n) => (typeof v === "string" ? v.slice(0, n) : null);
 
@@ -109,7 +146,7 @@ function watchFrom(w, b) {
   };
 }
 
-function createReference({ network = "main", dataDir = null, bases = defaultBases(network), fetchImpl = fetch, now = () => Date.now() } = {}) {
+function createReference({ network = "main", dataDir = null, bases = defaultBases(network), fetchImpl = fetch, now = () => Date.now(), gapMs = SUPPLIER_GAP_MS } = {}) {
   const file = dataDir ? path.join(dataDir, "reference.json") : null;
   const uniFile = dataDir ? path.join(dataDir, "reference-universe.json") : null;
   let bundle = null;
@@ -120,7 +157,7 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
   try { if (file) bundle = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* none yet */ }
   // A saved bundle without the watch part (an older queue, or a failed first build): rebuild it once
   // rather than at its 12-hour mark.
-  if (bundle && !bundle.watch) force = true;
+  if (bundle && (!bundle.watch || (bases.supplier && !bundle.suppliers))) force = true;
   try { if (uniFile) universe = JSON.parse(fs.readFileSync(uniFile, "utf8")) || {}; } catch { /* none yet */ }
 
   const save = (f, obj) => {
@@ -131,9 +168,9 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
     fs.renameSync(tmp, f);
   };
 
-  async function post(url, body) {
+  async function post(url, body, timeoutMs = TIMEOUT_MS) {
     const c = new AbortController();
-    const t = setTimeout(() => c.abort(), TIMEOUT_MS);
+    const t = setTimeout(() => c.abort(), timeoutMs);
     try {
       const r = await fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: c.signal });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -198,15 +235,43 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
     return { fetched_at: new Date(now()).toISOString(), briefs_asked: asked, briefs_ok: ok, companies: Object.values(companies).sort((a, b) => a.entity_id.localeCompare(b.entity_id)) };
   }
 
+  async function fetchSuppliers() {
+    if (!bases.supplier) throw new Error("no supplier pack on this network");
+    // Candidates: every company the Company and Pharma packs cover (their public POST /v1/verticals).
+    const ids = new Set();
+    for (const p of ["company", "pharma"]) {
+      try {
+        for (const v of (await post(`${bases[p]}/v1/verticals`, {})).verticals || []) for (const e of v.entities || []) if (/^[a-z0-9.-]{1,20}$/.test(String(e).toLowerCase())) ids.add(String(e).toLowerCase());
+      } catch (e) { console.error(JSON.stringify({ event: "reference.supplier_candidates_failed", pack: p, error: String(e.message).slice(0, 160) })); }
+    }
+    if (!ids.size) throw new Error("no candidate companies");
+    const suppliers = [];
+    let asked = 0, notSupplier = 0, failed = 0;
+    for (const id of [...ids].sort()) {
+      if (asked) await new Promise((r) => setTimeout(r, gapMs));
+      asked++;
+      try {
+        const r = await fetchImpl(`${bases.supplier}/v1/supplier/score`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supplier: id }), signal: AbortSignal.timeout(SUPPLIER_TIMEOUT_MS) });
+        const a = await r.json().catch(() => null);
+        if (r.status === 400 && a && a.error && a.error.code === "supplier_not_found") { notSupplier++; continue; }
+        if (!r.ok || !a || !a.score) throw new Error(`HTTP ${r.status}`);
+        suppliers.push(supplierFrom(id, a));
+      } catch (e) { failed++; console.error(JSON.stringify({ event: "reference.supplier_failed", entity_id: id, error: String(e.message).slice(0, 160) })); }
+    }
+    if (!suppliers.length) throw new Error("no supplier scores");
+    return { fetched_at: new Date(now()).toISOString(), service: "pmic-supplier-signals", method: "pmic-supplier-score/1", candidates: asked, not_federal_suppliers: notSupplier, failed, suppliers };
+  }
+
   async function refresh() {
     lastTry = now();
-    const [tcs6, token_risk, watch] = await Promise.all([
+    const [tcs6, token_risk, watch, suppliers] = await Promise.all([
       fetchPeers().catch((e) => { console.error(JSON.stringify({ event: "reference.tcs6_failed", error: String(e.message).slice(0, 160) })); return bundle ? bundle.tcs6 : null; }),
       fetchQuotes().catch((e) => { console.error(JSON.stringify({ event: "reference.quotes_failed", error: String(e.message).slice(0, 160) })); return bundle ? bundle.token_risk : null; }),
       fetchWatch().catch((e) => { console.error(JSON.stringify({ event: "reference.watch_failed", error: String(e.message).slice(0, 160) })); return bundle ? bundle.watch || null : null; }),
+      fetchSuppliers().catch((e) => { if (bases.supplier) console.error(JSON.stringify({ event: "reference.suppliers_failed", error: String(e.message).slice(0, 160) })); return bundle ? bundle.suppliers || null : null; }),
     ]);
-    if (!tcs6 && !token_risk && !watch) throw new Error("no part of the reference is available");
-    const body = { schema: SCHEMA, built_at: new Date(now()).toISOString(), network, tcs6, token_risk, watch };
+    if (!tcs6 && !token_risk && !watch && !suppliers) throw new Error("no part of the reference is available");
+    const body = { schema: SCHEMA, built_at: new Date(now()).toISOString(), network, tcs6, token_risk, watch, suppliers };
     bundle = { ...body, sha256: sha256(JSON.stringify(body)) };
     save(file, bundle);
     return bundle;
@@ -250,9 +315,9 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
     },
     refreshNow() { force = true; lastTry = 0; return this.get(); },
     peek() {
-      return bundle ? { built_at: bundle.built_at, sha256: bundle.sha256, peers: bundle.tcs6 ? bundle.tcs6.peers.length : 0, quotes: bundle.token_risk ? bundle.token_risk.rows.length : 0, watch_companies: bundle.watch ? bundle.watch.companies.length : 0, universe: Object.keys(universe).length } : { built_at: null, universe: Object.keys(universe).length };
+      return bundle ? { built_at: bundle.built_at, sha256: bundle.sha256, peers: bundle.tcs6 ? bundle.tcs6.peers.length : 0, quotes: bundle.token_risk ? bundle.token_risk.rows.length : 0, watch_companies: bundle.watch ? bundle.watch.companies.length : 0, suppliers: bundle.suppliers ? bundle.suppliers.suppliers.length : 0, universe: Object.keys(universe).length } : { built_at: null, universe: Object.keys(universe).length };
     },
   };
 }
 
-module.exports = { createReference, peerFrom, quoteFrom, watchFrom, defaultBases, SCHEMA, WATCH };
+module.exports = { createReference, peerFrom, quoteFrom, watchFrom, supplierFrom, defaultBases, SCHEMA, WATCH };

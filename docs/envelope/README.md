@@ -108,7 +108,7 @@ Files:
 | kind | namespace and example | Used by |
 |---|---|---|
 | `protocol` | `tcs6` → `protocol:tcs6:aave` (the TCS-6 registry `entity_id`) | treasury-capital-score, capital-integrity-dossier |
-| `company` | `sec-cik` → `company:sec-cik:0000070858` (canonical, owner 2026-11-11); fallback `pmic` → `company:pmic:bac` when there is no CIK | pmic-company-signals, pmic-pharma-signals |
+| `company` | `sec-cik` → `company:sec-cik:0000070858` (canonical, owner 2026-11-11); fallback `pmic` → `company:pmic:bac` when there is no CIK; for a federal supplier with no CIK, `sam-uei` → `company:sam-uei:HGF7H89MA3D9` (the SAM.gov UEI) | pmic-company-signals, pmic-pharma-signals, pmic-supplier-signals |
 | `drug` | `pmic` → `drug:pmic:<entity_id>` (an FDA application number when the hub has one: `drug:fda-appl:NDA021457`) | pmic-pharma-signals |
 | `brand` | `bp` → `brand:bp:<brand_id>` | brand-protection |
 | `domain` | `dns` → `domain:dns:example.com` (lowercase, IDNA/punycode) | agent-trust, brand-protection |

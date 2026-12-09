@@ -642,6 +642,7 @@ if ((PACK.extra_routes || []).includes("supplier")) {
   // need no key; the Department of Labor API needs DOL_API_KEY and SEC EDGAR a contact User-Agent
   // (PMIC_SEC_USER_AGENT). Without them those sections answer not_checked and the rest still works.
   const R = require("./lib/supplier-risk");
+  const Sc = require("./lib/supplier-score");
   const ECHO = (process.env.ECHO_URL || "https://echodata.epa.gov/echo").replace(/\/$/, "");
   const DOL = (process.env.DOL_API_URL || "https://apiprod.dol.gov/v4/get").replace(/\/$/, "");
   const DOL_KEY = process.env.DOL_API_KEY || "";
@@ -691,6 +692,14 @@ if ((PACK.extra_routes || []).includes("supplier")) {
       }
     })).value;
   };
+  // Batch 3.3: SourceProof (POST /v1/verify) on the same Docker network checks cited pages for /v1/supplier/score
+  // when the caller passes verify: true. Unset SOURCEPROOF_URL = not connected (the answer says so).
+  const SOURCEPROOF = (process.env.SOURCEPROOF_URL || "").replace(/\/$/, "");
+  const sourceproof = SOURCEPROOF ? async (body) => {
+    const res = await fetchJSON(`${SOURCEPROOF}/v1/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, Number(process.env.SOURCEPROOF_TIMEOUT_MS || 12000));
+    if (!res.ok) throw new Error(`sourceproof ${res.status}`);
+    return res.body;
+  } : null;
   const secTickers = async () => (SEC_UA ? (await cached("sec tickers", 24 * 3600000, () => sec("https://www.sec.gov/files/company_tickers.json"))).value : null);
   // The screening list (about 34 MB, about 26,000 entries) is read once a day; the last good copy is kept if a refresh fails.
   let cslState = null;
@@ -713,9 +722,9 @@ if ((PACK.extra_routes || []).includes("supplier")) {
     }
   };
   if (process.env.CSL_PRELOAD !== "0") csl().catch(() => {}); // warm it at start, so the first answer does not wait
-  const deps = () => ({ usa, gleif, hubResolve, echo, dol, sec, secText, secTickers, csl, now: Date.now() });
-  const FIELDS = { profile: ["supplier"], contracts: ["supplier", "from", "to", "sort", "limit", "family"], relationships: ["supplier", "from", "to"], compliance: ["supplier", "from", "to"], "financial-risk": ["supplier", "from", "to"] };
-  const FN = { profile: S.profile, contracts: S.contracts, relationships: S.relationships, compliance: R.compliance, "financial-risk": R.financialRisk };
+  const deps = () => ({ usa, gleif, hubResolve, echo, dol, sec, secText, secTickers, csl, sourceproof, service: PACK.service_id, version: PACK.version, now: Date.now() });
+  const FIELDS = { profile: ["supplier"], contracts: ["supplier", "from", "to", "sort", "limit", "family"], relationships: ["supplier", "from", "to"], compliance: ["supplier", "from", "to"], "financial-risk": ["supplier", "from", "to"], score: ["supplier", "from", "to", "verify"] };
+  const FN = { profile: S.profile, contracts: S.contracts, relationships: S.relationships, compliance: R.compliance, "financial-risk": R.financialRisk, score: Sc.score };
   const run = (name) => async (raw, req) => {
     const b = obj(raw);
     const unknown = Object.keys(b).filter((k) => !FIELDS[name].includes(k));
@@ -812,6 +821,7 @@ function routeExamples() {
     "POST /v1/supplier/relationships": { supplier: sup },
     "POST /v1/supplier/compliance": { supplier: sup },
     "POST /v1/supplier/financial-risk": { supplier: sup },
+    "POST /v1/supplier/score": { supplier: sup },
     "POST /v1/verticals": {},
     "POST /v1/brief": { vertical: plain.id, horizon: PACK.default_horizon, ...(needsEntity(plain) && ent ? { entity_id: ent } : {}) },
     "POST /v1/overview": PACK.verticals.some((v) => !needsEntity(v)) ? {} : { entity_id: ent },
