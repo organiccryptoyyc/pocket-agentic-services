@@ -28,6 +28,7 @@ Reference client and worker: the `pocket-confidential` worker repository (`src/p
 | `brand-prelaunch` | 0.1.0 | v2.1 A5: a sealed, not-yet-public name; the job lists the lookalike domains a phishing kit would use (Brand Protection's fuzzers) and any that collide with SDN-listed websites. Only with `live_checks.registration` does it look the first `max_checks` up over RDAP, which shows them (and so the name) to rdap.org and the registries; the answer says so. Sealed to `reply_key`. |
 | `watchlist-screen` | 0.1.0 | v2.1 A3: a sealed watchlist (tickers, names or CIKs) matched inside the job against the public PMIC Company and Pharma per-company briefs; the briefs whose own label is unusual are marked "needs a look". Sealed to `reply_key`. |
 | `private-treasury` | 0.1.0 | v2.1: the TCS-6 method (its scoring core, byte-identical) run inside the job on a treasury you will not publish, ranked against the public TCS-6 reports, plus an exit split (available now, own token, loan collateral, restricted, illiquid now, unresolved) priced with token-risk sale quotes. Sealed to `reply_key`; customer-reported basis, so the score is indicative, never `ready`. |
+| `supplier-screen` | 0.1.0 | Plan Batch 3.3: a sealed supplier list (1-500, by UEI, CIK, ticker or name) matched inside the job against the public PMIC Supplier Intelligence scores in the reference bundle (`suppliers`: the federal suppliers among the companies PMIC Company and Pharma follow). Per supplier: score, band, decision, confidence and flags, and "needs a review" when the score is under `review_below` (default 60), the decision is warn or fail, or the score is not final. Others are listed as not covered, never guessed. MainNet only. Sealed to `reply_key`. |
 | `evidence-chain` | 0.1.0 | Service 4: the job fetches up to 8 https sources from the processor's own network (robots.txt honoured, honest user-agent, no private addresses) and returns an evidence packet sealed to `reply_key`: per source the redirect chain, HTTP status, retrieval time, SHA-256 of the exact bytes, title, and which of your claims appear (200-character excerpts); per claim, which sources agree and which differ, never resolved. The target sites see the requests; Pocket sees only ciphertext. |
 
 ### Live signals
@@ -93,6 +94,9 @@ evidence hash. Only companies the packs list are ever sent; nothing depends on a
 job (worker branch `supplier-screen`) matches a buyer's sealed supplier list against it; it is listed as a service
 here once that job is released. Beta has no supplier pack, so a Beta bundle has no `suppliers` part.
 
+Queue 0.10.2: lists `supplier-screen` (worker policy v25, build `6953e09`) in the services the bare URL and the
+OpenAPI describe; no change to the queue's behaviour.
+
 Queue 0.10.1: a score that is not final (a public record set, such as the Department of Labor's OSHA API, did not
 answer) is asked again every hour until the next full build, and the bundle is republished (same `built_at`, new
 `sha256`, `suppliers.rechecked_at`) when a row changes. Meanwhile a full score from the last 3 days stands in for a
@@ -110,6 +114,20 @@ company name; names outside the coverage are listed as not covered, never guesse
 pack's own unusual label (for example insider activity "unusually active") marks the company "needs a look".
 Recalls, FDA warning letters and federal enforcement are tracked market-wide, not per company, so they are not
 in this screen. Not investment advice.
+
+### Supplier screen (sealed answer)
+
+`supplier-screen` input: `items` (1-500, each with at least one of `uei` (12-character SAM.gov UEI), `cik`,
+`ticker` or `name`, plus an optional `ref` of up to 80 characters that comes back unchanged), `reply_key`, and
+optional `review_below` (1-100, default 60). The job matches by UEI (including the record's other parent UEIs),
+CIK, ticker or the same words in the company name against the `suppliers` part of the reference bundle, which the
+queue builds every 12 hours (and rechecks hourly where a score is not final) from POST /v1/supplier/score of
+`pmic-supplier-signals`. The bundle is the same for every customer, so the queue never learns your suppliers.
+A supplier "needs a review" when its score is under `review_below`, its decision is warn or fail, or its score is
+provisional; a full score the queue kept through a source outage is shown with its own `scored_at` and
+`carried_over`. Suppliers outside the coverage are listed as not covered, never guessed. MainNet only (the Beta
+queue has no `suppliers` part). A summary of public records for review; not a credit, legal or compliance
+opinion.
 
 ### Pre-launch brand watch (sealed answer)
 

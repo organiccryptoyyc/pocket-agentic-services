@@ -391,7 +391,7 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.10.1");
+    assert.strictEqual(r.body.version, "0.10.2");
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
     q.close();

@@ -89,6 +89,7 @@ For a whole watchlist rather than one company, use `watchlist-screen` (sealed) i
 | `watchlist-screen` | `items[]` (`ticker`, `name` or `cik`), `reply_key`, optional `verticals` |
 | `evidence-chain` | `sources[]` (`url`, optional `label`), optional `question`, `claims`, `reply_key` |
 | `brand-prelaunch` | `name`, optional `planned_tlds`, `live_checks` (`registration`), `max_checks`, `reply_key` |
+| `supplier-screen` | `items[]` (`uei`, `cik`, `ticker` or `name`; optional `ref`), `reply_key`, optional `review_below` (MainNet only) |
 
 Live checks (`live_checks`, `registration`, and `evidence-chain`'s fetches) show the domains or URLs to the
 outside servers named in the answer; they see the Acurast processor's address, never yours. Full field lists

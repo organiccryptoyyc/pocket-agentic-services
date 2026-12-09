@@ -20,7 +20,7 @@ could read your input (see the paper, §6 and §9).
 | `key.json` | The body of `GET /v1/key`, saved **before** you sealed your request (it has `announcement` and `signature`) |
 | `result.json` | The body of `POST /v1/result` with `status: "done"`. For `covenant-monitor`, the body with `watch.latest`, or save `watch.alert` alone as its own file |
 | `input.json` + salt | The exact input object you sealed and the salt hex that `encryptRequest` returned (`saltHex`). Keep both: without them nobody can prove which input an answer is for |
-| reply private key | For the five sealed services (`counterparty-screen`, `evidence-chain`, `private-treasury`, `watchlist-screen`, `brand-prelaunch`): the raw 32-byte X25519 private key, base64url, whose public half you sent as `reply_key` |
+| reply private key | For the six sealed services (`counterparty-screen`, `evidence-chain`, `private-treasury`, `watchlist-screen`, `brand-prelaunch`, `supplier-screen`): the raw 32-byte X25519 private key, base64url, whose public half you sent as `reply_key` |
 | Node.js 20 or later | No packages, no network |
 
 ## Step 1. Check the key announcement (before sealing, and again when you verify)
@@ -165,7 +165,7 @@ if (args.result) {
   if (args.input && args.salt) check(evidence.input_commitment === sha256hex(canonical(load(args.input)) + args.salt), "input_commitment = sha256(canonical(your input) + your salt)");
   else note(`input_commitment ${evidence.input_commitment} not recomputed (pass --input and --salt)`);
 
-  // 3. Sealed answer (counterparty-screen, evidence-chain, private-treasury, watchlist-screen, brand-prelaunch).
+  // 3. Sealed answer (counterparty-screen, evidence-chain, private-treasury, watchlist-screen, brand-prelaunch, supplier-screen).
   if (result?.status === "sealed_for_customer") {
     const rep = result.reply;
     check(rep.service === "reply" && rep.request_id === evidence.request_id, "sealed reply is for this request");
