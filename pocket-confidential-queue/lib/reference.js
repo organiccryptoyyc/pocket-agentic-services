@@ -95,6 +95,11 @@ const WATCH = [
 const SUPPLIER_TIMEOUT_MS = 90_000;
 const SUPPLIER_GAP_MS = 4_000;
 const FLAGS_KEPT = 12;
+// A score that is not final (a record set such as OSHA did not answer) is asked again every hour
+// until the next full build, and a full score at most this old is kept in its place meanwhile,
+// labelled with its own time. 3 days is the age past which the supplier-screen job refuses the part.
+const SUPPLIER_RECHECK_MS = 60 * 60_000;
+const SUPPLIER_CARRY_MS = 3 * 24 * 3600_000;
 const UEI = /^[A-Z0-9]{12}$/;
 
 // One /v1/supplier/score answer -> the fields the supplier-screen answer shows.
@@ -118,9 +123,23 @@ function supplierFrom(id, a) {
     flags: (Array.isArray(a.flags) ? a.flags : []).slice(0, FLAGS_KEPT).map((f) => ({ severity: clip(f.severity, 10), source: clip(f.source, 20), text: clip(f.text, 200) })),
     windows: a.windows || null,
     as_of: clip(a.as_of, 30),
+    scored_at: clip(v.generated_at, 30),
     evidence_hash: clip(a.evidence_hash, 64),
   };
 }
+
+// The row to publish for one supplier, given this run's answer (a row, or null when the call failed)
+// and the row in the bundle before. A full score (status ok) from at most SUPPLIER_CARRY_MS ago stands
+// in for a provisional or failed one, with carried_over saying what this run got; never the reverse.
+function supplierKeep(fresh, old, nowMs) {
+  if (fresh && fresh.status === "ok") return fresh;
+  const oldAt = old && Date.parse(old.scored_at || "");
+  if (old && old.status === "ok" && Number.isFinite(oldAt) && nowMs - oldAt <= SUPPLIER_CARRY_MS) {
+    return { ...old, carried_over: { newest_status: fresh ? fresh.status : "no answer", newest_score: fresh ? fresh.score : null, newest_at: new Date(nowMs).toISOString() } };
+  }
+  return fresh;
+}
+const supplierPending = (part) => (part && Array.isArray(part.suppliers) ? part.suppliers : []).filter((r) => r.status !== "ok" || r.carried_over).map((r) => r.entity_id);
 
 const EVENTS_KEPT = 5;
 const clip = (v, n) => (typeof v === "string" ? v.slice(0, n) : null);
@@ -153,6 +172,7 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
   let lastTry = 0;
   let force = false; // rebuild at the next get() (first token set arrived, an older saved bundle, or refreshNow)
   let refreshing = null;
+  let lastRecheck = now(); // the suppliers recheck runs an hour after start or the last build at the earliest
   let universe = {}; // "chain:0x..." -> last seen (ms)
   try { if (file) bundle = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* none yet */ }
   // A saved bundle without the watch part (an older queue, or a failed first build): rebuild it once
@@ -245,21 +265,62 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
       } catch (e) { console.error(JSON.stringify({ event: "reference.supplier_candidates_failed", pack: p, error: String(e.message).slice(0, 160) })); }
     }
     if (!ids.size) throw new Error("no candidate companies");
+    const before = new Map(((bundle && bundle.suppliers && bundle.suppliers.suppliers) || []).map((r) => [r.entity_id, r]));
     const suppliers = [];
     let asked = 0, notSupplier = 0, failed = 0;
     for (const id of [...ids].sort()) {
       if (asked) await new Promise((r) => setTimeout(r, gapMs));
       asked++;
-      try {
-        const r = await fetchImpl(`${bases.supplier}/v1/supplier/score`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supplier: id }), signal: AbortSignal.timeout(SUPPLIER_TIMEOUT_MS) });
-        const a = await r.json().catch(() => null);
-        if (r.status === 400 && a && a.error && a.error.code === "supplier_not_found") { notSupplier++; continue; }
-        if (!r.ok || !a || !a.score) throw new Error(`HTTP ${r.status}`);
-        suppliers.push(supplierFrom(id, a));
-      } catch (e) { failed++; console.error(JSON.stringify({ event: "reference.supplier_failed", entity_id: id, error: String(e.message).slice(0, 160) })); }
+      const got = await scoreOne(id);
+      if (got === "not_found") { notSupplier++; continue; }
+      if (!got) failed++;
+      const row = supplierKeep(got, before.get(id), now());
+      if (row) suppliers.push(row);
     }
     if (!suppliers.length) throw new Error("no supplier scores");
     return { fetched_at: new Date(now()).toISOString(), service: "pmic-supplier-signals", method: "pmic-supplier-score/1", candidates: asked, not_federal_suppliers: notSupplier, failed, suppliers };
+  }
+
+  // One supplier score: a row, "not_found" (not a federal supplier), or null (the call failed).
+  async function scoreOne(id) {
+    try {
+      const r = await fetchImpl(`${bases.supplier}/v1/supplier/score`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ supplier: id }), signal: AbortSignal.timeout(SUPPLIER_TIMEOUT_MS) });
+      const a = await r.json().catch(() => null);
+      if (r.status === 400 && a && a.error && a.error.code === "supplier_not_found") return "not_found";
+      if (!r.ok || !a || !a.score) throw new Error(`HTTP ${r.status}`);
+      return supplierFrom(id, a);
+    } catch (e) {
+      console.error(JSON.stringify({ event: "reference.supplier_failed", entity_id: id, error: String(e.message).slice(0, 160) }));
+      return null;
+    }
+  }
+
+  // Between full builds: ask again for the suppliers whose score was not final, and publish the bundle
+  // again (same built_at, new sha256) if any row changed. The other parts are untouched.
+  async function recheckSuppliers() {
+    lastRecheck = now();
+    const part = bundle && bundle.suppliers;
+    const ids = supplierPending(part);
+    if (!ids.length) return bundle;
+    const rows = new Map(part.suppliers.map((r) => [r.entity_id, r]));
+    let changed = 0;
+    for (const [i, id] of ids.entries()) {
+      if (i) await new Promise((r) => setTimeout(r, gapMs));
+      const got = await scoreOne(id);
+      if (got === "not_found" || !got) continue;
+      const old = rows.get(id);
+      const row = supplierKeep(got, old && old.carried_over ? { ...old, carried_over: undefined } : old, now());
+      // Only a real change republishes: the same answer at a newer time is not one.
+      const same = (x) => JSON.stringify(x, (k, v) => (k === "newest_at" || k === "scored_at" ? undefined : v));
+      if (same(row) !== same(old)) { rows.set(id, JSON.parse(JSON.stringify(row))); changed++; }
+    }
+    console.log(JSON.stringify({ event: "reference.suppliers_rechecked", asked: ids.length, changed, still_pending: supplierPending({ suppliers: [...rows.values()] }).length }));
+    if (!changed) return bundle;
+    const { sha256: _old, ...rest } = bundle;
+    const body = { ...rest, suppliers: { ...part, rechecked_at: new Date(now()).toISOString(), suppliers: [...rows.values()] } };
+    bundle = { ...body, sha256: sha256(JSON.stringify(body)) };
+    save(file, bundle);
+    return bundle;
   }
 
   async function refresh() {
@@ -274,6 +335,7 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
     const body = { schema: SCHEMA, built_at: new Date(now()).toISOString(), network, tcs6, token_risk, watch, suppliers };
     bundle = { ...body, sha256: sha256(JSON.stringify(body)) };
     save(file, bundle);
+    lastRecheck = now();
     return bundle;
   }
 
@@ -310,14 +372,19 @@ function createReference({ network = "main", dataDir = null, bases = defaultBase
         force = false;
         refreshing = refresh().catch((e) => { console.error(JSON.stringify({ event: "reference.refresh_failed", error: String(e.message).slice(0, 200) })); return null; }).finally(() => { refreshing = null; });
       }
+      else if (!refreshing && bundle && now() - lastRecheck >= SUPPLIER_RECHECK_MS && supplierPending(bundle.suppliers).length) {
+        refreshing = recheckSuppliers().catch((e) => { console.error(JSON.stringify({ event: "reference.suppliers_recheck_failed", error: String(e.message).slice(0, 200) })); return null; }).finally(() => { refreshing = null; });
+      }
       if (!bundle && refreshing) await refreshing;
       return bundle;
     },
+    // Tests and operators: the supplier recheck now, awaited.
+    async recheckSuppliersNow() { if (refreshing) await refreshing; return recheckSuppliers(); },
     refreshNow() { force = true; lastTry = 0; return this.get(); },
     peek() {
-      return bundle ? { built_at: bundle.built_at, sha256: bundle.sha256, peers: bundle.tcs6 ? bundle.tcs6.peers.length : 0, quotes: bundle.token_risk ? bundle.token_risk.rows.length : 0, watch_companies: bundle.watch ? bundle.watch.companies.length : 0, suppliers: bundle.suppliers ? bundle.suppliers.suppliers.length : 0, universe: Object.keys(universe).length } : { built_at: null, universe: Object.keys(universe).length };
+      return bundle ? { built_at: bundle.built_at, sha256: bundle.sha256, peers: bundle.tcs6 ? bundle.tcs6.peers.length : 0, quotes: bundle.token_risk ? bundle.token_risk.rows.length : 0, watch_companies: bundle.watch ? bundle.watch.companies.length : 0, suppliers: bundle.suppliers ? bundle.suppliers.suppliers.length : 0, suppliers_pending: supplierPending(bundle.suppliers).length, universe: Object.keys(universe).length } : { built_at: null, universe: Object.keys(universe).length };
     },
   };
 }
 
-module.exports = { createReference, peerFrom, quoteFrom, watchFrom, supplierFrom, defaultBases, SCHEMA, WATCH };
+module.exports = { createReference, peerFrom, quoteFrom, watchFrom, supplierFrom, supplierKeep, defaultBases, SCHEMA, WATCH };

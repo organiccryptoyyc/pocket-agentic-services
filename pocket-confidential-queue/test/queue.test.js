@@ -391,7 +391,7 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.10.0");
+    assert.strictEqual(r.body.version, "0.10.1");
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
     q.close();
@@ -627,4 +627,74 @@ test("reference suppliers part (Batch 3.3): a PMIC supplier score for every cove
   assert.deepStrictEqual(asked.filter((a) => a.u.endsWith("/v1/supplier/score")).map((a) => a.body.supplier), ["aapl", "lmt", "pfe", "saic"]);
   assert.strictEqual(defaultBases("beta").supplier, null, "no supplier pack on Beta");
   assert.strictEqual(defaultBases("main").supplier, "http://pmic-supplier-signals-backend:8080");
+});
+
+test("reference suppliers: a provisional score is asked again hourly, and a recent full score stands in for it (labelled)", async () => {
+  const { createReference, supplierKeep } = require("../lib/reference");
+  let clock = Date.parse("2026-12-09T00:00:00Z");
+  let oshaDown = new Set(["saic"]);
+  const asked = [];
+  const score = (id) => {
+    const down = oshaDown.has(id);
+    const v = { lmt: 70, saic: 95 }[id] + (down ? 5 : 0);
+    return {
+      supplier: { name: id.toUpperCase(), uei: id === "lmt" ? "ZFN2JJXBLZT3" : "MMLKPW9JLX64" },
+      score: { value: v, band: v >= 80 ? "low" : "moderate", status: down ? "provisional" : "ok", confidence: down ? "medium" : "high", coverage_pct: down ? 75 : 100, decision: v >= 80 ? "pass" : "warn" },
+      flags: [], verified: { generated_at: new Date(clock).toISOString(), subject: { identifiers: {} } }, as_of: "2026-12-09", evidence_hash: "b".repeat(64),
+    };
+  };
+  const fetchImpl = async (url, init) => {
+    const u = String(url);
+    if (u === "http://company/v1/verticals") return new Response(JSON.stringify({ verticals: [{ id: "filing-risk", entities: ["lmt", "saic"] }] }));
+    if (u === "http://pharma/v1/verticals") return new Response(JSON.stringify({ verticals: [] }));
+    if (u === "http://supplier/v1/supplier/score") { const id = JSON.parse(init.body).supplier; asked.push(id); return new Response(JSON.stringify(score(id))); }
+    return new Response("{}", { status: 404 });
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cqr-"));
+  const ref = createReference({ network: "main", dataDir: dir, bases: { tcs6: "http://tcs6", crypto: "http://crypto", company: "http://company", pharma: "http://pharma", supplier: "http://supplier" }, fetchImpl, now: () => clock, gapMs: 0 });
+  const rowOf = (b, id) => b.suppliers.suppliers.find((r) => r.entity_id === id);
+
+  // Build during an OSHA outage: SAIC is provisional (and reads 5 points cleaner); nothing older to keep.
+  const b0 = await ref.get();
+  assert.deepStrictEqual([rowOf(b0, "saic").status, rowOf(b0, "saic").score, rowOf(b0, "saic").carried_over], ["provisional", 100, undefined]);
+  assert.strictEqual(ref.peek().suppliers_pending, 1);
+
+  // An hour later, still down: only SAIC is asked again, and nothing is republished.
+  clock += 61 * 60_000; asked.length = 0;
+  const b1 = await ref.recheckSuppliersNow();
+  assert.deepStrictEqual(asked, ["saic"]);
+  assert.strictEqual(b1.sha256, b0.sha256, "no change, same bundle");
+
+  // DOL is back: the full score replaces it; same built_at (the 12-hour clock is untouched), new sha256.
+  oshaDown = new Set(); clock += 61 * 60_000;
+  const b2 = await ref.recheckSuppliersNow();
+  assert.deepStrictEqual([rowOf(b2, "saic").status, rowOf(b2, "saic").score], ["ok", 95]);
+  assert.strictEqual(b2.built_at, b0.built_at);
+  assert.notStrictEqual(b2.sha256, b0.sha256);
+  assert.ok(b2.suppliers.rechecked_at);
+  assert.strictEqual(ref.peek().suppliers_pending, 0);
+
+  // Next full build, OSHA down again for Lockheed: its full score from 12 hours ago stands, labelled.
+  oshaDown = new Set(["lmt"]); clock = Date.parse(b0.built_at) + 12 * 3600_000 + 1;
+  await ref.get();
+  await new Promise((r) => setTimeout(r, 20));
+  const b3 = await ref.get();
+  const lmt = rowOf(b3, "lmt");
+  assert.deepStrictEqual([lmt.status, lmt.score, lmt.scored_at], ["ok", 70, "2026-12-09T00:00:00.000Z"]);
+  assert.deepStrictEqual([lmt.carried_over.newest_status, lmt.carried_over.newest_score], ["provisional", 75]);
+  assert.strictEqual(ref.peek().suppliers_pending, 1, "a carried row is still asked again");
+
+  // The hourly recheck starts by itself from get().
+  clock += 61 * 60_000; asked.length = 0;
+  await ref.get();
+  for (let i = 0; i < 50 && !asked.length; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.deepStrictEqual(asked, ["lmt"]);
+
+  // A full score more than 3 days old is not kept: the provisional one is published as it is.
+  const old = { ...lmt, carried_over: undefined, scored_at: "2026-12-01T00:00:00.000Z" };
+  const fresh = { ...lmt, carried_over: undefined, status: "provisional", score: 75 };
+  assert.strictEqual(supplierKeep(fresh, old, Date.parse("2026-12-09T12:00:00Z")), fresh);
+  // A failed call keeps a recent full score; with nothing to keep, the supplier is left out.
+  assert.strictEqual(supplierKeep(null, { ...old, scored_at: "2026-12-09T00:00:00.000Z" }, Date.parse("2026-12-09T12:00:00Z")).carried_over.newest_status, "no answer");
+  assert.strictEqual(supplierKeep(null, undefined, clock), null);
 });
