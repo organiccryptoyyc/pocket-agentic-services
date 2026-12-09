@@ -12,7 +12,8 @@
 //   clinical_setback   trials stopped                                (events, ctgov)
 //   product_recall     CPSC and NHTSA recalls                        (events)
 //   federal_award      contract awards naming the company            (USAspending / SAM.gov award notices)
-//   supplier_risk      a change of 5+ points or of band in the supplier score (pmic-supplier-signals answers)
+//   supplier_risk      a change of 5+ points or of band between two full supplier scores (pmic-supplier-signals
+//                      answers; provisional scores are skipped)
 //   public_attention   a week of Wikipedia pageviews at 3x the median of the 12 weeks before (and at least 2,000)
 // Routine periodic filings (10-K, 10-Q) are left out: they arrive on a calendar, not because something happened.
 // Other services' own scored answers are left out too: they are computed from these same records, so counting them
@@ -87,9 +88,13 @@ function awardRows(db, from, until) {
     .map(({ detail_json, ...r }) => ({ ...r, detail: JSON.parse(detail_json) }));
 }
 
+// Only full scores count: a provisional one (a record set did not answer, e.g. the DOL API outage of December 2026)
+// can move for reasons that are not about the company, so it is neither a signal nor the baseline for the next one.
 function scoreOf(payload) {
   const s = payload && payload.score;
-  return s && typeof s.value === "number" ? { value: s.value, band: s.band || null } : null;
+  if (!s || typeof s.value !== "number") return null;
+  if (s.status && s.status !== "ok") return null;
+  return { value: s.value, band: s.band || null };
 }
 
 // Every signal for one company in [from, until], each with its domain, date, severity and citation.

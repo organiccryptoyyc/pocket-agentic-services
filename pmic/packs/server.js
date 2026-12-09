@@ -608,6 +608,9 @@ if (PACK.changes) {
     return withVerified(out, VF.forChanges, { entityId: info && info.ticker ? r.id : null });
   });
 }
+// Set by the supplier block: a supplier input (a UEI, say) -> the recipient's legal name on USAspending, so a UEI the
+// registry does not hold can still find its registry company by name.
+let supplierNameOf = null;
 if (PACK.correlate) {
   // Batch 4.1 (R16, 2026-12-09): which records from different domains (SEC filings, FDA actions, clinical trials,
   // federal awards, supplier score changes, attention spikes) fell close together for one company, with base rates
@@ -621,8 +624,16 @@ if (PACK.correlate) {
     if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/correlate takes ${FIELDS.join(", ")}`);
     const id = b[KEY];
     if (typeof id !== "string" || !id.trim()) throw new ClientError(400, "invalid_input", `field '${KEY}' is required: a registry company's ticker, LEI, CIK, UEI or name`, { field: KEY });
-    const res = await hub("/v1/resolve", { ids: [id.trim()] }).catch(() => null);
-    const hit = res && res.resolved && res.resolved[0];
+    const lookup = async (x) => {
+      const res = await hub("/v1/resolve", { ids: [x] }).catch(() => null);
+      return (res && res.resolved && res.resolved[0]) || null;
+    };
+    let hit = await lookup(id.trim());
+    if (!hit && supplierNameOf) {
+      const name = await supplierNameOf(id.trim()).catch(() => null);
+      const byName = name ? await lookup(name) : null;
+      if (byName) hit = { ...byName, input: id.trim(), matched_on: `${byName.matched_on}_via_usaspending` };
+    }
     const info = hit && hit.entity_id ? await entityInfo(hit.entity_id).catch(() => null) : null;
     if (!info || !info.ticker) {
       const all = await hub("/v1/entities", { entity_type: "company" }).catch(() => null);
@@ -664,6 +675,7 @@ if ((PACK.extra_routes || []).includes("supplier")) {
     return res.body;
   })).value;
   const gleif = async (p) => (await cached(`gleif ${p}`, SUP_TTL, () => withRetry(() => fetchJSON(`${GLEIF}${p}`, { headers: { Accept: "application/vnd.api+json" } }, SUP_TIMEOUT)))).value;
+  supplierNameOf = async (id) => (await S.resolve(id, { usa, gleif, hubResolve: async () => null })).rec.name;
   const hubResolve = async (id) => {
     const r = await hub("/v1/resolve", { ids: [id] });
     return (r && r.resolved && r.resolved[0]) || null;
