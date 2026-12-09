@@ -12,6 +12,13 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Public-sector card: `/v1/changes` listed (2026-12-09)
+
+- The public-sector card now lists `POST /v1/changes` (served since 0.12.0, Batch 2.4) in its route notes and a one-line
+  description sentence: what is new since a date, for a topic or a registry company's federal awards (3,322 bytes,
+  valid). No pack code changed and no redeploy is needed; the card needs re-registration. No routes are pending on
+  any card now (`CARD_PENDING_ROUTES` is empty).
+
 ## Event correlation: company 0.16.0, supplier 0.5.0 (2026-12-09)
 
 Batch 4.1 of the vertical build-out plan (R16).
