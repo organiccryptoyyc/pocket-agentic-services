@@ -41,7 +41,7 @@ const { createReference } = require("./lib/reference");
 const { createSupply } = require("./lib/supply");
 
 const SERVICE = "pocket-confidential-queue";
-const VERSION = "0.10.1";
+const VERSION = "0.10.2";
 const { forResult } = require("./lib/verified");
 const MAX_BODY = 256 * 1024;
 const MAX_WITNESS_BODY = 1024 * 1024;
@@ -99,7 +99,7 @@ function createApp({ dataDir, jobToken, now = () => Date.now(), signals = null, 
             "2. Seal your input to announcement.encryption_public_key (X25519, HKDF-SHA256, AES-256-GCM) and POST /v1/submit {request}.",
             "3. POST /v1/result {request_id} until status is done; the result is Ed25519-signed by the job key.",
           ],
-          services: ["treasury-stress", "covenant-monitor", "counterparty-screen", "evidence-chain", "private-treasury", "watchlist-screen", "brand-prelaunch"],
+          services: ["treasury-stress", "covenant-monitor", "counterparty-screen", "evidence-chain", "private-treasury", "watchlist-screen", "brand-prelaunch", "supplier-screen"],
           docs: "https://github.com/organiccryptoyyc/pocket-agentic-services/tree/main/pocket-confidential-queue",
           key_status: a ? "available" : "no_key",
           key: a || null,

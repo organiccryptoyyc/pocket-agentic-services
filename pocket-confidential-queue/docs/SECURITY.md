@@ -21,9 +21,9 @@ mean the party looks at it, keeps it, or that nobody else can reach it.
 
 ## 1. System summary
 
-Pocket Confidential runs seven confidential services (`W src/services/index.ts:35-43`): `treasury-stress`,
-`covenant-monitor`, `counterparty-screen`, `evidence-chain`, `private-treasury`, `watchlist-screen` and
-`brand-prelaunch`. Separately it runs a witness re-check of public TCS-6 and stablecoin-supply claims
+Pocket Confidential runs eight confidential services (`W src/services/index.ts:36-45`): `treasury-stress`,
+`covenant-monitor`, `counterparty-screen`, `evidence-chain`, `private-treasury`, `watchlist-screen`,
+`brand-prelaunch` and `supplier-screen`. Separately it runs a witness re-check of public TCS-6 and stablecoin-supply claims
 (`W src/witness.ts`).
 
 There are three moving parts:
@@ -216,12 +216,13 @@ The evidence record carries no `policy_digest`; only the announcement carries it
 `:192-210`). A customer links a result to a policy through the announcement whose job key and
 `artifact_digest` match.
 
-### 4.5 Sealed replies (five services)
+### 4.5 Sealed replies (six services)
 
-`counterparty-screen`, `evidence-chain`, `private-treasury`, `watchlist-screen` and `brand-prelaunch` require
+`counterparty-screen`, `evidence-chain`, `private-treasury`, `watchlist-screen`, `brand-prelaunch` and
+`supplier-screen` require
 a customer `reply_key` (a 32-byte X25519 public key) inside the encrypted input
 (`W src/services/counterparty-screen.ts:126`, `evidence-chain.ts:131`, `private-treasury.ts:83`,
-`watchlist-screen.ts:34`, `brand-prelaunch.ts:113`). The job encrypts the answer to it with the same
+`watchlist-screen.ts:34`, `brand-prelaunch.ts:113`, `supplier-screen.ts:37`). The job encrypts the answer to it with the same
 construction, service name `reply` and AAD `"reply|<request_id>"` (`W src/protocol.ts:180-182`). It then signs
 the ciphertext (`W src/job.ts:155-158`). The result is `{status: "sealed_for_customer", reply}`. The queue and
 the relay path see only ciphertext. The customer checks the signature on the ciphertext, then opens it
