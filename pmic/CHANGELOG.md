@@ -22,6 +22,8 @@ Batch 4.1 of the vertical build-out plan (R16).
   pairing carries its base rate across all registry companies over the past year (rare, uncommon, common); recent
   clusters set an early-warning level (none, watch, elevated). Every cluster is labelled a correlation, not causation.
   Award matching is shared with `/v1/changes` (`awardMatcher`).
+  Supplier score moves count only between full scores: provisional ones are skipped (found in the first live run,
+  where an 80 -> 75 move during the DOL API outage raised Pfizer's early warning).
 - Packs: `POST /v1/correlate` on the company pack (`entity_id`) and the supplier pack (`supplier`), with a v3
   `verified` block (`forCorrelation`): one finding per cluster citing its records (owner's choice, 2026-12-09:
   company and supplier only; clusters with base rates).

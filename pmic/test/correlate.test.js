@@ -28,9 +28,9 @@ function event(db, entity_id, event_type, event_time, o = {}) {
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(o.source_id || "sec", `x${n}`, entity_id, event_type, event_time, o.title || `${event_type} ${event_time}`, o.severity || "low",
     JSON.stringify(o.detail || {}), `https://example.gov/${n}`, `${event_time}T12:00:00Z`, "event_standard", `${event_time}T12:00:00Z`);
 }
-function snap(db, entity_id, at, value, band) {
+function snap(db, entity_id, at, value, band, status = "ok") {
   db.prepare(`INSERT INTO entity_snapshots (entity_id, service_id, kind, as_of, content_sha256, previous_sha256, payload_json, first_seen_at, last_seen_at)
-    VALUES (?,?,?,?,?,?,?,?,?)`).run(entity_id, "pmic-supplier-signals", "supplier:score", at.slice(0, 10), `h${value}${at}`, null, JSON.stringify({ score: { value, band } }), at, at);
+    VALUES (?,?,?,?,?,?,?,?,?)`).run(entity_id, "pmic-supplier-signals", "supplier:score", at.slice(0, 10), `h${value}${at}`, null, JSON.stringify({ score: { value, band, status } }), at, at);
 }
 function pageviews(db, entity_id, weeks) {
   const s = db.prepare("SELECT * FROM series WHERE entity_id = ? AND metric_name = 'pageviews_weekly'").get(entity_id);
@@ -51,6 +51,8 @@ test("signals: 8-K, Form 4, FDA, awards, supplier score moves and pageview spike
   snap(db, "pfe", "2026-10-01T00:00:00Z", 90, "low");
   snap(db, "pfe", "2026-11-08T00:00:00Z", 72, "moderate");
   snap(db, "pfe", "2026-11-20T00:00:00Z", 74, "moderate"); // 2 points: not a signal
+  snap(db, "pfe", "2026-11-25T00:00:00Z", 55, "elevated", "provisional"); // provisional: skipped, and not the next baseline
+  snap(db, "pfe", "2026-11-30T00:00:00Z", 75, "moderate"); // against 74: not a signal
   const weeks = [];
   for (let i = 0; i < 12; i++) weeks.push([new Date(Date.parse("2026-08-03") + i * 7 * 86400000).toISOString().slice(0, 10), 3000]);
   weeks.push(["2026-11-02", 16000]);
