@@ -1,2 +1,4 @@
 # Service cards are submitted to chain byte-for-byte; keep LF so Windows checkouts do not add bytes.
 *.json text eol=lf
+# PDFs are binary: never convert line endings.
+*.pdf binary
