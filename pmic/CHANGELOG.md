@@ -24,8 +24,9 @@ Batch 3.4 of the vertical build-out plan (R1, R18, R21).
 - Webhooks: https, port 443, public addresses only, checked again at connect time; no redirects; retries 1 min to 6 h.
 - Watches persist on a named volume (`pmic-supplier-signals-data`, added by `ops/package-psm.js`); the image makes
   `/var/lib/pmic-supplier` for it.
-- Card changed (new routes in the description and notes; 4,059 bytes, valid): re-registration needed for the
-  on-chain card to list the monitor. The routes work through the relay before that.
+- Card changed (new routes in the description and notes; 4,059 bytes, valid). Re-registered on MainNet 2026-12-09:
+  tx 12A0C41071B30195531E0EED85D2D129A4E605266A31577CAEDB3BB714D70975, block 1,043,338.
+- Deployed on MainNet (merge 1f920d9). Relay test 02:47Z: create, status, refresh, feed and delete all 200.
 - Tests: `test/supplier-monitor.test.js` (10); PMIC 200/200.
 
 ## Supplier scores through a source outage (2026-12-09, queue 0.10.1)
