@@ -608,6 +608,35 @@ if (PACK.changes) {
     return withVerified(out, VF.forChanges, { entityId: info && info.ticker ? r.id : null });
   });
 }
+if (PACK.correlate) {
+  // Batch 4.1 (R16, 2026-12-09): which records from different domains (SEC filings, FDA actions, clinical trials,
+  // federal awards, supplier score changes, attention spikes) fell close together for one company, with base rates
+  // across the registry; correlation, not causation (hub POST /v1/correlate, lib/correlate.js there). The company
+  // pack takes entity_id, the supplier pack supplier; either way only the registry's companies are covered.
+  const KEY = PACK.correlate.input || "entity_id";
+  const FIELDS = [KEY, "since", "until", "window_days", "limit"];
+  routes.set("POST /v1/correlate", async (raw, req) => {
+    const b = obj(raw);
+    const unknown = Object.keys(b).filter((k) => !FIELDS.includes(k));
+    if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/correlate takes ${FIELDS.join(", ")}`);
+    const id = b[KEY];
+    if (typeof id !== "string" || !id.trim()) throw new ClientError(400, "invalid_input", `field '${KEY}' is required: a registry company's ticker, LEI, CIK, UEI or name`, { field: KEY });
+    const res = await hub("/v1/resolve", { ids: [id.trim()] }).catch(() => null);
+    const hit = res && res.resolved && res.resolved[0];
+    const info = hit && hit.entity_id ? await entityInfo(hit.entity_id).catch(() => null) : null;
+    if (!info || !info.ticker) {
+      const all = await hub("/v1/entities", { entity_type: "company" }).catch(() => null);
+      const valid = ((all && all.entities) || []).filter((x) => x.ticker || (x.identifiers && x.identifiers.ticker)).map((x) => x.entity_id);
+      throw new ClientError(400, "not_covered", `'${id}' is not one of the registry's companies; correlation covers ${valid.length ? valid.join(", ") : "the registry's companies"} (by ticker, LEI, CIK, UEI or name)`, { field: KEY, ...(valid.length ? { valid } : {}) });
+    }
+    const since = HORIZONS.includes(b.since) ? new Date(Date.now() - Number(b.since.replace("d", "")) * DAY).toISOString() : b.since;
+    req.usageTag = `entity=${hit.entity_id}`;
+    const out = await hub("/v1/correlate", { entity_id: hit.entity_id, ...(since !== undefined ? { since } : {}), ...(b.until !== undefined ? { until: b.until } : {}),
+      ...(b.window_days !== undefined ? { window_days: b.window_days } : {}), ...(b.limit !== undefined ? { limit: b.limit } : {}) });
+    const { entity_resolution, ...rest } = out;
+    return withVerified(wrap(withResolution(rest, { input: id, entity_id: hit.entity_id, matched_on: hit.matched_on })), VF.forCorrelation, { entityId: hit.entity_id });
+  });
+}
 if ((PACK.extra_routes || []).includes("token_risk")) {
   // Build 2: token control and exit risk for established EVM tokens, from the hub's replica of the Pi's snapshot.
   // Same request shape as pump-check ({tokens: [{chain, address}]}, 1-10); Solana, memecoin launches and other chains

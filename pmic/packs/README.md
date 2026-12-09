@@ -54,7 +54,21 @@ dated events in the window (`reported_late` when older than `since` but new to t
 award notices naming the company and service answers about it that changed (which fields, old and new values). The
 public-sector bundle answers for its own topics, and for any company the registry knows with the awards naming it.
 `summary.changed` is false when nothing did. The bundle's `changes` block sets the scope; the route reads only the
-hub's `POST /v1/changes`. It is in the OpenAPI and portal files, and joins the on-chain card at the next registration.
+hub's `POST /v1/changes`. The company card lists it from its Batch 4.1 registration; the public-sector card at its next.
+
+`POST /v1/correlate {entity_id, since?, until?, window_days?, limit?}` (company 0.16.0; supplier 0.5.0 takes `supplier`
+instead of `entity_id`; Batch 4.1, plan R16) puts one registry company's dated records from every side on one timeline:
+SEC 8-K, Form 4 and 13D/13G filings, FDA recalls, shortages, warning letters and approvals, stopped clinical trials,
+product and vehicle recalls, federal contract awards naming it, supplier score moves (5+ points or a band) and weeks of
+Wikipedia pageviews at 3x their 12-week median. A cluster is the records within `window_days` (default 14, 1-60) of its
+first record; it is reported when it spans two or more domains. Each pair of domains in a cluster carries its base
+rate: how many such clusters all registry companies had in the 365 days before `until`, per company-year (under 0.2
+rare, under 1 uncommon, else common). Rarer, more severe clusters rank first. `summary.early_warning` looks at clusters
+that end in the last 30 days: `elevated` for a rare pairing with a high-severity record, `watch` for any rare or
+uncommon pairing or high-severity record, else `none`. 10-K and 10-Q filings (scheduled) and the services' own briefs
+(computed from these same records) are not counted. Every cluster says it is a correlation, not evidence that one record
+caused another; every member cites its row. Companies outside the registry answer 400 `not_covered` with the list.
+Code: the hub's `lib/correlate.js` (base rates cached for 6 hours); the packs only resolve the company and add `verified`.
 
 ## How a brief is scored (`pmic-vertical/1.0`)
 
