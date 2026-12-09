@@ -137,7 +137,9 @@ const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_e
 // Batch 3.1 (2026-12-08): the supplier pack has no verticals and sells routes of its own (lib/supplier.js);
 // Batch 3.2 added compliance and financial-risk (lib/supplier-risk.js).
 const isSupplier = (b) => !b.verticals.length && (b.extra_routes || []).includes("supplier");
-const SUPPLIER_ROUTES = ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships", "POST /v1/supplier/compliance", "POST /v1/supplier/financial-risk", "POST /v1/supplier/score"];
+const SUPPLIER_ROUTES = ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships", "POST /v1/supplier/compliance", "POST /v1/supplier/financial-risk", "POST /v1/supplier/score",
+  // Batch 3.4 (2026-12-09): the supplier monitor (lib/supplier-monitor.js).
+  "POST /v1/supplier/monitor", "POST /v1/supplier/monitor/status", "POST /v1/supplier/monitor/refresh", "POST /v1/supplier/monitor/feed", "POST /v1/supplier/monitor/renew", "POST /v1/supplier/monitor/delete"];
 // From a local run against live USAspending and GLEIF on 2026-12-08 (trimmed; every field keeps its real type).
 const SUPPLIER_SAMPLE = {
   request: { supplier: "lmt" },
@@ -188,17 +190,31 @@ const SUPPLIER_BODIES = {
   "/v1/supplier/financial-risk": { summary: "Financial distress signals for SEC filers over a window (default three years): indicators from the latest annual XBRL filings (revenue change, margins, current ratio, leverage, interest coverage, loss years), 8-K bankruptcy, debt-acceleration, delisting, restatement and auditor-change items, late-filing notices, going-concern mentions, and federal obligations as a share of revenue. Private companies get the federal figures only. Not a credit opinion.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } } },
 };
 
+// Batch 3.4: the monitor's routes take a watch, not one supplier, so they have request schemas of their own.
+const WATCH_AUTH = { watch_id: { type: "string", description: "From POST /v1/supplier/monitor." }, manage_token: { type: "string", description: "From POST /v1/supplier/monitor; shown once." } };
+const MONITOR_BODIES = {
+  "/v1/supplier/monitor": { summary: "Watch up to 25 suppliers for 30 days: each is re-scored every 12 hours (POST /v1/supplier/score) and a change (score down by alert_on.score_drop points, a worse band or decision, a new, escalated or changed flag at or above alert_on.min_severity) is recorded in the watch's feed and POSTed to webhook_url, signed with HMAC-SHA256. Returns watch_id, manage_token and webhook_secret once, and each supplier's last score with its age. A provisional score only ever reports what got worse.",
+    props: { suppliers: { type: "array", minItems: 1, maxItems: 25, items: { type: "string", description: SUPPLIER_DESC } }, webhook_url: { type: "string", description: "Optional https URL on port 443 of a public host; deliveries carry X-PMIC-Signature: t=<unix>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">." },
+      label: { type: "string", maxLength: 80 }, alert_on: { type: "object", properties: { score_drop: { type: "integer", minimum: 1, maximum: 100, description: "Default 10 points." }, min_severity: { type: "string", enum: ["info", "watch", "warn", "severe"], description: "Default warn." }, band_change: { type: "boolean" }, decision_change: { type: "boolean" } } } },
+    required: ["suppliers"] },
+  "/v1/supplier/monitor/status": { summary: "The watch: expiry, webhook delivery state, and each supplier's last score, band, decision, flags, scored_at, age_hours and next_check_at.", props: { ...WATCH_AUTH }, required: ["watch_id", "manage_token"] },
+  "/v1/supplier/monitor/refresh": { summary: "Re-score up to 3 of the watch's suppliers now instead of waiting for the next 12-hour check (sources read in the last hour are reused; a supplier scored in the last 10 minutes is not re-read). Changes found are alerted as usual.", props: { ...WATCH_AUTH, suppliers: { type: "array", maxItems: 3, items: { type: "string" }, description: "Which of the watch's suppliers; required when it has more than 3." } }, required: ["watch_id", "manage_token"] },
+  "/v1/supplier/monitor/feed": { summary: "The watch's events in order (watch.created, supplier.baseline, watch.ready, supplier.changed, supplier.not_found, watch.expiring), for callers without a webhook. The newest 200 are kept.", props: { ...WATCH_AUTH, after_seq: { type: "integer", minimum: 0 }, limit: { type: "integer", minimum: 1, maximum: 200 } }, required: ["watch_id", "manage_token"] },
+  "/v1/supplier/monitor/renew": { summary: "Keep the watch for another 30 days from now; optionally set, change or (null) remove webhook_url.", props: { ...WATCH_AUTH, webhook_url: { type: "string", nullable: true } }, required: ["watch_id", "manage_token"] },
+  "/v1/supplier/monitor/delete": { summary: "Delete the watch and its feed.", props: { ...WATCH_AUTH }, required: ["watch_id", "manage_token"] },
+};
+
 function supplierCard(b, updated) {
   return {
     schema: "pocket-service-card/v1",
-    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}; POST /v1/supplier/compliance {supplier, from?, to?}; POST /v1/supplier/financial-risk {supplier, from?, to?}; POST /v1/supplier/score {supplier, from?, to?, verify?}. supplier: UEI, LEI, CIK, ticker or exact name. Every response is one JSON object. Not a credit, legal or investment opinion.`,
-    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `${SUPPLIER_ROUTES.join(", ")}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
+    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}; POST /v1/supplier/compliance {supplier, from?, to?}; POST /v1/supplier/financial-risk {supplier, from?, to?}; POST /v1/supplier/score {supplier, from?, to?, verify?}; POST /v1/supplier/monitor {suppliers, webhook_url?, alert_on?}: watch up to 25 for 30 days, re-scored every 12 h, signed webhook on a change; /monitor/status|refresh|feed|renew|delete {watch_id, manage_token}. supplier: UEI, LEI, CIK, ticker or exact name. Every response is one JSON object. Not a credit, legal or investment opinion.`,
+    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: "POST /v1/supplier/{profile,contracts,relationships,compliance,financial-risk,score,monitor}, POST /v1/supplier/monitor/{status,refresh,feed,renew,delete}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON." }],
     apis: [`${b.service_id}-supplier`],
     specs: [{ kind: "openapi", api: `${b.service_id}-supplier`, url: `${RAW}/ops/${b.service_id}/openapi.json` }],
     access: "public",
     results: "variable",
     serving: {
-      backend: "Node.js HTTP server (zero npm dependencies) behind a RelayMiner at http://<container>:8080. No caller auth. Reads USAspending, GLEIF, EPA ECHO, trade.gov, the DOL API and SEC EDGAR live (1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS.",
+      backend: "Node.js HTTP server (zero npm dependencies) behind a RelayMiner at http://<container>:8080. No caller auth. Reads USAspending, GLEIF, EPA ECHO, trade.gov, the DOL API and SEC EDGAR live (1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS. Monitor webhooks: HTTPS, public hosts only.",
       implementations: [`${b.service_id} >= 0.1`],
       min_disk_gb: 1,
       min_ram_gb: 1,
@@ -253,6 +269,10 @@ function supplierOpenapi(b) {
   for (const [p, d] of Object.entries(SUPPLIER_BODIES)) {
     paths[p] = { post: { summary: d.summary, requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { supplier: { type: "string", description: SUPPLIER_DESC }, ...d.props }, required: ["supplier"] } } } }, responses: { 200: ok, 400: err } } };
   }
+  const watch = { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Watch" } } } };
+  for (const [p, d] of Object.entries(MONITOR_BODIES)) {
+    paths[p] = { post: { summary: d.summary, requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: d.props, required: d.required } } } }, responses: { 200: watch, 400: err } } };
+  }
   paths["/v1/version"] = { get: { summary: "Service identity.", responses: { 200: { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } } } } };
   paths["/v1/health"] = { get: { summary: "Readiness.", responses: { 200: { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } } } } };
   return {
@@ -263,8 +283,9 @@ function supplierOpenapi(b) {
     components: {
       schemas: {
         Object: { type: "object" },
-        Error: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string", description: "invalid_input, supplier_not_found, upstream_unavailable or request_not_served" }, message: { type: "string" }, field: { type: "string" }, candidates: { type: "array", items: { type: "object", properties: { name: { type: "string" }, uei: { type: "string" }, level: { type: "string" }, obligations_12m_usd: { type: "number" } } } }, example: { type: "object" }, routes: { type: "array", items: { type: "string" } } } } } },
+        Error: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string", description: "invalid_input, supplier_not_found, upstream_unavailable, request_not_served, or for the monitor watch_not_found, watch_expired, monitor_full or monitor_unavailable" }, message: { type: "string" }, field: { type: "string" }, candidates: { type: "array", items: { type: "object", properties: { name: { type: "string" }, uei: { type: "string" }, level: { type: "string" }, obligations_12m_usd: { type: "number" } } } }, example: { type: "object" }, routes: { type: "array", items: { type: "string" } } } } } },
         Supplier: oas30(SUPPLIER_OUTPUT),
+        Watch: { type: "object", description: "A supplier watch: watch_id, label, created_at, expires_at, active, webhook ({url, pending, last_at, last_status, last_ok, delivered, dropped} or null), alert_on, check_every_hours, latest_seq and suppliers ([{input, state: pending|scored|not_found|error, uei, name, score, band, decision, status, confidence, coverage_pct, flags, gaps, scored_at, age_hours, next_check_at}]). Create adds manage_token and webhook_secret (once); refresh adds refreshed and alerts; feed returns {events, latest_seq, more}; delete returns {deleted: true}.", properties: { watch_id: { type: "string" }, expires_at: { type: "string" }, suppliers: { type: "array", items: { type: "object" } }, events: { type: "array", items: { type: "object" } } } },
       },
     },
   };

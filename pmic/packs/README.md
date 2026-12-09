@@ -12,7 +12,7 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 | `pmic-pharma-signals` | drug-market, company-safety, clinical-pipeline, drug-shortages, device-safety, drug-prices, fda-enforcement | company-safety and clinical-pipeline: pfe, lly, jnj |
 | `pmic-public-sector-signals` | product-recalls, political-money, federal-spending, natural-hazards, cyber-threat, disease-activity, wildfire-activity, climate-anomaly, travel-demand, rulemaking, medicare-providers, legislation, environmental-compliance, nonprofit-finance | no |
 | `pmic-crypto-signals` | stablecoin-supply, crypto-liquidity, futures-positioning, crypto-prices, network-fees, pokt-network-health, pokt-staking (+ address check and unit conversion tools) | no |
-| `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), `/v1/supplier/compliance`, `/v1/supplier/financial-risk` (Batch 3.2), `/v1/supplier/score` (Batch 3.3), live from public records | `supplier`: a UEI, LEI, CIK, ticker or exact name |
+| `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), `/v1/supplier/compliance`, `/v1/supplier/financial-risk` (Batch 3.2), `/v1/supplier/score` (Batch 3.3), `/v1/supplier/monitor` and its status, refresh, feed, renew and delete routes (Batch 3.4), live from public records | `supplier`: a UEI, LEI, CIK, ticker or exact name |
 
 All data is free and public (FRED, BLS, BEA, SEC EDGAR, openFDA, World Bank, ECB, FDIC, CFPB, Wikimedia,
 ClinicalTrials.gov, CPSC, NHTSA, FEC, Senate LDA, USAspending, Treasury, FEMA, USGS, NWS, CISA, NVD, CDC,
@@ -103,7 +103,7 @@ first, with UTC times.
 **Inflation calculator.** `POST /v1/inflation/adjust {"amount":100,"from":"2025-03"}` works for the
 months the hub holds (the first backfill is about a year, and it grows with retention).
 
-## Supplier Intelligence (`pmic-supplier-signals`, Batches 3.1 to 3.3)
+## Supplier Intelligence (`pmic-supplier-signals`, Batches 3.1 to 3.4)
 
 A pack with no verticals. Each route takes `supplier`: a SAM.gov UEI, an LEI, CIK, ticker or entity_id the hub
 registry knows, or a company's exact name (legal suffixes ignored; no nearest-name guesses: an unmatched name is a
@@ -144,6 +144,29 @@ registry knows, or a company's exact name (legal suffixes ignored; no nearest-na
   the same Docker network (`SOURCEPROOF_URL`, set to `http://sourceproof-backend:8080` by `ops/package-psm.js`) and
   grades that evidence: supported is `valid`, contradicted `invalid`. SourceProof matches keywords; the result is a
   hint, and ECHO's facility pages are drawn by script, so they rarely confirm.
+- `POST /v1/supplier/monitor {suppliers, webhook_url?, label?, alert_on?}` (Batch 3.4, `lib/supplier-monitor.js`): a
+  watch on 1-25 suppliers for 30 days. The server re-scores each one every 12 hours (the score route above, one
+  supplier at a time 5 s apart) and compares it with what the watch last saw: a fall of `alert_on.score_drop` points
+  (default 10), a worse band or decision, or a flag at or above `alert_on.min_severity` (default warn) that is new,
+  escalated or changed is a `supplier.changed` event. Improvements and cleared flags count only from a full read; a
+  provisional read (a record set did not answer) only ever reports what got worse, and the watch keeps the old values
+  otherwise. Events go to the watch's feed (newest 200) and, with `webhook_url`, to the webhook: https on port 443 to
+  a public host only (checked when set and again on each delivery, against the address actually connected to; no
+  redirects), signed `X-PMIC-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">` with the watch's
+  `webhook_secret`, retried after 1 min, 5 min, 30 min, 2 h and 6 h, then dropped (the feed keeps it).
+  The answer gives `watch_id`, `manage_token` and `webhook_secret` once (the server keeps only the token's SHA-256)
+  and each supplier's last score with `scored_at`, `age_hours` and `next_check_at`. A supplier another watch already
+  follows starts from that score, with its own time.
+  - `/monitor/status {watch_id, manage_token}`: the same view, plus webhook delivery state.
+  - `/monitor/refresh {watch_id, manage_token, suppliers?}`: re-scores up to 3 now (one relay) instead of waiting;
+    sources read in the last hour are reused, and a supplier scored in the last 10 minutes is not re-read.
+  - `/monitor/feed {watch_id, manage_token, after_seq?, limit?}`: the events, for callers without a webhook.
+  - `/monitor/renew {watch_id, manage_token, webhook_url?}`: another 30 days from now (three days before expiry the
+    feed and webhook get `watch.expiring`); `/monitor/delete` removes it. Expired watches are kept a week, unchecked.
+  Pricing (plan R21) rides on relays: each create, renew, refresh, status or feed call is one relay at the service's
+  price. Watches live in `/var/lib/pmic-supplier/supplier-monitor.json` on the `pmic-supplier-signals-data` volume
+  (`ops/package-psm.js` adds it); `SUPPLIER_MONITOR=0` stops the scheduler. Limits: 200 active watches and 300
+  distinct suppliers per server. `GET /v1/health` reports `supplier_monitor` counts.
 
 Sources: USAspending.gov API (U.S. Treasury, public domain) and GLEIF (CC0), both free with no key, read live with a
 1-hour cache, so the container needs outbound HTTPS. DUNS numbers (Dun & Bradstreet data) are never returned. Every

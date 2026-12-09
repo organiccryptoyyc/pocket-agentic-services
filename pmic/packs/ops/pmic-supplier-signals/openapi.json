@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Supplier Intelligence",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them."
   },
   "servers": [
@@ -347,6 +347,368 @@
         }
       }
     },
+    "/v1/supplier/monitor": {
+      "post": {
+        "summary": "Watch up to 25 suppliers for 30 days: each is re-scored every 12 hours (POST /v1/supplier/score) and a change (score down by alert_on.score_drop points, a worse band or decision, a new, escalated or changed flag at or above alert_on.min_severity) is recorded in the watch's feed and POSTed to webhook_url, signed with HMAC-SHA256. Returns watch_id, manage_token and webhook_secret once, and each supplier's last score with its age. A provisional score only ever reports what got worse.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "suppliers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 25,
+                    "items": {
+                      "type": "string",
+                      "description": "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs."
+                    }
+                  },
+                  "webhook_url": {
+                    "type": "string",
+                    "description": "Optional https URL on port 443 of a public host; deliveries carry X-PMIC-Signature: t=<unix>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">."
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "alert_on": {
+                    "type": "object",
+                    "properties": {
+                      "score_drop": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "Default 10 points."
+                      },
+                      "min_severity": {
+                        "type": "string",
+                        "enum": [
+                          "info",
+                          "watch",
+                          "warn",
+                          "severe"
+                        ],
+                        "description": "Default warn."
+                      },
+                      "band_change": {
+                        "type": "boolean"
+                      },
+                      "decision_change": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "suppliers"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/monitor/status": {
+      "post": {
+        "summary": "The watch: expiry, webhook delivery state, and each supplier's last score, band, decision, flags, scored_at, age_hours and next_check_at.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor; shown once."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/monitor/refresh": {
+      "post": {
+        "summary": "Re-score up to 3 of the watch's suppliers now instead of waiting for the next 12-hour check (sources read in the last hour are reused; a supplier scored in the last 10 minutes is not re-read). Changes found are alerted as usual.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor; shown once."
+                  },
+                  "suppliers": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Which of the watch's suppliers; required when it has more than 3."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/monitor/feed": {
+      "post": {
+        "summary": "The watch's events in order (watch.created, supplier.baseline, watch.ready, supplier.changed, supplier.not_found, watch.expiring), for callers without a webhook. The newest 200 are kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor; shown once."
+                  },
+                  "after_seq": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/monitor/renew": {
+      "post": {
+        "summary": "Keep the watch for another 30 days from now; optionally set, change or (null) remove webhook_url.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor; shown once."
+                  },
+                  "webhook_url": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/monitor/delete": {
+      "post": {
+        "summary": "Delete the watch and its feed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/supplier/monitor; shown once."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/version": {
       "get": {
         "summary": "Service identity.",
@@ -395,7 +757,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "description": "invalid_input, supplier_not_found, upstream_unavailable or request_not_served"
+                "description": "invalid_input, supplier_not_found, upstream_unavailable, request_not_served, or for the monitor watch_not_found, watch_expired, monitor_full or monitor_unavailable"
               },
               "message": {
                 "type": "string"
@@ -631,6 +993,30 @@
           "resolution",
           "as_of"
         ]
+      },
+      "Watch": {
+        "type": "object",
+        "description": "A supplier watch: watch_id, label, created_at, expires_at, active, webhook ({url, pending, last_at, last_status, last_ok, delivered, dropped} or null), alert_on, check_every_hours, latest_seq and suppliers ([{input, state: pending|scored|not_found|error, uei, name, score, band, decision, status, confidence, coverage_pct, flags, gaps, scored_at, age_hours, next_check_at}]). Create adds manage_token and webhook_secret (once); refresh adds refreshed and alerts; feed returns {events, latest_seq, more}; delete returns {deleted: true}.",
+        "properties": {
+          "watch_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "suppliers": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
       }
     }
   }

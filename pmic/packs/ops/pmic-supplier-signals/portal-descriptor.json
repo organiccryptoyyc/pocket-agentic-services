@@ -217,7 +217,13 @@
     "POST /v1/supplier/relationships": "read",
     "POST /v1/supplier/compliance": "read",
     "POST /v1/supplier/financial-risk": "read",
-    "POST /v1/supplier/score": "read"
+    "POST /v1/supplier/score": "read",
+    "POST /v1/supplier/monitor": "read",
+    "POST /v1/supplier/monitor/status": "read",
+    "POST /v1/supplier/monitor/refresh": "read",
+    "POST /v1/supplier/monitor/feed": "read",
+    "POST /v1/supplier/monitor/renew": "read",
+    "POST /v1/supplier/monitor/delete": "read"
   },
   "example": {
     "method": "POST",
