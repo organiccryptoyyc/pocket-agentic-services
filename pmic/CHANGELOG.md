@@ -30,8 +30,12 @@ Batch 4.1 of the vertical build-out plan (R16).
   `verified` block (`forCorrelation`): one finding per cluster citing its records (owner's choice, 2026-12-09:
   company and supplier only; clusters with base rates).
 - Cards: the company card now lists `/v1/changes` (pending since Batch 2.4) and `/v1/correlate` (3,315 bytes); the
-  supplier card lists `/v1/correlate` (4,090 bytes, trimmed to stay under 4 KiB). Both valid; both need
-  re-registration. The public-sector card keeps `/v1/changes` pending.
+  supplier card lists `/v1/correlate` (4,090 bytes, trimmed to stay under 4 KiB). Both valid. Re-registered on
+  MainNet 2026-12-09: company tx 71FD102491C8EDB3C4FFEEBCE849D3A205DC7E17B7C7AE84B1E651D9C0ED6FA2, block 1,043,987;
+  supplier tx 3A24EBF49CC8F0C319F25B331602E1AACB5DC14F16B980DC8D0D44C2D5FE32EC, block 1,043,988 (both cards read
+  back on chain at 13:49Z). The public-sector card keeps `/v1/changes` pending.
+- Deployed on MainNet (merges 410f84b and a5c2dca). Relay test 13:47Z: Pfizer 200 (early warning watch, 10 clusters);
+  supplier `ZFN2JJXBLZT3` 200, resolved to `lmt`.
 - Tests: `test/correlate.test.js` (4), a pack test through a real hub, and a supplier field check; PMIC 205/205.
 
 ## Supplier Intelligence pack 0.4.0: supplier monitor (2026-12-09)
