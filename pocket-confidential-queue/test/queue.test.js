@@ -391,7 +391,7 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.9.0");
+    assert.strictEqual(r.body.version, "0.10.0");
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
     q.close();
@@ -585,4 +585,46 @@ test("supply witness (0.8.0): Crypto Signals' weekly stablecoin supply becomes t
     assert.strictEqual((await q.peer("GET", "/peer/witness/latest?source=treasury-capital-score-beta")).status, 404);
     assert.strictEqual((await q.pub("GET", "/peer/witness/latest?source=pmic-crypto-signals-beta")).status, 404, "not on the public port");
   } finally { q.close(); }
+});
+
+test("reference suppliers part (Batch 3.3): a PMIC supplier score for every covered company that is a federal supplier", async () => {
+  const { createReference, defaultBases } = require("../lib/reference");
+  const asked = [];
+  const score = (id) => ({
+    supplier: { name: id === "lmt" ? "LOCKHEED MARTIN CORP" : "SCIENCE APPLICATIONS INTERNATIONAL CORPORATION", uei: id === "lmt" ? "ZFN2JJXBLZT3" : "MMLKPW9JLX64" },
+    score: { value: id === "lmt" ? 70 : 95, band: id === "lmt" ? "moderate" : "low", status: "ok", confidence: "high", coverage_pct: 100, decision: id === "lmt" ? "warn" : "pass" },
+    flags: [{ severity: "warn", source: "epa", component: "compliance", points: 15, text: "2 facility(ies) flagged as significant violators", extra: "x".repeat(500) }],
+    resolution: { other_parent_records: [{ uei: "CWM4UN76ZQW8" }, { uei: "bad" }] },
+    verified: { subject: { identifiers: { uei: "ZFN2JJXBLZT3", sec_cik: "0000936468" } }, evidence: [{ big: "y".repeat(500) }] },
+    windows: { compliance: { from: "2021-12-08", to: "2026-12-08" } }, as_of: "2026-12-08", evidence_hash: "a".repeat(64),
+  });
+  const fetchImpl = async (url, init) => {
+    const u = String(url);
+    const body = JSON.parse(init.body);
+    asked.push({ u, body });
+    if (u === "http://company/v1/verticals") return new Response(JSON.stringify({ verticals: [{ id: "filing-risk", entities: ["lmt", "aapl", "saic"] }] }));
+    if (u === "http://pharma/v1/verticals") return new Response(JSON.stringify({ verticals: [{ id: "company-safety", entities: ["pfe"] }] }));
+    if (u === "http://supplier/v1/supplier/score") {
+      if (body.supplier === "aapl") return new Response(JSON.stringify({ error: { code: "supplier_not_found", message: "no" } }), { status: 400 });
+      if (body.supplier === "pfe") return new Response("{}", { status: 503 });
+      return new Response(JSON.stringify(score(body.supplier)));
+    }
+    if (u.endsWith("/v1/brief")) return new Response("{}", { status: 503 });
+    return new Response("{}", { status: 404 });
+  };
+  const t = Date.parse("2026-12-08T08:00:00Z");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cqs-"));
+  const ref = await createReference({ network: "main", dataDir: dir, bases: { tcs6: "http://tcs6", crypto: "http://crypto", company: "http://company", pharma: "http://pharma", supplier: "http://supplier" }, fetchImpl, now: () => t, gapMs: 0 }).get();
+  assert.strictEqual(ref.schema, "pocket-confidential-reference/0.1", "additive: the schema does not change");
+  const s = ref.suppliers;
+  assert.deepStrictEqual([s.candidates, s.not_federal_suppliers, s.failed], [4, 1, 1]);
+  assert.deepStrictEqual(s.suppliers.map((x) => [x.entity_id, x.score, x.band, x.decision]), [["lmt", 70, "moderate", "warn"], ["saic", 95, "low", "pass"]]);
+  const lmt = s.suppliers[0];
+  assert.deepStrictEqual([lmt.uei, lmt.cik, lmt.other_ueis], ["ZFN2JJXBLZT3", "936468", ["CWM4UN76ZQW8"]]);
+  assert.deepStrictEqual(Object.keys(lmt.flags[0]).sort(), ["severity", "source", "text"]);
+  assert.ok(!JSON.stringify(ref.suppliers).includes("xxxx") && !JSON.stringify(ref.suppliers).includes("yyyy"), "only the compact fields are kept");
+  // Only companies the packs list were ever sent to the supplier pack.
+  assert.deepStrictEqual(asked.filter((a) => a.u.endsWith("/v1/supplier/score")).map((a) => a.body.supplier), ["aapl", "lmt", "pfe", "saic"]);
+  assert.strictEqual(defaultBases("beta").supplier, null, "no supplier pack on Beta");
+  assert.strictEqual(defaultBases("main").supplier, "http://pmic-supplier-signals-backend:8080");
 });
