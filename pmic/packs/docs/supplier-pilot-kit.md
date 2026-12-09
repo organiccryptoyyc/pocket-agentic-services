@@ -118,6 +118,10 @@ PSM (owner), not a code change.
 
 ## 7. Invitation (draft for the owner to edit and send)
 
+Attach the one-page handout `supplier-pilot-onepager.pdf` (this folder; rebuild with
+`python pmic/packs/docs/build-pilot-onepager.py`). Its QR code opens the pilot page,
+[supplier-pilot.md](supplier-pilot.md), which is written for candidates.
+
 ```
 Subject: Pilot: federal supplier risk scores and change alerts from public records
 
