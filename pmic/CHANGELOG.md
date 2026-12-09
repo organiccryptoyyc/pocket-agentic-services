@@ -12,6 +12,24 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Event correlation: company 0.16.0, supplier 0.5.0 (2026-12-09)
+
+Batch 4.1 of the vertical build-out plan (R16).
+
+- Hub `POST /v1/correlate` (`lib/correlate.js`): one registry company's dated records across domains (SEC 8-K, Form 4,
+  13D/13G; FDA recalls, shortages, warning letters, approvals; stopped trials; product recalls; federal awards; supplier
+  score moves; Wikipedia attention spikes) grouped into clusters of two or more domains within `window_days`. Each
+  pairing carries its base rate across all registry companies over the past year (rare, uncommon, common); recent
+  clusters set an early-warning level (none, watch, elevated). Every cluster is labelled a correlation, not causation.
+  Award matching is shared with `/v1/changes` (`awardMatcher`).
+- Packs: `POST /v1/correlate` on the company pack (`entity_id`) and the supplier pack (`supplier`), with a v3
+  `verified` block (`forCorrelation`): one finding per cluster citing its records (owner's choice, 2026-12-09:
+  company and supplier only; clusters with base rates).
+- Cards: the company card now lists `/v1/changes` (pending since Batch 2.4) and `/v1/correlate` (3,315 bytes); the
+  supplier card lists `/v1/correlate` (4,090 bytes, trimmed to stay under 4 KiB). Both valid; both need
+  re-registration. The public-sector card keeps `/v1/changes` pending.
+- Tests: `test/correlate.test.js` (4), a pack test through a real hub, and a supplier field check; PMIC 205/205.
+
 ## Supplier Intelligence pack 0.4.0: supplier monitor (2026-12-09)
 
 Batch 3.4 of the vertical build-out plan (R1, R18, R21).

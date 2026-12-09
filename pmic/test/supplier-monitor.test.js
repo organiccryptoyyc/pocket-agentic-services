@@ -268,4 +268,8 @@ test("the pack serves the monitor routes with example bodies", async () => {
   const st = await srv.routes.get("POST /v1/supplier/monitor/status")({ watch_id: out.watch_id, manage_token: out.manage_token }, {});
   assert.equal(st.suppliers[0].state, "pending");
   await assert.rejects(srv.routes.get("POST /v1/supplier/monitor/status")({ watch_id: out.watch_id, manage_token: "x" }, {}), (e) => e.status === 400 && e.code === "watch_not_found");
+  // Batch 4.1: the supplier pack's correlate takes 'supplier'.
+  assert.ok(srv.routes.has("POST /v1/correlate"));
+  await assert.rejects(srv.routes.get("POST /v1/correlate")({}, {}), (e) => e.status === 400 && /'supplier' is required/.test(e.message));
+  await assert.rejects(srv.routes.get("POST /v1/correlate")({ entity_id: "lmt" }, {}), (e) => e.status === 400 && /unknown field/.test(e.message));
 });

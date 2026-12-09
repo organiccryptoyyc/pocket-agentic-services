@@ -223,7 +223,8 @@
     "POST /v1/supplier/monitor/refresh": "read",
     "POST /v1/supplier/monitor/feed": "read",
     "POST /v1/supplier/monitor/renew": "read",
-    "POST /v1/supplier/monitor/delete": "read"
+    "POST /v1/supplier/monitor/delete": "read",
+    "POST /v1/correlate": "read"
   },
   "example": {
     "method": "POST",

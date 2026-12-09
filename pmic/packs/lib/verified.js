@@ -324,6 +324,44 @@ function forChanges(out, ctx, nowMs = Date.now()) {
   });
 }
 
+// correlation (Batch 4.1): one finding per cluster (its statement, which says it is a correlation), citing each member
+// record that has a URL; the early-warning level is the assessment's summary, never a score.
+function forCorrelation(out, ctx, nowMs = Date.now()) {
+  const e = out.entity || {};
+  const subject = ctx.entity && ctx.entity.ticker
+    ? companySubject(ctx.entity, ctx.cik)
+    : { ...topicSubject(ctx.pack, `correlate-${e.entity_id}`, `${e.name || e.entity_id} correlation`, null), identifiers: { pack: ctx.pack.service_id, pmic_entity_id: e.entity_id } };
+  const ev = [];
+  const seen = new Set();
+  const src = (id) => ctx.sources.get(id) || {};
+  for (const c of out.clusters || []) {
+    for (const m of c.members || []) {
+      if (!m.source_url || seen.has(m.source_url)) continue;
+      seen.add(m.source_url);
+      const so = src(m.source_id);
+      ev.push(C.evidence({ source_ref: m.source_url, title: m.title, publisher: so.name || m.source_id, url: m.source_url, retrieved_at: null, observation_time: m.date,
+        source_tier: so.tier ?? null, rights_status: rights(so.tier), authority_type: AUTHORITY[m.source_id] || null, published_at: null, content_hash: null }));
+    }
+  }
+  const findings = (out.clusters || []).slice(0, MAX_FINDINGS).map((c, i) => ({
+    finding_id: `cluster:${c.cluster_id}`, statement: c.statement, field: `clusters[${i}]`, materiality: SEVERITY_MATERIALITY[c.severity] || "low",
+    confidence: null, evidence_refs: (c.members || []).map((m) => m.source_url).filter(Boolean), sources_expected: (c.members || []).length,
+  }));
+  const s = out.summary || {};
+  const w = s.early_warning || {};
+  return C.build({
+    service: ctx.pack.service_id, version: ctx.version, route: "/v1/correlate", nowMs,
+    ...v2(ctx, "/v1/correlate", null, "Which records from different domains fell close together in time for one company, and how unusual each pairing is across the registry.",
+      [FACTS, "Correlation, not causation: a cluster never says one record caused another or that anything will follow."]),
+    subject, as_of: out.window ? out.window.until : null,
+    assessment: C.notScored(`early warning ${w.level || "none"}: ${s.clusters || 0} clusters, ${s.recent_clusters || 0} in the last ${w.looks_back_days || 30} days, from ${s.signals || 0} signals`),
+    evidence: ev,
+    findings,
+    gaps: (out.notes || []).map((n, i) => C.gap(`correlate:${i}`, n, "some signals may be missing, so a cluster may be missing too")),
+    moreRoute: "/v1/correlate",
+  });
+}
+
 // token risk: one token is about that token (asset:caip19), several about the pack's token-risk topic; one evidence
 // item per covered token (its on-chain reads at the stated block); a gap per token that was not covered or had gaps.
 const CHAIN_IDS = { ethereum: 1, arbitrum: 42161, base: 8453, optimism: 10, polygon: 137 };
@@ -354,4 +392,4 @@ function forTokenRisk(out, ctx, nowMs = Date.now()) {
   });
 }
 
-module.exports = { forBrief, forOverview, forEvents, forAddress, forEvidencePacket, forTokenRisk, forChanges, packTopic, AUTHORITY };
+module.exports = { forBrief, forOverview, forEvents, forAddress, forEvidencePacket, forTokenRisk, forChanges, forCorrelation, packTopic, AUTHORITY };

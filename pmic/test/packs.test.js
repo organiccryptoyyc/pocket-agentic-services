@@ -599,6 +599,7 @@ test("every route's answer, and an error, passes the portal outputSchema (PNF ap
       "POST /v1/inflation/adjust": { amount: 100, from: "2026-01" }, "POST /v1/tools/address": { address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" },
       "POST /v1/tools/units": { amount: "1.5", from: "eth", to: "gwei" },
       "POST /v1/changes": { entity_id: ent, since: "2026-01-01" },
+      "POST /v1/correlate": { entity_id: "aapl", since: "365d" },
     };
     for (const m of Object.keys(portal.methods)) {
       const [method, route] = m.split(" ");
@@ -1045,4 +1046,29 @@ test("changes: what changed since a date, scoped by the bundle, with a valid v3 
   assert.ok(Array.isArray(co.json.awards));
   assert.deepEqual(validate(schema, co.json.verified), [], "public-sector company envelope");
   assert.equal((await call("pmic-macro-signals", "POST", "/v1/changes", { entity_id: "us", since: "30d" })).status, 404, "only bundles with a changes block");
+});
+
+// Batch 4.1 (2026-12-09): POST /v1/correlate on the company bundle, through a real hub.
+test("correlate: clusters across domains with base rates, labelled correlation, with a valid v3 block", async () => {
+  const ENV = path.join(__dirname, "..", "..", "docs", "envelope");
+  const { validate } = await import(require("node:url").pathToFileURL(path.join(ENV, "validate.mjs")).href);
+  const schema = JSON.parse(fs.readFileSync(path.join(ENV, "pocket-agentic-envelope-v3.schema.json"), "utf8"));
+  const r = await call("pmic-company-signals", "POST", "/v1/correlate", { entity_id: "0000320193", since: "365d", window_days: 30 });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.entity.entity_id, "aapl");
+  assert.equal(r.json.entity_resolution.matched_on, "cik");
+  assert.equal(r.json.window_days, 30);
+  assert.match(r.json.interpretation, /not causation/);
+  assert.ok(r.json.summary.signals >= 0 && ["none", "watch", "elevated"].includes(r.json.summary.early_warning.level));
+  assert.ok(r.json.base_rates.companies >= 20);
+  assert.ok(r.json.clusters.every((c) => c.domains.length >= 2 && /not evidence that one caused the other/.test(c.statement)));
+  assert.deepEqual(validate(schema, r.json.verified), [], "correlate envelope");
+  assert.equal(r.json.verified.route, "/v1/correlate");
+  assert.equal(r.json.verified.subject.id, "company:sec-cik:0000320193");
+  const no = await call("pmic-company-signals", "POST", "/v1/correlate", { entity_id: "us-procurement" });
+  assert.equal(no.status, 400);
+  assert.equal(no.json.error.code, "not_covered");
+  assert.equal((await call("pmic-company-signals", "POST", "/v1/correlate", { entity_id: "aapl", window_days: 99 })).status, 400);
+  assert.equal((await call("pmic-company-signals", "POST", "/v1/correlate", { entity_id: "aapl", extra: 1 })).status, 400);
+  assert.equal((await call("pmic-macro-signals", "POST", "/v1/correlate", { entity_id: "aapl" })).status, 404, "only bundles with a correlate block");
 });

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Company Fundamentals and Filing Risk",
-    "version": "0.15.0",
+    "version": "0.16.0",
     "description": "Scored company briefs from SEC EDGAR for 26 large US companies (Apple, Microsoft, Nvidia, Amazon, Walmart, JPMorgan, Bank of America, Exxon, Pfizer, Lilly, J&J, UnitedHealth, Netflix, Disney, and the federal contractors Lockheed Martin, RTX, General Dynamics, Boeing, Northrop Grumman, Huntington Ingalls, McKesson, Cencora, Humana, Booz Allen Hamilton, SAIC and CACI): fundamentals, filing risk (8-K items, 13D, Form 4), insider activity, balance sheet strength, a peer ranking, earnings quality, shareholder returns (buybacks and dividends), interest coverage, the investment cycle (capex), settlement fails (SEC fails-to-deliver) and institutional ownership (13F). Every input carries its SEC citation."
   },
   "servers": [
@@ -609,6 +609,72 @@
                 "required": [
                   "entity_id",
                   "since"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/correlate": {
+      "post": {
+        "summary": "Records from different domains that fell close together in time for one registry company: SEC 8-K, Form 4 and 13D/13G filings, FDA recalls, shortages, warning letters and approvals, stopped clinical trials, product recalls, federal contract awards, supplier score changes and Wikipedia attention spikes. A cluster is the records within window_days of its first record that span two or more domains; each pairing of domains carries its base rate across all registry companies in the year before 'until' (rare, uncommon or common), rarer pairings rank first, and recent clusters set an early-warning level (none, watch, elevated). Correlation, not causation: every cluster says so, and every record cites its source.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity_id": {
+                    "type": "string",
+                    "description": "A registry company: ticker, LEI, CIK, UEI or name. Others answer 400 not_covered with the list."
+                  },
+                  "since": {
+                    "type": "string",
+                    "description": "Date, time, or 7d/30d/90d/365d back from now. Default: 180 days before 'until'."
+                  },
+                  "until": {
+                    "type": "string",
+                    "description": "Default: now. At most 400 days after 'since'."
+                  },
+                  "window_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60,
+                    "description": "Default 14."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "Clusters returned; default 20."
+                  }
+                },
+                "required": [
+                  "entity_id"
                 ]
               }
             }

@@ -139,7 +139,9 @@ const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_e
 const isSupplier = (b) => !b.verticals.length && (b.extra_routes || []).includes("supplier");
 const SUPPLIER_ROUTES = ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships", "POST /v1/supplier/compliance", "POST /v1/supplier/financial-risk", "POST /v1/supplier/score",
   // Batch 3.4 (2026-12-09): the supplier monitor (lib/supplier-monitor.js).
-  "POST /v1/supplier/monitor", "POST /v1/supplier/monitor/status", "POST /v1/supplier/monitor/refresh", "POST /v1/supplier/monitor/feed", "POST /v1/supplier/monitor/renew", "POST /v1/supplier/monitor/delete"];
+  "POST /v1/supplier/monitor", "POST /v1/supplier/monitor/status", "POST /v1/supplier/monitor/refresh", "POST /v1/supplier/monitor/feed", "POST /v1/supplier/monitor/renew", "POST /v1/supplier/monitor/delete",
+  // Batch 4.1 (2026-12-09)
+  "POST /v1/correlate"];
 // From a local run against live USAspending and GLEIF on 2026-12-08 (trimmed; every field keeps its real type).
 const SUPPLIER_SAMPLE = {
   request: { supplier: "lmt" },
@@ -190,6 +192,18 @@ const SUPPLIER_BODIES = {
   "/v1/supplier/financial-risk": { summary: "Financial distress signals for SEC filers over a window (default three years): indicators from the latest annual XBRL filings (revenue change, margins, current ratio, leverage, interest coverage, loss years), 8-K bankruptcy, debt-acceleration, delisting, restatement and auditor-change items, late-filing notices, going-concern mentions, and federal obligations as a share of revenue. Private companies get the federal figures only. Not a credit opinion.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } } },
 };
 
+// Batch 4.1 (2026-12-09): POST /v1/correlate, the same on the company pack (entity_id) and the supplier pack (supplier).
+const CORRELATE_SUMMARY = "Records from different domains that fell close together in time for one registry company: SEC 8-K, Form 4 and 13D/13G filings, FDA recalls, shortages, warning letters and approvals, stopped clinical trials, product recalls, federal contract awards, supplier score changes and Wikipedia attention spikes. A cluster is the records within window_days of its first record that span two or more domains; each pairing of domains carries its base rate across all registry companies in the year before 'until' (rare, uncommon or common), rarer pairings rank first, and recent clusters set an early-warning level (none, watch, elevated). Correlation, not causation: every cluster says so, and every record cites its source.";
+function CORRELATE_OP(key, body, okResp, errResp) {
+  return {
+    summary: CORRELATE_SUMMARY,
+    requestBody: body({ [key]: { type: "string", description: "A registry company: ticker, LEI, CIK, UEI or name. Others answer 400 not_covered with the list." },
+      since: { type: "string", description: "Date, time, or 7d/30d/90d/365d back from now. Default: 180 days before 'until'." }, until: { type: "string", description: "Default: now. At most 400 days after 'since'." },
+      window_days: { type: "integer", minimum: 1, maximum: 60, description: "Default 14." }, limit: { type: "integer", minimum: 1, maximum: 50, description: "Clusters returned; default 20." } }, [key]),
+    responses: { 200: okResp, 400: errResp },
+  };
+}
+
 // Batch 3.4: the monitor's routes take a watch, not one supplier, so they have request schemas of their own.
 const WATCH_AUTH = { watch_id: { type: "string", description: "From POST /v1/supplier/monitor." }, manage_token: { type: "string", description: "From POST /v1/supplier/monitor; shown once." } };
 const MONITOR_BODIES = {
@@ -207,21 +221,21 @@ const MONITOR_BODIES = {
 function supplierCard(b, updated) {
   return {
     schema: "pocket-service-card/v1",
-    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}; POST /v1/supplier/compliance {supplier, from?, to?}; POST /v1/supplier/financial-risk {supplier, from?, to?}; POST /v1/supplier/score {supplier, from?, to?, verify?}; POST /v1/supplier/monitor {suppliers, webhook_url?, alert_on?}: watch up to 25 for 30 days, re-scored every 12 h, signed webhook on a change; /monitor/status|refresh|feed|renew|delete {watch_id, manage_token}. supplier: UEI, LEI, CIK, ticker or exact name. Every response is one JSON object. Not a credit, legal or investment opinion.`,
-    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: "POST /v1/supplier/{profile,contracts,relationships,compliance,financial-risk,score,monitor}, POST /v1/supplier/monitor/{status,refresh,feed,renew,delete}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON." }],
+    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}; POST /v1/supplier/compliance {supplier, from?, to?}; POST /v1/supplier/financial-risk {supplier, from?, to?}; POST /v1/supplier/score {supplier, from?, to?, verify?}; POST /v1/supplier/monitor {suppliers, webhook_url?, alert_on?}: watch up to 25 for 30 days, re-scored every 12 h, signed webhook on a change; /monitor/status|refresh|feed|renew|delete {watch_id, manage_token}; POST /v1/correlate {supplier}: records from several sources close in time; correlation, not causation. Every response is one JSON object. Not a credit, legal or investment opinion.`,
+    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: "POST /v1/supplier/{profile,contracts,relationships,compliance,financial-risk,score,monitor}, POST /v1/supplier/monitor/{status,refresh,feed,renew,delete}, POST /v1/correlate; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON." }],
     apis: [`${b.service_id}-supplier`],
     specs: [{ kind: "openapi", api: `${b.service_id}-supplier`, url: `${RAW}/ops/${b.service_id}/openapi.json` }],
     access: "public",
     results: "variable",
     serving: {
-      backend: "Node.js HTTP server (zero npm dependencies) behind a RelayMiner at http://<container>:8080. No caller auth. Reads USAspending, GLEIF, EPA ECHO, trade.gov, the DOL API and SEC EDGAR live (1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS. Monitor webhooks: HTTPS, public hosts only.",
+      backend: "Node.js HTTP server behind a RelayMiner at http://<container>:8080. No caller auth. Reads USAspending, GLEIF, EPA ECHO, trade.gov, the DOL API and SEC EDGAR live (1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS. Monitor webhooks: HTTPS, public hosts only.",
       implementations: [`${b.service_id} >= 0.1`],
       min_disk_gb: 1,
       min_ram_gb: 1,
       healthcheck: [
         { rpc_type: "REST", request: { path: "/v1/version", method: "GET" }, expect: { json_path: "$.service", matches: `^${b.service_id}$` }, notes: "Identity probe." },
         { rpc_type: "REST", request: { path: "/v1/health", method: "GET" }, expect: { json_path: "$.status", matches: "^ok$" }, notes: "Readiness probe." },
-        { rpc_type: "REST", request: { path: "/v1/supplier/profile", method: "POST", body: { supplier: "ZFN2JJXBLZT3" } }, expect: { json_path: "$.supplier.uei", matches: "^ZFN2JJXBLZT3$" }, notes: "Functional probe: a live USAspending profile (cached for an hour)." },
+        { rpc_type: "REST", request: { path: "/v1/supplier/profile", method: "POST", body: { supplier: "ZFN2JJXBLZT3" } }, expect: { json_path: "$.supplier.uei", matches: "^ZFN2JJXBLZT3$" }, notes: "Functional probe: a live USAspending profile." },
       ],
       notes: "Each upstream read has a 20 s timeout (USAspending, GLEIF and SEC with one retry); use a relay timeout of 30 s. Gateway operators: configure as type passthrough with rpc_types [\"rest\"].",
     },
@@ -269,6 +283,7 @@ function supplierOpenapi(b) {
   for (const [p, d] of Object.entries(SUPPLIER_BODIES)) {
     paths[p] = { post: { summary: d.summary, requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { supplier: { type: "string", description: SUPPLIER_DESC }, ...d.props }, required: ["supplier"] } } } }, responses: { 200: ok, 400: err } } };
   }
+  paths["/v1/correlate"] = { post: CORRELATE_OP("supplier", (props, required) => ({ required: true, content: { "application/json": { schema: { type: "object", properties: props, required } } } }), { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } }, err) };
   const watch = { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Watch" } } } };
   for (const [p, d] of Object.entries(MONITOR_BODIES)) {
     paths[p] = { post: { summary: d.summary, requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: d.props, required: d.required } } } }, responses: { 200: watch, 400: err } } };
@@ -283,7 +298,7 @@ function supplierOpenapi(b) {
     components: {
       schemas: {
         Object: { type: "object" },
-        Error: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string", description: "invalid_input, supplier_not_found, upstream_unavailable, request_not_served, or for the monitor watch_not_found, watch_expired, monitor_full or monitor_unavailable" }, message: { type: "string" }, field: { type: "string" }, candidates: { type: "array", items: { type: "object", properties: { name: { type: "string" }, uei: { type: "string" }, level: { type: "string" }, obligations_12m_usd: { type: "number" } } } }, example: { type: "object" }, routes: { type: "array", items: { type: "string" } } } } } },
+        Error: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string", description: "invalid_input, supplier_not_found, upstream_unavailable, request_not_served, not_covered (correlate), or for the monitor watch_not_found, watch_expired, monitor_full or monitor_unavailable" }, message: { type: "string" }, field: { type: "string" }, candidates: { type: "array", items: { type: "object", properties: { name: { type: "string" }, uei: { type: "string" }, level: { type: "string" }, obligations_12m_usd: { type: "number" } } } }, example: { type: "object" }, routes: { type: "array", items: { type: "string" } } } } } },
         Supplier: oas30(SUPPLIER_OUTPUT),
         Watch: { type: "object", description: "A supplier watch: watch_id, label, created_at, expires_at, active, webhook ({url, pending, last_at, last_status, last_ok, delivered, dropped} or null), alert_on, check_every_hours, latest_seq and suppliers ([{input, state: pending|scored|not_found|error, uei, name, score, band, decision, status, confidence, coverage_pct, flags, gaps, scored_at, age_hours, next_check_at}]). Create adds manage_token and webhook_secret (once); refresh adds refreshed and alerts; feed returns {events, latest_seq, more}; delete returns {deleted: true}.", properties: { watch_id: { type: "string" }, expires_at: { type: "string" }, suppliers: { type: "array", items: { type: "object" } }, events: { type: "array", items: { type: "object" } } } },
       },
@@ -291,16 +306,19 @@ function supplierOpenapi(b) {
   };
 }
 
-// card: the on-chain card's list. Routes added since the last registration (Batch 2.4's /v1/changes) are served and
-// documented in the OpenAPI and portal files, but join the card only when the owner next re-registers it.
-const CARD_PENDING_ROUTES = new Set(["POST /v1/changes"]);
+// card: the on-chain card's list. A route added since the last registration is served and documented in the OpenAPI
+// and portal files, but joins the card only when the owner next re-registers it (list it here until then). Batch 4.1
+// (2026-12-09): /v1/changes (Batch 2.4) and /v1/correlate join the company card at its re-registration; the public-sector
+// card keeps /v1/changes pending until that service is next re-registered.
+const CARD_PENDING_ROUTES = { "pmic-public-sector-signals": new Set(["POST /v1/changes"]) };
 function routesOf(b, { card = false } = {}) {
-  if (card) return routesOf(b).filter((r) => !CARD_PENDING_ROUTES.has(r));
+  if (card) return routesOf(b).filter((r) => !(CARD_PENDING_ROUTES[b.service_id] || new Set()).has(r));
   if (isSupplier(b)) return SUPPLIER_ROUTES.slice();
   const r = ["POST /v1/verticals", "POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/signal", "POST /v1/explain", "POST /v1/catalog"];
   if (b.events_scope) r.push("POST /v1/events");
   if (b.evidence_packet) r.push("POST /v1/evidence-packet");
   if (b.changes) r.push("POST /v1/changes");
+  if (b.correlate) r.push("POST /v1/correlate");
   if ((b.extra_routes || []).includes("inflation_adjust")) r.push("POST /v1/inflation/adjust");
   if ((b.extra_routes || []).includes("crypto_tools")) r.push("POST /v1/tools/address", "POST /v1/tools/units");
   if ((b.extra_routes || []).includes("token_risk")) r.push("POST /v1/token-risk");
@@ -331,10 +349,12 @@ function cardDescription(b) {
   // Build 2 (2026-11-15): token control and exit risk, one sentence.
   const tr = (b.extra_routes || []).includes("token_risk") ? "POST /v1/token-risk {tokens: [{chain, address}]}: who controls an established EVM token (proxy admin, owner, Safe, timelock) and what selling $10k/$100k/$1M costs on chain; Solana and memecoins: see pump-check. " : "";
   const pk = b.evidence_packet ? "POST /v1/evidence-packet {entity_id, from?, to?, kinds?, q?}: every dated, cited regulatory event for one entity in up to 366 days, with per-source coverage and hashes. " : "";
+  // Batch 4.1: change detection and correlation, one sentence.
+  const ck = b.changes && b.correlate ? "POST /v1/changes {entity_id, since}: what changed; POST /v1/correlate {entity_id, window_days?}: SEC, FDA, award and score records that fell close together, ranked by how rare the pairing is across the registry (correlation, not causation). " : "";
   const ent = b.entities ? ", entity_id" : "";
   const text = t.compact
-    ? (verts) => `${lead} POST /v1/brief {vertical${ent}}: one brief; /v1/overview: all briefs; /v1/verticals: the list. Verticals: ${verts}. Raw series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${tr}${note}Every response is one JSON object. Research signal, not investment advice.`
-    : (verts) => `${lead} POST /v1/brief {vertical${ent}} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: ${verts}. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${tr}${note}Every response is a single JSON object. Research signal, not investment advice.`;
+    ? (verts) => `${lead} POST /v1/brief {vertical${ent}}: one brief; /v1/overview: all briefs; /v1/verticals: the list. Verticals: ${verts}. Raw series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${tr}${note}Every response is one JSON object. Research signal, not investment advice.`
+    : (verts) => `${lead} POST /v1/brief {vertical${ent}} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: ${verts}. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${tr}${note}Every response is a single JSON object. Research signal, not investment advice.`;
   // A vertical marked card_pending is served, in the OpenAPI and on the portal, but left off the on-chain card
   // until the owner next re-registers it (Batch 2.1, 2026-12-06: no card change without a registration).
   const vs = b.verticals.filter((v) => !v.card_pending);
@@ -518,6 +538,7 @@ function openapi(b) {
       responses: { 200: ok("Object"), 400: err },
     } };
   }
+  if (b.correlate) paths["/v1/correlate"] = { post: CORRELATE_OP(b.correlate.input || "entity_id", body, ok("Object"), err) };
   if ((b.extra_routes || []).includes("crypto_tools")) {
     paths["/v1/tools/address"] = { post: { summary: "Check an address: EVM (EIP-55 checksum), Pocket/Cosmos/Bitcoin bech32, Bitcoin and Tron base58check, Solana. No network calls.", requestBody: body({ address: { type: "string" } }, ["address"]), responses: { 200: ok("Object"), 400: err } } };
     paths["/v1/tools/units"] = { post: { summary: "Convert units of one asset exactly (wei/gwei/eth, sat/btc, lamport/sol, upokt/pokt, sun/trx), or any token with 'decimals' between 'raw' and 'token'.", requestBody: body({ amount: { type: "string" }, from: { type: "string" }, to: { type: "string" }, decimals: { type: "integer" } }, ["amount", "from", "to"]), responses: { 200: ok("Object"), 400: err } } };

@@ -108,22 +108,35 @@ function events(db, entity, w, sources, limit) {
   return { list: rows.slice(0, limit), total: rows.length };
 }
 
-// Awards naming this entity as recipient: by UEI when the registry holds one, else by exact name key.
-function awards(db, reg, entity, w, limit) {
+// Awards naming this entity as recipient: by UEI when the registry holds one, else by exact name key. Returns null
+// when the entity is not in the registry, else {uei, keys, match(event) -> "uei" | "name" | null}.
+function awardMatcher(reg, entity) {
   const rec = reg.records.get(entity);
-  if (!rec) return { list: [], total: 0, matched_on: null };
+  if (!rec) return null;
   const uei = rec.identifiers.uei || null;
   const keys = new Set(rec.names.map((n) => registry.nameKey(n)).filter((k) => k.length >= 2));
+  const match = (e) => {
+    const d = e.detail || {};
+    const name = d.recipient || d.awardee || d.recipient_name || null;
+    const id = d.recipient_uei || d.uei || d.awardee_uei || null;
+    if (uei && id && String(id).toUpperCase() === uei) return "uei";
+    if (name && keys.has(registry.nameKey(name))) return "name";
+    return null;
+  };
+  return { uei, keys, match };
+}
+
+function awards(db, reg, entity, w, limit) {
+  const m = awardMatcher(reg, entity);
+  if (!m) return { list: [], total: 0, matched_on: null };
+  const { uei, keys } = m;
   const rows = db.prepare(`SELECT id, source_id, entity_id, event_type, event_time, title, severity, detail_json, source_url, fetch_time FROM events
     WHERE entity_id = ? AND source_id IN (${AWARD_SOURCES.map(() => "?").join(",")}) AND ((event_time >= ? AND event_time <= ?) OR (fetch_time > ? AND fetch_time <= ?))
     ORDER BY event_time DESC, id DESC`).all(AWARD_ENTITY, ...AWARD_SOURCES, dateOf(w.since), w.until, w.since, w.until).map(eventRow(w));
   const hit = [];
   for (const e of rows) {
-    const d = e.detail || {};
-    const name = d.recipient || d.awardee || d.recipient_name || null;
-    const id = d.recipient_uei || d.uei || d.awardee_uei || null;
-    if (uei && id && String(id).toUpperCase() === uei) hit.push({ ...e, matched_on: "uei" });
-    else if (name && keys.has(registry.nameKey(name))) hit.push({ ...e, matched_on: "name" });
+    const on = m.match(e);
+    if (on) hit.push({ ...e, matched_on: on });
   }
   return { list: hit.slice(0, limit), total: hit.length, matched_on: { uei, names: [...keys] } };
 }
@@ -217,4 +230,4 @@ function query(db, reg, body, now = new Date()) {
   };
 }
 
-module.exports = { query, diff, MAX_WINDOW_DAYS };
+module.exports = { query, diff, awardMatcher, isoArg, MAX_WINDOW_DAYS, AWARD_SOURCES, AWARD_ENTITY };

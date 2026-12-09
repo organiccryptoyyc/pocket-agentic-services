@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Supplier Intelligence",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them."
   },
   "servers": [
@@ -330,6 +330,72 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/correlate": {
+      "post": {
+        "summary": "Records from different domains that fell close together in time for one registry company: SEC 8-K, Form 4 and 13D/13G filings, FDA recalls, shortages, warning letters and approvals, stopped clinical trials, product recalls, federal contract awards, supplier score changes and Wikipedia attention spikes. A cluster is the records within window_days of its first record that span two or more domains; each pairing of domains carries its base rate across all registry companies in the year before 'until' (rare, uncommon or common), rarer pairings rank first, and recent clusters set an early-warning level (none, watch, elevated). Correlation, not causation: every cluster says so, and every record cites its source.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supplier": {
+                    "type": "string",
+                    "description": "A registry company: ticker, LEI, CIK, UEI or name. Others answer 400 not_covered with the list."
+                  },
+                  "since": {
+                    "type": "string",
+                    "description": "Date, time, or 7d/30d/90d/365d back from now. Default: 180 days before 'until'."
+                  },
+                  "until": {
+                    "type": "string",
+                    "description": "Default: now. At most 400 days after 'since'."
+                  },
+                  "window_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60,
+                    "description": "Default 14."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "Clusters returned; default 20."
+                  }
+                },
+                "required": [
+                  "supplier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
                 }
               }
             }
@@ -757,7 +823,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "description": "invalid_input, supplier_not_found, upstream_unavailable, request_not_served, or for the monitor watch_not_found, watch_expired, monitor_full or monitor_unavailable"
+                "description": "invalid_input, supplier_not_found, upstream_unavailable, request_not_served, not_covered (correlate), or for the monitor watch_not_found, watch_expired, monitor_full or monitor_unavailable"
               },
               "message": {
                 "type": "string"

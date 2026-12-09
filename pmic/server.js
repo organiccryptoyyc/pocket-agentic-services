@@ -14,6 +14,8 @@
 //                                                                     register number, name...) -> one entity_id
 //   POST /v1/history   {entity_id, service_id?, kind?, from?, to?, at?, limit?, include_payload?}   snapshot history
 //   POST /v1/changes   {entity_id, since, until?, source_ids?, awards?, answers?, limit?}   what changed in a window
+//   POST /v1/correlate {entity_id, since?, until?, window_days?, limit?}  clusters of signals across domains, with base
+//                                                                     rates; correlation, not causation (lib/correlate.js)
 //   POST /v1/snapshots/record {service_id, entity_id, kind, as_of?, payload}   packs record entity answers (writes)
 //   POST /v1/sources   {}                                             source health + collector status
 //   POST /v1/alerts    {open_only?, source_id?, limit?}
@@ -105,6 +107,7 @@ function build() {
       })],
       ["POST /v1/history", route((d, body) => history.query(d, reg(), body))],
       ["POST /v1/changes", route((d, body) => require("./lib/changes").query(d, reg(), body))],
+      ["POST /v1/correlate", route((d, body) => require("./lib/correlate").query(d, reg(), body))],
       // The one write route on the API: a short-lived read-write handle per call, like the token-risk queue.
       ["POST /v1/snapshots/record", async (body, req) => {
         authorize(req);
