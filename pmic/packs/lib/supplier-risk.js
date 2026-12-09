@@ -184,7 +184,7 @@ async function osha(key, w, deps) {
       sort: "desc", sort_by: "open_date", limit: String(OSHA_MAX),
     });
   } catch (e) {
-    return { status: "unavailable", reason: "the Department of Labor API did not answer; try again shortly" };
+    return { status: "unavailable", reason: e && e.status ? `the Department of Labor API answered with an error (HTTP ${e.status}); try again later` : "the Department of Labor API did not answer; try again shortly" };
   }
   if (insp === null) return { status: "not_checked", reason: "OSHA records come from the U.S. Department of Labor API, which needs a free key (DOL_API_KEY); none is configured on this server." };
   const rows = (Array.isArray(insp && insp.data) ? insp.data : []).filter((x) => containsKey(S.nameKey(x.estab_name || ""), key));

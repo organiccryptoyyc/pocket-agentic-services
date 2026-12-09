@@ -666,7 +666,7 @@ if ((PACK.extra_routes || []).includes("supplier")) {
       } catch (e) {
         throw new Error(`dol ${endpoint}: no answer`); // the upstream error quotes the URL, which holds the key
       }
-      if (!res.ok) throw new Error(`dol ${endpoint} ${res.status}`);
+      if (!res.ok) throw Object.assign(new Error(`dol ${endpoint} ${res.status}`), { status: res.status });
       return res.body;
     })).value;
   };

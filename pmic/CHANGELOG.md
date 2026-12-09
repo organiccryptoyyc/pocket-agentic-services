@@ -12,6 +12,18 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Supplier scores through a source outage (2026-12-09, queue 0.10.1)
+
+- Checked live after the 0.3.0 deploy: the Department of Labor API answered HTTP 502 to every request (every
+  dataset, with or without a key), so 19 of the 24 scores in the queue's first supplier bundle were provisional.
+  The pack handled it as designed (provisional, recheck_later, never a cleaner score); the queue then waited 12
+  hours to ask again.
+- pocket-confidential-queue 0.10.1: provisional scores are asked again every hour; a full score from the last 3
+  days stands in for a provisional or failed one, labelled (`scored_at`, `carried_over`). The supplier-screen job
+  (branch `supplier-screen`) shows both labels.
+- Pack: an OSHA gap now says when the DOL API answered with an error (with its HTTP status) rather than "did not
+  answer". No card change.
+
 ## Supplier Intelligence pack 0.3.0 (2026-12-08)
 
 Batch 3.3 of the vertical build-out plan (R1, R17): the supplier score with evidence packets, and SourceProof and

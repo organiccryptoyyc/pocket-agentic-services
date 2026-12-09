@@ -41,7 +41,7 @@ const { createReference } = require("./lib/reference");
 const { createSupply } = require("./lib/supply");
 
 const SERVICE = "pocket-confidential-queue";
-const VERSION = "0.10.0";
+const VERSION = "0.10.1";
 const { forResult } = require("./lib/verified");
 const MAX_BODY = 256 * 1024;
 const MAX_WITNESS_BODY = 1024 * 1024;

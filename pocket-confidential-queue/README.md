@@ -93,6 +93,12 @@ evidence hash. Only companies the packs list are ever sent; nothing depends on a
 job (worker branch `supplier-screen`) matches a buyer's sealed supplier list against it; it is listed as a service
 here once that job is released. Beta has no supplier pack, so a Beta bundle has no `suppliers` part.
 
+Queue 0.10.1: a score that is not final (a public record set, such as the Department of Labor's OSHA API, did not
+answer) is asked again every hour until the next full build, and the bundle is republished (same `built_at`, new
+`sha256`, `suppliers.rechecked_at`) when a row changes. Meanwhile a full score from the last 3 days stands in for a
+provisional or failed one, with its own `scored_at` and `carried_over: {newest_status, newest_score, newest_at}`;
+a full score is never replaced by a provisional one, and nothing older than 3 days is kept.
+
 ### Watchlist screen (sealed answer)
 
 `watchlist-screen` input: `items[]` (1-200; each a `ticker`, `name` or `cik`, optional `ref`), `reply_key` and
