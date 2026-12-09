@@ -622,6 +622,7 @@ if ((PACK.extra_routes || []).includes("token_risk")) {
 // registry for identifiers; lib/supplier.js has the logic and the sources. Answers about a company the registry
 // knows are recorded in the hub's snapshot history, like every other entity answer.
 let SUPPLIER = null;
+let MONITOR = null;
 if ((PACK.extra_routes || []).includes("supplier")) {
   const S = require("./lib/supplier");
   const SUP_TTL = (PACK.supplier_cache_seconds || 3600) * 1000;
@@ -743,6 +744,30 @@ if ((PACK.extra_routes || []).includes("supplier")) {
   };
   for (const name of Object.keys(FIELDS)) routes.set(`POST /v1/supplier/${name}`, run(name));
   SUPPLIER = { profile: (b) => S.profile(b, deps()) };
+
+  // Batch 3.4 (R18, R21): the supplier monitor (lib/supplier-monitor.js). Watches live in one JSON file on the
+  // container's volume (SUPPLIER_MONITOR_DIR); the scheduler re-scores watched suppliers every 12 hours and sends
+  // signed webhooks. Set SUPPLIER_MONITOR=0 to stop the scheduler (the routes still answer).
+  const M = require("./lib/supplier-monitor");
+  const monitorDir = process.env.SUPPLIER_MONITOR_DIR
+    || (require.main === module ? "/var/lib/pmic-supplier" : path.join(require("os").tmpdir(), `pmic-supplier-monitor-${process.pid}`));
+  MONITOR = M.createMonitor({
+    dataDir: monitorDir,
+    score: async (input) => (await Sc.score({ supplier: input }, deps())).out,
+    deliver: M.httpsDeliver(),
+    log: (m) => console.error(m),
+  });
+  const mon = (fn) => async (raw, req) => {
+    req.usageTag = "supplier=monitor";
+    try {
+      return wrap(await fn(obj(raw)));
+    } catch (e) {
+      if (e instanceof M.MonitorError || e instanceof S.SupplierError) throw new ClientError(e.status, e.code, e.message, e.details);
+      throw e;
+    }
+  };
+  routes.set("POST /v1/supplier/monitor", mon(MONITOR.create));
+  for (const name of ["status", "refresh", "feed", "renew", "delete"]) routes.set(`POST /v1/supplier/monitor/${name}`, mon(MONITOR[name]));
 }
 if ((PACK.extra_routes || []).includes("inflation_adjust")) routes.set("POST /v1/inflation/adjust", async (raw) => wrap(await inflationAdjust(obj(raw))));
 if ((PACK.extra_routes || []).includes("crypto_tools")) {
@@ -805,7 +830,8 @@ async function selftest() {
 routes.set("GET /v1/selftest", selftest);
 
 function health() {
-  return { service: PACK.service_id, version: PACK.version, verticals: PACK.verticals.map((v) => v.id), hub: HUB.replace(/\/\/[^@]*@/, "//") };
+  return { service: PACK.service_id, version: PACK.version, verticals: PACK.verticals.map((v) => v.id), hub: HUB.replace(/\/\/[^@]*@/, "//"),
+    ...(MONITOR ? { supplier_monitor: MONITOR.peek() } : {}) };
 }
 
 // A working example body per route (0.10.x), returned with every 4xx on that route so an agent can
@@ -822,6 +848,12 @@ function routeExamples() {
     "POST /v1/supplier/compliance": { supplier: sup },
     "POST /v1/supplier/financial-risk": { supplier: sup },
     "POST /v1/supplier/score": { supplier: sup },
+    "POST /v1/supplier/monitor": { suppliers: [sup, "saic"], webhook_url: "https://example.com/pmic-hook", label: "key suppliers" },
+    "POST /v1/supplier/monitor/status": { watch_id: "<from POST /v1/supplier/monitor>", manage_token: "<from POST /v1/supplier/monitor>" },
+    "POST /v1/supplier/monitor/refresh": { watch_id: "<watch_id>", manage_token: "<manage_token>", suppliers: [sup] },
+    "POST /v1/supplier/monitor/feed": { watch_id: "<watch_id>", manage_token: "<manage_token>", after_seq: 0 },
+    "POST /v1/supplier/monitor/renew": { watch_id: "<watch_id>", manage_token: "<manage_token>" },
+    "POST /v1/supplier/monitor/delete": { watch_id: "<watch_id>", manage_token: "<manage_token>" },
     "POST /v1/verticals": {},
     "POST /v1/brief": { vertical: plain.id, horizon: PACK.default_horizon, ...(needsEntity(plain) && ent ? { entity_id: ent } : {}) },
     "POST /v1/overview": PACK.verticals.some((v) => !needsEntity(v)) ? {} : { entity_id: ent },
@@ -849,6 +881,10 @@ function usageDone(usage) {
 if (require.main === module) {
   const usage = U.createUsage({ service: PACK.service_id, version: PACK.version });
   setInterval(usage.tick, 60 * 1000).unref();
+  if (MONITOR && process.env.SUPPLIER_MONITOR !== "0") {
+    setInterval(() => MONITOR.tick().catch(() => {}), 60 * 1000).unref();
+    setTimeout(() => MONITOR.tick().catch(() => {}), 15 * 1000).unref();
+  }
   for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { usage.flush(); process.exit(0); });
   createServer({ service: PACK.service_id, version: PACK.version, versionPath: "/v1/version", healthPath: "/v1/health", routes, health, onDone: usageDone(usage), examples: routeExamples() })
     .listen(PORT, () => console.log(JSON.stringify({ service: PACK.service_id, version: PACK.version, port: PORT, hub: HUB, listening: true })));

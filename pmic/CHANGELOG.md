@@ -12,6 +12,22 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Supplier Intelligence pack 0.4.0: supplier monitor (2026-12-09)
+
+Batch 3.4 of the vertical build-out plan (R1, R18, R21).
+
+- `POST /v1/supplier/monitor` and `/monitor/status`, `/refresh`, `/feed`, `/renew`, `/delete`
+  (`packs/lib/supplier-monitor.js`): watch up to 25 suppliers for 30 days; each is re-scored every 12 hours and a
+  change past the watch's thresholds is a signed webhook (HMAC-SHA256) and a feed event. Every answer shows when each
+  supplier was last scored; refresh re-scores up to 3 on demand (owner's choice, 2026-12-09: the monitor stays on
+  this service, a watch lasts 30 days per create or renew relay, and a customer can pay for a fresher read).
+- Webhooks: https, port 443, public addresses only, checked again at connect time; no redirects; retries 1 min to 6 h.
+- Watches persist on a named volume (`pmic-supplier-signals-data`, added by `ops/package-psm.js`); the image makes
+  `/var/lib/pmic-supplier` for it.
+- Card changed (new routes in the description and notes; 4,059 bytes, valid): re-registration needed for the
+  on-chain card to list the monitor. The routes work through the relay before that.
+- Tests: `test/supplier-monitor.test.js` (10); PMIC 200/200.
+
 ## Supplier scores through a source outage (2026-12-09, queue 0.10.1)
 
 - Checked live after the 0.3.0 deploy: the Department of Labor API answered HTTP 502 to every request (every
