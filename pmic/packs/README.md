@@ -54,7 +54,7 @@ dated events in the window (`reported_late` when older than `since` but new to t
 award notices naming the company and service answers about it that changed (which fields, old and new values). The
 public-sector bundle answers for its own topics, and for any company the registry knows with the awards naming it.
 `summary.changed` is false when nothing did. The bundle's `changes` block sets the scope; the route reads only the
-hub's `POST /v1/changes`. The company card lists it from its Batch 4.1 registration; the public-sector card at its next.
+hub's `POST /v1/changes`. Both cards list it (re-registered 2026-12-09); pharma has it from 0.14.0 (Batch 4.2).
 
 `POST /v1/correlate {entity_id, since?, until?, window_days?, limit?}` (company 0.16.0; supplier 0.5.0 takes `supplier`
 instead of `entity_id`; Batch 4.1, plan R16) puts one registry company's dated records from every side on one timeline:
@@ -69,6 +69,24 @@ uncommon pairing or high-severity record, else `none`. 10-K and 10-Q filings (sc
 (computed from these same records) are not counted. Every cluster says it is a correlation, not evidence that one record
 caused another; every member cites its row. Companies outside the registry answer 400 `not_covered` with the list.
 Code: the hub's `lib/correlate.js` (base rates cached for 6 hours); the packs only resolve the company and add `verified`.
+
+`POST /v1/watch {targets, webhook_url?, label?, alert_on?}` (Batch 4.2, plan R18; company 0.17.0, pharma 0.14.0,
+public-sector 0.13.0, crypto 0.10.0, macro 0.13.0) watches up to 25 targets for 30 days. A target is a brief,
+`{vertical, entity_id?}` (entity_id when the vertical needs one, by any identifier the registry resolves), or, on the
+packs with `/v1/changes` (company, pharma, public-sector), an entity's new dated events, `{entity_id}`. Each target is
+re-checked every 6 hours; a target several watches share is checked once. A brief alerts (`target.changed`) when its
+score moves by `alert_on.score_move` points or more (default 10, up or down), its label changes (`label_change`), or a
+risk flag is raised or cleared (`flags`); a brief whose status is not `ok` reports only new flags and is never the
+baseline for the next score. An events target's first check reads the last 7 days as its baseline; later checks alert
+(`target.events`) on events not seen before at or above `alert_on.min_event_severity` (default `medium`; `low` adds
+Form 4s and other routine filings), with awards naming a registry company on company and public-sector. Create returns
+`watch_id`, `manage_token` and `webhook_secret` once. Then `/v1/watch/status`, `/refresh` (re-check up to 5 now, one
+relay), `/feed` (poll instead of a webhook), `/renew` (another 30 days) and `/delete`, each with
+`{watch_id, manage_token}`. Webhooks are those of the supplier monitor: https on 443 to public hosts only, no redirects,
+`X-PMIC-Signature: t=<unix>,v1=<HMAC-SHA256 of "<t>.<body>">`, retried after 1 min, 5 min, 30 min, 2 h and 6 h.
+Watches live in one JSON file on a named volume (`/var/lib/pmic-watch`, `WATCH_DIR`); `WATCH=0` stops the scheduler.
+Code: `lib/watch.js` (it reuses the supplier monitor's webhook code). The supplier pack keeps `/v1/supplier/monitor`.
+Pharma gains `POST /v1/changes` (openFDA, ClinicalTrials.gov and FDA warning-letter data and events) for this.
 
 ## How a brief is scored (`pmic-vertical/1.0`)
 

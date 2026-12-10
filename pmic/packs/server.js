@@ -20,6 +20,7 @@
 //   GET  /v1/selftest                                       every vertical end to end; 200 only if all pass
 "use strict";
 
+const crypto = require("crypto");
 const path = require("path");
 const { createServer, ClientError } = require("./lib/http");
 const { fetchJSON, cached, withRetry } = require("./lib/net");
@@ -568,27 +569,25 @@ if (PACK.evidence_packet) {
     return final;
   });
 }
+// Set by the changes block (Batch 2.4): entity_id -> {r, scope}, for /v1/changes and /v1/watch events targets.
+let changesEntity = null;
 if (PACK.changes) {
   // Batch 2.4 (2026-12-07): what changed about one entity since a date (hub POST /v1/changes, lib/changes.js there).
   // The bundle's `changes` block sets the scope: which hub sources count, and whether award notices naming the company
   // and changed service answers are included. `since` takes a date or time, or 7d/30d/90d/365d back from now.
   const CH = PACK.changes;
   const FIELDS = ["entity_id", "since", "until", "limit"];
-  routes.set("POST /v1/changes", async (raw, req) => {
-    const b = obj(raw);
-    const unknown = Object.keys(b).filter((k) => !FIELDS.includes(k));
-    if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/changes takes ${FIELDS.join(", ")}`);
-    if (b.since === undefined || b.since === null || b.since === "") throw new ClientError(400, "invalid_input", "field 'since' is required: a date (YYYY-MM-DD), a time (RFC 3339), or 7d, 30d, 90d or 365d", { field: "since", valid: HORIZONS });
-    const since = HORIZONS.includes(b.since) ? new Date(Date.now() - Number(b.since.replace("d", "")) * DAY).toISOString() : b.since;
-    // Own entities first (this pack's ids and topics), then, where the bundle allows it, any company in the registry.
+  // Own entities first (this pack's ids and topics), then, where the bundle allows it, any company in the registry.
+  // Returns {r: {id, resolution}, scope} (scope: the changes block that applies); shared with /v1/watch (Batch 4.2).
+  changesEntity = async (entityId, field = "entity_id") => {
     const own = [...new Set([...(PACK.entities || []), ...(CH.entities || [])])];
-    let r = await resolveId(b.entity_id, own).catch((e) => {
+    let r = await resolveId(entityId, own).catch((e) => {
       if (CH.registry_companies && e instanceof ClientError && e.code === "entity_not_covered") return null;
       throw e;
     });
     let scope = CH;
-    if (!r && CH.registry_companies && typeof b.entity_id === "string" && b.entity_id.trim()) {
-      const res = await hub("/v1/resolve", { ids: [b.entity_id.trim()] }).catch(() => null);
+    if (!r && CH.registry_companies && typeof entityId === "string" && entityId.trim()) {
+      const res = await hub("/v1/resolve", { ids: [entityId.trim()] }).catch(() => null);
       const hit = res && res.resolved && res.resolved[0];
       const info = hit ? await entityInfo(hit.entity_id).catch(() => null) : null;
       if (info && info.ticker) {
@@ -596,7 +595,16 @@ if (PACK.changes) {
         scope = CH.registry_companies;
       }
     }
-    if (!r) throw new ClientError(400, "unknown_entity", `field 'entity_id' must be one of: ${own.join(", ")}${CH.registry_companies ? ", or any company the registry knows (LEI, CIK, ticker or name)" : " (or an LEI, CIK, CUSIP, ISIN or name of one)"}`, { field: "entity_id", valid: own });
+    if (!r) throw new ClientError(400, "unknown_entity", `field '${field}' must be one of: ${own.join(", ")}${CH.registry_companies ? ", or any company the registry knows (LEI, CIK, ticker or name)" : " (or an LEI, CIK, CUSIP, ISIN or name of one)"}`, { field, valid: own });
+    return { r, scope };
+  };
+  routes.set("POST /v1/changes", async (raw, req) => {
+    const b = obj(raw);
+    const unknown = Object.keys(b).filter((k) => !FIELDS.includes(k));
+    if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/changes takes ${FIELDS.join(", ")}`);
+    if (b.since === undefined || b.since === null || b.since === "") throw new ClientError(400, "invalid_input", "field 'since' is required: a date (YYYY-MM-DD), a time (RFC 3339), or 7d, 30d, 90d or 365d", { field: "since", valid: HORIZONS });
+    const since = HORIZONS.includes(b.since) ? new Date(Date.now() - Number(b.since.replace("d", "")) * DAY).toISOString() : b.since;
+    const { r, scope } = await changesEntity(b.entity_id);
     req.usageTag = `entity=${r.id}`;
     const info = await entityInfo(r.id).catch(() => null);
     const res = await hub("/v1/changes", {
@@ -872,7 +880,7 @@ routes.set("GET /v1/selftest", selftest);
 
 function health() {
   return { service: PACK.service_id, version: PACK.version, verticals: PACK.verticals.map((v) => v.id), hub: HUB.replace(/\/\/[^@]*@/, "//"),
-    ...(MONITOR ? { supplier_monitor: MONITOR.peek() } : {}) };
+    ...(MONITOR ? { supplier_monitor: MONITOR.peek() } : {}), ...(WATCH ? { watches: WATCH.peek() } : {}) };
 }
 
 // A working example body per route (0.10.x), returned with every 4xx on that route so an agent can
@@ -915,6 +923,59 @@ function routeExamples() {
 // Hourly route counts (0.10.0): aggregate only, see lib/usage.js.
 const U = require("./lib/usage");
 const PROBE_PATHS = ["/", "/v1/version", "/v1/health", "/healthz"];
+// Batch 4.2 (R18): watches on every pack with briefs (lib/watch.js): a brief ({vertical, entity_id?}) or, where the
+// pack has /v1/changes, an entity's new dated events ({entity_id}), re-checked every 6 hours, with signed webhooks.
+// Watches live in one JSON file on the container's volume (WATCH_DIR); set WATCH=0 to stop the scheduler.
+let WATCH = null;
+if (PACK.verticals.length) {
+  const W = require("./lib/watch");
+  const M = require("./lib/supplier-monitor");
+  const watchDir = process.env.WATCH_DIR
+    || (require.main === module ? "/var/lib/pmic-watch" : path.join(require("os").tmpdir(), `pmic-watch-${PACK.service_id}-${process.pid}`));
+  const eventRef = (e) => crypto.createHash("sha256").update([e.source_id, e.event_type, e.event_time, e.title, e.source_url].join("|")).digest("hex").slice(0, 24);
+  const item = (kind) => (e) => ({
+    ref: eventRef(e), kind, source_id: e.source_id, event_type: e.event_type, event_time: e.event_time, title: e.title,
+    severity: e.severity || "low", source_url: e.source_url || null, ...(e.reported_late ? { reported_late: true } : {}),
+  });
+  WATCH = W.createWatch({
+    dataDir: watchDir,
+    service: PACK.service_id,
+    resolve: async (t, field) => {
+      const unknown = Object.keys(t).filter((k) => k !== "vertical" && k !== "entity_id");
+      if (unknown.length) throw new ClientError(400, "invalid_input", `${field}: unknown field(s) ${unknown.join(", ")}; a target is {vertical, entity_id?} or {entity_id}`, { field });
+      if (t.vertical !== undefined) {
+        const v = verticalOf(t);
+        let id = null;
+        if (needsEntity(v)) id = (await entityRef(t, true)).id;
+        else if (t.entity_id !== undefined) throw new ClientError(400, "invalid_input", `${field}: '${v.id}' is a topic brief and takes no entity_id`, { field });
+        return { key: `brief:${v.id}:${id || ""}`, kind: "brief", target: { vertical: v.id, ...(id ? { entity_id: id } : {}) }, name: v.title || null };
+      }
+      if (!changesEntity) throw new ClientError(400, "invalid_input", `${field}: this service watches briefs only; pass {vertical${(PACK.entities || []).length ? ", entity_id" : ""}}`, { field });
+      const { r } = await changesEntity(t.entity_id, `${field}.entity_id`);
+      const info = await entityInfo(r.id).catch(() => null);
+      return { key: `events:${r.id}`, kind: "events", target: { entity_id: r.id }, name: (info && info.name) || null };
+    },
+    check: async (x, since) => {
+      if (x.kind === "brief") return brief(VERTICALS.get(x.target.vertical), { horizon: PACK.default_horizon, entity: x.target.entity_id || null, countries: null });
+      const { scope } = await changesEntity(x.target.entity_id);
+      const res = await hub("/v1/changes", { entity_id: x.target.entity_id, since, ...(scope.source_ids ? { source_ids: scope.source_ids } : {}), awards: !!scope.awards, answers: false, limit: 200 });
+      return { items: [...(res.events || []).map(item("event")), ...(res.awards || []).map(item("award"))] };
+    },
+    deliver: M.httpsDeliver(),
+    log: (m) => console.error(m),
+  });
+  const run = (fn) => async (raw, req) => {
+    req.usageTag = "watch";
+    try {
+      return wrap(await fn(obj(raw)));
+    } catch (e) {
+      if (e instanceof M.MonitorError) throw new ClientError(e.status, e.code, e.message, e.details);
+      throw e;
+    }
+  };
+  routes.set("POST /v1/watch", run(WATCH.create));
+  for (const name of ["status", "refresh", "feed", "renew", "delete"]) routes.set(`POST /v1/watch/${name}`, run(WATCH[name]));
+}
 function usageDone(usage) {
   return (req, status, ms) => usage.record(U.keyFor(req.method, req.usagePath, { routes, probePaths: PROBE_PATHS, tag: req.usageTag }), status, ms);
 }
@@ -925,6 +986,10 @@ if (require.main === module) {
   if (MONITOR && process.env.SUPPLIER_MONITOR !== "0") {
     setInterval(() => MONITOR.tick().catch(() => {}), 60 * 1000).unref();
     setTimeout(() => MONITOR.tick().catch(() => {}), 15 * 1000).unref();
+  }
+  if (WATCH && process.env.WATCH !== "0") {
+    setInterval(() => WATCH.tick().catch(() => {}), 60 * 1000).unref();
+    setTimeout(() => WATCH.tick().catch(() => {}), 20 * 1000).unref();
   }
   for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { usage.flush(); process.exit(0); });
   createServer({ service: PACK.service_id, version: PACK.version, versionPath: "/v1/version", healthPath: "/v1/health", routes, health, onDone: usageDone(usage), examples: routeExamples() })

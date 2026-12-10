@@ -1072,3 +1072,41 @@ test("correlate: clusters across domains with base rates, labelled correlation, 
   assert.equal((await call("pmic-company-signals", "POST", "/v1/correlate", { entity_id: "aapl", extra: 1 })).status, 400);
   assert.equal((await call("pmic-macro-signals", "POST", "/v1/correlate", { entity_id: "aapl" })).status, 404, "only bundles with a correlate block");
 });
+
+// Batch 4.2 (2026-12-09): POST /v1/watch on the brief packs, through a real hub: brief and events targets, a refresh
+// that checks them, the feed, and the input errors.
+test("watch: brief and events targets on the company pack; topic briefs on macro; pharma gains /v1/changes", async () => {
+  const c = await call("pmic-company-signals", "POST", "/v1/watch", { targets: [{ vertical: "filing-risk", entity_id: "0000320193" }, { entity_id: "LMT" }], label: "test" });
+  assert.equal(c.status, 200, JSON.stringify(c.json));
+  assert.deepEqual(c.json.targets.map((t) => t.target), [{ vertical: "filing-risk", entity_id: "aapl" }, { entity_id: "lmt" }], "targets resolved by any identifier");
+  assert.deepEqual(c.json.targets.map((t) => t.state), ["pending", "pending"]);
+  const auth = { watch_id: c.json.watch_id, manage_token: c.json.manage_token };
+  const r = await call("pmic-company-signals", "POST", "/v1/watch/refresh", auth);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.refreshed.map((x) => x.refreshed), [true, true], JSON.stringify(r.json.refreshed));
+  assert.equal(r.json.targets[0].state, "checked");
+  assert.equal(typeof r.json.targets[0].current.status, "string");
+  const feed = (await call("pmic-company-signals", "POST", "/v1/watch/feed", auth)).json;
+  assert.deepEqual(feed.events.map((e) => e.type), ["watch.created", "target.baseline", "target.baseline", "watch.ready"]);
+  assert.equal(feed.events[0].service, "pmic-company-signals");
+  const health = (await call("pmic-company-signals", "GET", "/v1/health")).json;
+  assert.ok(health.watches.watches_active >= 1);
+
+  // Topic briefs on a pack without entities; an events target needs /v1/changes.
+  const macroV = require("../packs/bundles/pmic-macro-signals.json").verticals[0].id;
+  const m = await call("pmic-macro-signals", "POST", "/v1/watch", { targets: [{ vertical: macroV }] });
+  assert.equal(m.status, 200, JSON.stringify(m.json));
+  assert.equal((await call("pmic-macro-signals", "POST", "/v1/watch", { targets: [{ entity_id: "us" }] })).status, 400, "macro watches briefs only");
+  assert.equal((await call("pmic-macro-signals", "POST", "/v1/watch", { targets: [{ vertical: macroV, entity_id: "aapl" }] })).status, 400, "a topic brief takes no entity_id");
+  assert.equal((await call("pmic-company-signals", "POST", "/v1/watch", { targets: [{ vertical: "no-such" }] })).status, 400);
+  assert.equal((await call("pmic-company-signals", "POST", "/v1/watch", { targets: [{ entity_id: "aapl", horizon: "7d" }] })).status, 400);
+  assert.equal((await call("pmic-company-signals", "POST", "/v1/watch/status", { watch_id: c.json.watch_id, manage_token: "x" })).status, 400);
+
+  // Pharma: /v1/changes for its companies and topics, and events targets on them.
+  const ph = await call("pmic-pharma-signals", "POST", "/v1/changes", { entity_id: "pfe", since: "365d" });
+  assert.equal(ph.status, 200, JSON.stringify(ph.json));
+  assert.ok(ph.json.events.every((e) => ["openfda", "ctgov", "fdawl"].includes(e.source_id)));
+  const pw = await call("pmic-pharma-signals", "POST", "/v1/watch", { targets: [{ entity_id: "pfe" }, { entity_id: "us-drug-market" }] });
+  assert.equal(pw.status, 200, JSON.stringify(pw.json));
+  assert.equal((await call("pmic-pharma-signals", "POST", "/v1/watch/delete", { watch_id: pw.json.watch_id, manage_token: pw.json.manage_token })).json.deleted, true);
+});

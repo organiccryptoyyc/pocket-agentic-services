@@ -1,12 +1,12 @@
 {
   "schema": "pocket-service-card/v1",
-  "description": "Scored US and global macro briefs from official public data (FRED, BLS, BEA, EIA, Census, TreasuryDirect, ECB, FDIC, CFPB, World Bank, IMF, OECD), an economic release calendar (BLS, BEA), plus Pocket Network health. Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. Includes a CPI inflation calculator. The fed-consensus brief sets Polymarket's odds for the next FOMC meeting beside the bond market (2-year yield vs fed funds) and the inflation and jobs data, and says whether they agree. POST /v1/brief {vertical} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: macro-regime, inflation, labor, rates, fed-consensus, credit-stress, commodities, global-compare, housing, consumer, country-risk, health-systems, education, yield-curve, bank-health, global-rates-fx, treasury-demand, energy-supply, trade-flows, business-formation, pokt-network-health, supply-chain-pressure, food-inflation, state-labor, imf-outlook, economic-calendar, leading-indicators. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog. Each brief carries signed input attestations for the series it cites (Ed25519, verified by the service, passed through unchanged); they never change a score. Every response is a single JSON object. Research signal, not investment advice.",
+  "description": "Scored US and global macro briefs from official public data (FRED, BLS, BEA, EIA, Census, TreasuryDirect, ECB, FDIC, CFPB, World Bank, IMF, OECD), an economic release calendar (BLS, BEA), plus Pocket Network health. Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. Includes a CPI inflation calculator. The fed-consensus brief sets Polymarket's odds for the next FOMC meeting beside the bond market (2-year yield vs fed funds) and the inflation and jobs data, and says whether they agree. POST /v1/brief {vertical} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: macro-regime, inflation, labor, rates, fed-consensus, credit-stress, commodities, global-compare, housing, consumer, country-risk, health-systems, education, yield-curve, bank-health, global-rates-fx, treasury-demand, energy-supply, trade-flows, business-formation, pokt-network-health, supply-chain-pressure, food-inflation, state-labor, imf-outlook, economic-calendar, leading-indicators. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog. POST /v1/watch {targets, webhook_url?}: up to 25 briefs re-checked every 6 h for 30 days; a change goes to a feed and a signed webhook. Each brief carries signed input attestations for the series it cites (Ed25519, verified by the service, passed through unchanged); they never change a score. Every response is a single JSON object. Research signal, not investment advice.",
   "rpc_types": [
     {
       "type": "REST",
       "intent": "expected",
       "backend_hint": "pmic-macro-signals-backend on :8080; mount at /",
-      "notes": "POST /v1/verticals, POST /v1/brief, POST /v1/overview, POST /v1/signals, POST /v1/signal, POST /v1/explain, POST /v1/catalog, POST /v1/inflation/adjust; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON."
+      "notes": "POST /v1/verticals, POST /v1/brief, POST /v1/overview, POST /v1/signals, POST /v1/signal, POST /v1/explain, POST /v1/catalog, POST /v1/inflation/adjust, POST /v1/watch{,/status,/refresh,/feed,/renew,/delete}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON."
     }
   ],
   "apis": [
@@ -70,5 +70,5 @@
     "notes": "Gateway operators: configure as type passthrough with rpc_types [\"rest\"]."
   },
   "docs": "https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md",
-  "updated": "2026-10-26"
+  "updated": "2026-12-10"
 }

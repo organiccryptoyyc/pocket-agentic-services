@@ -2,7 +2,7 @@
   "_comment": "Health and pharma verticals: openFDA safety and approvals, and ClinicalTrials.gov pipelines (batch 2).",
   "service_id": "pmic-pharma-signals",
   "display_name": "PMIC Pharma Safety and Approval Signals",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "evidence_packet": {
     "_comment": "POST /v1/evidence-packet (0.8.0): dated openFDA (recalls, approvals, shortages), ClinicalTrials.gov (stopped trials) and FDA warning-letter events for a company or the US drug market. SEC filings live in pmic-company-signals.",
     "entities": ["pfe", "lly", "jnj", "us-drug-market", "us-fda-compliance"],
@@ -11,6 +11,13 @@
       {"source_id": "ctgov", "entities": ["pfe", "lly", "jnj"]},
       {"source_id": "fdawl", "entities": ["pfe", "lly", "jnj", "us-fda-compliance"]}
     ]
+  },
+  "changes": {
+    "_comment": "POST /v1/changes (Batch 4.2, 0.14.0): what changed about a pharma company or topic since a date: new and revised openFDA, ClinicalTrials.gov and FDA warning-letter data and events, and changed answers any service recorded about it. Also the source of events for /v1/watch {entity_id} targets.",
+    "entities": ["us-drug-market", "us-fda-compliance"],
+    "source_ids": ["openfda", "ctgov", "fdawl"],
+    "awards": false,
+    "answers": true
   },
   "category": "health",
   "description": "Scored drug-market and company safety briefs from openFDA, FDA and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations.",

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Crypto Signals",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "Scored crypto briefs from public chain state read through Pocket Network's own RPC endpoints, the Pocket chain and CFTC data: USDT and USDC supply by chain, crypto liquidity, CME bitcoin and ether futures positioning, on-chain ETH and BTC prices, Ethereum and L2 fees, Pocket Network health and staking. Plus address checks and unit conversion. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and a citation for every input. Not investment advice."
   },
   "servers": [
@@ -423,6 +423,388 @@
         }
       }
     },
+    "/v1/watch": {
+      "post": {
+        "summary": "Watch up to 25 targets for 30 days: each is re-checked every 6 hours, and a change is recorded in the watch's feed and POSTed to webhook_url, signed with HMAC-SHA256. A brief alerts when its score moves by alert_on.score_move points (up or down), its label changes, or a risk flag is raised or cleared (a brief whose status is not ok reports only new flags). Returns watch_id, manage_token and webhook_secret once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "targets": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 25,
+                    "items": {
+                      "type": "object",
+                      "description": "{vertical}: a brief.",
+                      "properties": {
+                        "vertical": {
+                          "type": "string",
+                          "enum": [
+                            "stablecoin-supply",
+                            "crypto-liquidity",
+                            "futures-positioning",
+                            "crypto-prices",
+                            "network-fees",
+                            "pokt-network-health",
+                            "pokt-staking"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "webhook_url": {
+                    "type": "string",
+                    "description": "Optional https URL on port 443 of a public host; deliveries carry X-PMIC-Signature: t=<unix>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">."
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "alert_on": {
+                    "type": "object",
+                    "properties": {
+                      "score_move": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "Default 10 points."
+                      },
+                      "label_change": {
+                        "type": "boolean",
+                        "description": "Default true."
+                      },
+                      "flags": {
+                        "type": "boolean",
+                        "description": "Default true."
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "targets"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/status": {
+      "post": {
+        "summary": "The watch: expiry, webhook delivery state, and each target's last check (a brief's score, label, status and risk flags; an events target's count), checked_at, age_hours and next_check_at.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/refresh": {
+      "post": {
+        "summary": "Re-check up to 5 of the watch's targets now instead of waiting for the next 6-hour check (a target checked in the last 10 minutes is not re-read). Changes found are alerted as usual.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  },
+                  "targets": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "object",
+                      "description": "{vertical}: a brief.",
+                      "properties": {
+                        "vertical": {
+                          "type": "string",
+                          "enum": [
+                            "stablecoin-supply",
+                            "crypto-liquidity",
+                            "futures-positioning",
+                            "crypto-prices",
+                            "network-fees",
+                            "pokt-network-health",
+                            "pokt-staking"
+                          ]
+                        }
+                      }
+                    },
+                    "description": "Which of the watch's targets; required when it has more than 5."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/feed": {
+      "post": {
+        "summary": "The watch's events in order (watch.created, target.baseline, watch.ready, target.changed, watch.expiring), for callers without a webhook. The newest 200 are kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  },
+                  "after_seq": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/renew": {
+      "post": {
+        "summary": "Keep the watch for another 30 days from now; optionally set, change or (null) remove webhook_url.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  },
+                  "webhook_url": {
+                    "description": "A new https URL, or null to stop deliveries (the feed keeps working)."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/delete": {
+      "post": {
+        "summary": "Delete the watch and its feed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/tools/address": {
       "post": {
         "summary": "Check an address: EVM (EIP-55 checksum), Pocket/Cosmos/Bitcoin bech32, Bitcoin and Tron base58check, Solana. No network calls.",
@@ -654,6 +1036,30 @@
                 },
                 "description": "On a 404: the routes this service answers."
               }
+            }
+          }
+        }
+      },
+      "Watch": {
+        "type": "object",
+        "description": "A watch: watch_id, service, label, created_at, expires_at, active, webhook ({url, pending, last_at, last_status, last_ok, delivered, dropped} or null), alert_on, check_every_hours, latest_seq and targets ([{target, kind: brief|events, name, state: pending|checked|error, checked_at, age_hours, next_check_at, current (a brief: title, score, label, status, trend, confidence, risk_flags, summary, as_of) or events_seen}]). Create adds manage_token and webhook_secret (once); refresh adds refreshed and alerts; feed returns {events, latest_seq, more}; delete returns {deleted: true}.",
+        "properties": {
+          "watch_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object"
             }
           }
         }

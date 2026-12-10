@@ -12,6 +12,29 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Watches and webhooks: company 0.17.0, pharma 0.14.0, public-sector 0.13.0, crypto 0.10.0, macro 0.13.0 (2026-12-10)
+
+Batch 4.2 of the vertical build-out plan (R18).
+
+- `POST /v1/watch` on every pack with briefs (`packs/lib/watch.js`), with `/status`, `/refresh`, `/feed`, `/renew` and
+  `/delete`: up to 25 targets for 30 days, each re-checked every 6 hours (owner's choice, 2026-12-09: briefs and new
+  events, one `/v1/watch` family, every 6 hours). A brief target (`{vertical, entity_id?}`) alerts on a score move of
+  `alert_on.score_move` points (default 10, either way), a label change, or a risk flag raised or cleared; a brief whose
+  status is not ok reports only new flags. An events target (`{entity_id}`, on packs with `/v1/changes`) alerts on new
+  dated events at or above `alert_on.min_event_severity` (default medium), deduplicated across checks. Alerts go to the
+  watch's feed and, signed, to its webhook, with the supplier monitor's address checks, signing and retries (reused,
+  unchanged). The supplier pack keeps `/v1/supplier/monitor`.
+- Pharma 0.14.0 gains `POST /v1/changes` (openFDA, ClinicalTrials.gov, FDA warning letters; its companies and the
+  us-drug-market and us-fda-compliance topics), so its watches can follow events. `/v1/changes` entity resolution is
+  now one function shared with the watch.
+- Deploy: every brief pack mounts a named volume on `/var/lib/pmic-watch` (`package-psm.js`, `Dockerfile`); health
+  answers carry `watches` (active watches, targets tracked, webhooks pending, checks due).
+- Listings: OpenAPI paths and a `Watch` schema on the five brief packs; each card lists the watch family in one short
+  form and one description sentence. Crypto and pharma cards are now stored minified with the short attestation note
+  to stay under 4 KiB; pharma's card also lists `/v1/changes`. Card sizes: company 3,531, crypto 3,580, macro 3,884,
+  pharma 3,665, public-sector 3,538 bytes; all valid. All five need re-registration.
+- Tests: `test/watch.test.js` (6) and a pack test through a real hub; PMIC 212/212.
+
 ## Public-sector card: `/v1/changes` listed (2026-12-09)
 
 - The public-sector card now lists `POST /v1/changes` (served since 0.12.0, Batch 2.4) in its route notes and a one-line
