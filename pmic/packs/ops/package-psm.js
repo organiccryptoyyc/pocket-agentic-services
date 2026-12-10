@@ -53,12 +53,14 @@ const supplierEnv = (b) => ((b.extra_routes || []).includes("supplier")
   ? Object.entries({ ...SUPPLIER_ENV, SOURCEPROOF_URL }).filter(([, v]) => v).map(([k, v]) => `
       ${k}: ${JSON.stringify(v)}`).join("")
   : "");
-// Batch 3.4: the supplier pack keeps its monitor's watches on a named volume, so a redeploy keeps them.
+// Batch 3.4: the supplier pack keeps its monitor's watches on a named volume, so a redeploy keeps them. Batch 4.2:
+// every pack with briefs keeps its /v1/watch watches the same way (/var/lib/pmic-watch).
 const isSupplierPack = (b) => (b.extra_routes || []).includes("supplier");
-const supplierVolume = (id, b) => (isSupplierPack(b) ? `
+const dataPath = (b) => (isSupplierPack(b) ? "/var/lib/pmic-supplier" : (b.verticals || []).length ? "/var/lib/pmic-watch" : null);
+const supplierVolume = (id, b) => (dataPath(b) ? `
     volumes:
-      - ${id}-data:/var/lib/pmic-supplier` : "");
-const supplierVolumes = (id, b) => (isSupplierPack(b) ? `
+      - ${id}-data:${dataPath(b)}` : "");
+const supplierVolumes = (id, b) => (dataPath(b) ? `
 volumes:
   ${id}-data:
 ` : "");

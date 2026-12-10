@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Pharma Safety and Approval Signals",
-    "version": "0.13.0",
+    "version": "0.14.0",
     "description": "Scored drug-market and company safety briefs from openFDA, FDA and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations."
   },
   "servers": [
@@ -575,6 +575,464 @@
           }
         }
       }
+    },
+    "/v1/changes": {
+      "post": {
+        "summary": "What changed about one entity since a date, each line from a row the hub holds: series that got a new period (newest value against the value before the window, and how many periods arrived), values the source revised, dated events in the window (reported_late when older than 'since' but new to the hub), and service answers about the entity that changed (which fields, old and new values). summary.changed is false when nothing did. Window up to 400 days; each section up to 'limit' lines.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity_id": {
+                    "type": "string",
+                    "description": "One of pfe, lly, jnj, us-drug-market, us-fda-compliance (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
+                  },
+                  "since": {
+                    "type": "string",
+                    "description": "Date (YYYY-MM-DD), time (RFC 3339), or 7d, 30d, 90d or 365d back from now."
+                  },
+                  "until": {
+                    "type": "string",
+                    "description": "Default: now."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500,
+                    "description": "Lines per section; default 100."
+                  }
+                },
+                "required": [
+                  "entity_id",
+                  "since"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch": {
+      "post": {
+        "summary": "Watch up to 25 targets for 30 days: each is re-checked every 6 hours, and a change is recorded in the watch's feed and POSTed to webhook_url, signed with HMAC-SHA256. A brief alerts when its score moves by alert_on.score_move points (up or down), its label changes, or a risk flag is raised or cleared (a brief whose status is not ok reports only new flags); an {entity_id} target alerts on new dated events at or above alert_on.min_event_severity. Returns watch_id, manage_token and webhook_secret once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "targets": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 25,
+                    "items": {
+                      "type": "object",
+                      "description": "{vertical, entity_id?}: a brief (entity_id when the vertical needs one); or {entity_id}: that entity's new dated events (as POST /v1/changes finds them).",
+                      "properties": {
+                        "vertical": {
+                          "type": "string",
+                          "enum": [
+                            "drug-market",
+                            "company-safety",
+                            "clinical-pipeline",
+                            "drug-shortages",
+                            "device-safety",
+                            "drug-prices",
+                            "fda-enforcement"
+                          ]
+                        },
+                        "entity_id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "webhook_url": {
+                    "type": "string",
+                    "description": "Optional https URL on port 443 of a public host; deliveries carry X-PMIC-Signature: t=<unix>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">."
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "alert_on": {
+                    "type": "object",
+                    "properties": {
+                      "score_move": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "Default 10 points."
+                      },
+                      "label_change": {
+                        "type": "boolean",
+                        "description": "Default true."
+                      },
+                      "flags": {
+                        "type": "boolean",
+                        "description": "Default true."
+                      },
+                      "min_event_severity": {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "medium",
+                          "high"
+                        ],
+                        "description": "Default medium."
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "targets"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/status": {
+      "post": {
+        "summary": "The watch: expiry, webhook delivery state, and each target's last check (a brief's score, label, status and risk flags; an events target's count), checked_at, age_hours and next_check_at.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/refresh": {
+      "post": {
+        "summary": "Re-check up to 5 of the watch's targets now instead of waiting for the next 6-hour check (a target checked in the last 10 minutes is not re-read). Changes found are alerted as usual.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  },
+                  "targets": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "object",
+                      "description": "{vertical, entity_id?}: a brief (entity_id when the vertical needs one); or {entity_id}: that entity's new dated events (as POST /v1/changes finds them).",
+                      "properties": {
+                        "vertical": {
+                          "type": "string",
+                          "enum": [
+                            "drug-market",
+                            "company-safety",
+                            "clinical-pipeline",
+                            "drug-shortages",
+                            "device-safety",
+                            "drug-prices",
+                            "fda-enforcement"
+                          ]
+                        },
+                        "entity_id": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "description": "Which of the watch's targets; required when it has more than 5."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/feed": {
+      "post": {
+        "summary": "The watch's events in order (watch.created, target.baseline, watch.ready, target.changed, target.events, watch.expiring), for callers without a webhook. The newest 200 are kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  },
+                  "after_seq": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/renew": {
+      "post": {
+        "summary": "Keep the watch for another 30 days from now; optionally set, change or (null) remove webhook_url.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  },
+                  "webhook_url": {
+                    "description": "A new https URL, or null to stop deliveries (the feed keeps working)."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/delete": {
+      "post": {
+        "summary": "Delete the watch and its feed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -642,6 +1100,30 @@
                 },
                 "description": "On a 404: the routes this service answers."
               }
+            }
+          }
+        }
+      },
+      "Watch": {
+        "type": "object",
+        "description": "A watch: watch_id, service, label, created_at, expires_at, active, webhook ({url, pending, last_at, last_status, last_ok, delivered, dropped} or null), alert_on, check_every_hours, latest_seq and targets ([{target, kind: brief|events, name, state: pending|checked|error, checked_at, age_hours, next_check_at, current (a brief: title, score, label, status, trend, confidence, risk_flags, summary, as_of) or events_seen}]). Create adds manage_token and webhook_secret (once); refresh adds refreshed and alerts; feed returns {events, latest_seq, more}; delete returns {deleted: true}.",
+        "properties": {
+          "watch_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object"
             }
           }
         }

@@ -309,7 +309,13 @@
     "POST /v1/catalog": "read",
     "POST /v1/tools/address": "read",
     "POST /v1/tools/units": "read",
-    "POST /v1/token-risk": "read"
+    "POST /v1/token-risk": "read",
+    "POST /v1/watch": "read",
+    "POST /v1/watch/status": "read",
+    "POST /v1/watch/refresh": "read",
+    "POST /v1/watch/feed": "read",
+    "POST /v1/watch/renew": "read",
+    "POST /v1/watch/delete": "read"
   },
   "example": {
     "method": "POST",

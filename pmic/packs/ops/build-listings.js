@@ -68,9 +68,11 @@ const CARD_TEXT = {
   // lead (Batch 2.2, 2026-12-06): the registered card names the first 14 companies; the bundle description lists
   // all 26 for the OpenAPI and portal. The card follows at the next re-registration.
   "pmic-company-signals": { attestation_note: ATTEST_SHORT, minified: true, questions: { "peer-ranking": "How does this company rank against the other 13 large US companies on growth, profitability and cash generation?" }, lead: "Scored company briefs from SEC EDGAR for 14 large US companies (Apple, Microsoft, Nvidia, Amazon, Walmart, JPMorgan, Bank of America, Exxon, Pfizer, Lilly, J&J, UnitedHealth, Netflix, Disney): fundamentals, filing risk (8-K items, 13D, Form 4), insider activity, balance sheet strength, a peer ranking, earnings quality, shareholder returns (buybacks and dividends), interest coverage, the investment cycle (capex), settlement fails (SEC fails-to-deliver) and institutional ownership (13F). Every input carries its SEC citation." },
-  "pmic-crypto-signals": { attestation_note: ATTEST_LONG },
+  // Batch 4.2: crypto and pharma cards are stored minified with the short attestation note, to stay under 4 KiB with
+  // the watch sentence.
+  "pmic-crypto-signals": { attestation_note: ATTEST_SHORT, minified: true },
   "pmic-macro-signals": { attestation_note: ATTEST_LONG },
-  "pmic-pharma-signals": { attestation_note: ATTEST_SHORT, lead: "Scored drug-market and company safety briefs from openFDA, FDA, NLM DailyMed and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations." },
+  "pmic-pharma-signals": { attestation_note: ATTEST_SHORT, minified: true, lead: "Scored drug-market and company safety briefs from openFDA, FDA, NLM DailyMed and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations." },
   "pmic-public-sector-signals": { attestation_note: ATTEST_SHORT, compact: true, minified: true, questions: { "medicare-providers": "Is Medicare enrollment growing and shifting to Medicare Advantage?" }, lead: "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS) and nonprofit finances (IRS Form 990). Each brief is a 0-100 score with label, trend over the horizon, its driving inputs, risk flags, confidence and a citation for every input." },
 };
 
@@ -306,10 +308,39 @@ function supplierOpenapi(b) {
   };
 }
 
+// Batch 4.2 (2026-12-09): POST /v1/watch on every pack with briefs (packs/lib/watch.js): briefs ({vertical,
+// entity_id?}) and, where the pack has /v1/changes, an entity's new events ({entity_id}).
+const WATCH_ROUTES = ["POST /v1/watch", "POST /v1/watch/status", "POST /v1/watch/refresh", "POST /v1/watch/feed", "POST /v1/watch/renew", "POST /v1/watch/delete"];
+const GW_AUTH = { watch_id: { type: "string", description: "From POST /v1/watch." }, manage_token: { type: "string", description: "From POST /v1/watch; shown once." } };
+function watchBodies(b) {
+  const ev = !!b.changes;
+  const target = { type: "object", description: ev
+    ? "{vertical, entity_id?}: a brief (entity_id when the vertical needs one); or {entity_id}: that entity's new dated events (as POST /v1/changes finds them)."
+    : `{vertical${(b.entities || []).length ? ", entity_id?" : ""}}: a brief${(b.entities || []).length ? " (entity_id when the vertical needs one)" : ""}.`,
+  properties: { vertical: { type: "string", enum: b.verticals.map((v) => v.id) }, ...(ev || (b.entities || []).length ? { entity_id: { type: "string" } } : {}) } };
+  return {
+    "/v1/watch": { summary: `Watch up to 25 targets for 30 days: each is re-checked every 6 hours, and a change is recorded in the watch's feed and POSTed to webhook_url, signed with HMAC-SHA256. A brief alerts when its score moves by alert_on.score_move points (up or down), its label changes, or a risk flag is raised or cleared (a brief whose status is not ok reports only new flags)${ev ? "; an {entity_id} target alerts on new dated events at or above alert_on.min_event_severity" : ""}. Returns watch_id, manage_token and webhook_secret once.`,
+      props: { targets: { type: "array", minItems: 1, maxItems: 25, items: target }, webhook_url: { type: "string", description: "Optional https URL on port 443 of a public host; deliveries carry X-PMIC-Signature: t=<unix>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">." },
+        label: { type: "string", maxLength: 80 },
+        alert_on: { type: "object", properties: { score_move: { type: "number", minimum: 1, maximum: 100, description: "Default 10 points." }, label_change: { type: "boolean", description: "Default true." }, flags: { type: "boolean", description: "Default true." },
+          ...(ev ? { min_event_severity: { type: "string", enum: ["low", "medium", "high"], description: "Default medium." } } : {}) } } },
+      required: ["targets"] },
+    "/v1/watch/status": { summary: "The watch: expiry, webhook delivery state, and each target's last check (a brief's score, label, status and risk flags; an events target's count), checked_at, age_hours and next_check_at.", props: { ...GW_AUTH }, required: ["watch_id", "manage_token"] },
+    "/v1/watch/refresh": { summary: "Re-check up to 5 of the watch's targets now instead of waiting for the next 6-hour check (a target checked in the last 10 minutes is not re-read). Changes found are alerted as usual.", props: { ...GW_AUTH, targets: { type: "array", maxItems: 5, items: target, description: "Which of the watch's targets; required when it has more than 5." } }, required: ["watch_id", "manage_token"] },
+    "/v1/watch/feed": { summary: `The watch's events in order (watch.created, target.baseline, watch.ready, target.changed${ev ? ", target.events" : ""}, watch.expiring), for callers without a webhook. The newest 200 are kept.`, props: { ...GW_AUTH, after_seq: { type: "integer", minimum: 0 }, limit: { type: "integer", minimum: 1, maximum: 200 } }, required: ["watch_id", "manage_token"] },
+    "/v1/watch/renew": { summary: "Keep the watch for another 30 days from now; optionally set, change or (null) remove webhook_url.", props: { ...GW_AUTH, webhook_url: { description: "A new https URL, or null to stop deliveries (the feed keeps working)." } }, required: ["watch_id", "manage_token"] },
+    "/v1/watch/delete": { summary: "Delete the watch and its feed.", props: { ...GW_AUTH }, required: ["watch_id", "manage_token"] },
+  };
+}
+const WATCH_SCHEMA = { type: "object", description: "A watch: watch_id, service, label, created_at, expires_at, active, webhook ({url, pending, last_at, last_status, last_ok, delivered, dropped} or null), alert_on, check_every_hours, latest_seq and targets ([{target, kind: brief|events, name, state: pending|checked|error, checked_at, age_hours, next_check_at, current (a brief: title, score, label, status, trend, confidence, risk_flags, summary, as_of) or events_seen}]). Create adds manage_token and webhook_secret (once); refresh adds refreshed and alerts; feed returns {events, latest_seq, more}; delete returns {deleted: true}.", properties: { watch_id: { type: "string" }, expires_at: { type: "string" }, targets: { type: "array", items: { type: "object" } }, events: { type: "array", items: { type: "object" } } } };
+
 // card: the on-chain card's list. A route added since the last registration is served and documented in the OpenAPI
 // and portal files, but joins the card only when the owner next re-registers it (list it here until then, e.g.
 // { "<service_id>": new Set(["POST /v1/x"]) }). None pending: /v1/changes joined the public-sector card 2026-12-09.
 const CARD_PENDING_ROUTES = {};
+// The card's route notes: the watch family in one short form, to keep the card under 4 KiB.
+const cardRoutes = (b) => routesOf(b, { card: true }).filter((r) => !WATCH_ROUTES.includes(r) || r === "POST /v1/watch")
+  .map((r) => (r === "POST /v1/watch" ? "POST /v1/watch{,/status,/refresh,/feed,/renew,/delete}" : r)).join(", ");
 function routesOf(b, { card = false } = {}) {
   if (card) return routesOf(b).filter((r) => !(CARD_PENDING_ROUTES[b.service_id] || new Set()).has(r));
   if (isSupplier(b)) return SUPPLIER_ROUTES.slice();
@@ -321,6 +352,7 @@ function routesOf(b, { card = false } = {}) {
   if ((b.extra_routes || []).includes("inflation_adjust")) r.push("POST /v1/inflation/adjust");
   if ((b.extra_routes || []).includes("crypto_tools")) r.push("POST /v1/tools/address", "POST /v1/tools/units");
   if ((b.extra_routes || []).includes("token_risk")) r.push("POST /v1/token-risk");
+  if (b.verticals.length) r.push(...WATCH_ROUTES);
   return r;
 }
 
@@ -349,11 +381,14 @@ function cardDescription(b) {
   const tr = (b.extra_routes || []).includes("token_risk") ? "POST /v1/token-risk {tokens: [{chain, address}]}: who controls an established EVM token (proxy admin, owner, Safe, timelock) and what selling $10k/$100k/$1M costs on chain; Solana and memecoins: see pump-check. " : "";
   const pk = b.evidence_packet ? "POST /v1/evidence-packet {entity_id, from?, to?, kinds?, q?}: every dated, cited regulatory event for one entity in up to 366 days, with per-source coverage and hashes. " : "";
   // Batch 4.1: change detection and correlation, one sentence.
-  const ck = b.changes && b.correlate ? "POST /v1/changes {entity_id, since}: what changed; POST /v1/correlate {entity_id, window_days?}: SEC, FDA, award and score records that fell close together, ranked by how rare the pairing is across the registry (correlation, not causation). " : b.changes ? "POST /v1/changes {entity_id, since}: what is new since a date, for a topic (its data and events) or any registry company (federal awards naming it). " : "";
+  const ck = b.changes && b.correlate ? "POST /v1/changes {entity_id, since}: what changed; POST /v1/correlate {entity_id, window_days?}: SEC, FDA, award and score records that fell close together, ranked by how rare the pairing is across the registry (correlation, not causation). " : b.changes && b.changes.registry_companies ? "POST /v1/changes {entity_id, since}: what is new since a date, for a topic (its data and events) or any registry company (federal awards naming it). "
+    : b.changes ? "POST /v1/changes {entity_id, since}: new and revised data and events for one entity since a date. " : "";
+  // Batch 4.2: watches, one sentence.
+  const wk = b.verticals.length ? `POST /v1/watch {targets, webhook_url?}: up to 25 briefs${b.changes ? " or entities' new events" : ""} re-checked every 6 h for 30 days; a change goes to a feed and a signed webhook. ` : "";
   const ent = b.entities ? ", entity_id" : "";
   const text = t.compact
-    ? (verts) => `${lead} POST /v1/brief {vertical${ent}}: one brief; /v1/overview: all briefs; /v1/verticals: the list. Verticals: ${verts}. Raw series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${tr}${note}Every response is one JSON object. Research signal, not investment advice.`
-    : (verts) => `${lead} POST /v1/brief {vertical${ent}} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: ${verts}. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${tr}${note}Every response is a single JSON object. Research signal, not investment advice.`;
+    ? (verts) => `${lead} POST /v1/brief {vertical${ent}}: one brief; /v1/overview: all briefs; /v1/verticals: the list. Verticals: ${verts}. Raw series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${wk}${tr}${note}Every response is one JSON object. Research signal, not investment advice.`
+    : (verts) => `${lead} POST /v1/brief {vertical${ent}} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: ${verts}. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${wk}${tr}${note}Every response is a single JSON object. Research signal, not investment advice.`;
   // A vertical marked card_pending is served, in the OpenAPI and on the portal, but left off the on-chain card
   // until the owner next re-registers it (Batch 2.1, 2026-12-06: no card change without a registration).
   const vs = b.verticals.filter((v) => !v.card_pending);
@@ -370,7 +405,7 @@ function card(b, updated = new Date().toISOString().slice(0, 10)) {
   return {
     schema: "pocket-service-card/v1",
     description: cardDescription(b),
-    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `${routesOf(b, { card: true }).join(", ")}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
+    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `${cardRoutes(b)}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
     apis: [`${b.service_id}-briefs`],
     specs: [
       { kind: "openapi", api: `${b.service_id}-briefs`, url: `${RAW}/ops/${b.service_id}/openapi.json` },
@@ -538,6 +573,7 @@ function openapi(b) {
     } };
   }
   if (b.correlate) paths["/v1/correlate"] = { post: CORRELATE_OP(b.correlate.input || "entity_id", body, ok("Object"), err) };
+  for (const [p, d] of Object.entries(watchBodies(b))) paths[p] = { post: { summary: d.summary, requestBody: body(d.props, d.required), responses: { 200: ok("Watch"), 400: err } } };
   if ((b.extra_routes || []).includes("crypto_tools")) {
     paths["/v1/tools/address"] = { post: { summary: "Check an address: EVM (EIP-55 checksum), Pocket/Cosmos/Bitcoin bech32, Bitcoin and Tron base58check, Solana. No network calls.", requestBody: body({ address: { type: "string" } }, ["address"]), responses: { 200: ok("Object"), 400: err } } };
     paths["/v1/tools/units"] = { post: { summary: "Convert units of one asset exactly (wei/gwei/eth, sat/btc, lamport/sol, upokt/pokt, sun/trx), or any token with 'decimals' between 'raw' and 'token'.", requestBody: body({ amount: { type: "string" }, from: { type: "string" }, to: { type: "string" }, decimals: { type: "integer" } }, ["amount", "from", "to"]), responses: { 200: ok("Object"), 400: err } } };
@@ -559,6 +595,7 @@ function openapi(b) {
       schemas: {
         Object: { type: "object" },
         Error: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string" }, message: { type: "string" }, field: { type: "string", description: "The input field that needs fixing." }, valid: { type: "array", items: { type: "string" }, description: "The accepted values for that field." }, valid_sample: { type: "array", items: { type: "string" }, description: "Some real series ids (all of them: POST /v1/catalog)." }, valid_count: { type: "integer" }, valid_units: { type: "array", items: { type: "string" } }, valid_range: { type: "array", items: { type: "integer" } }, see: { type: "string", description: "The route that lists the accepted values." }, example: { type: "object", description: "A request body that works on this route, as sent." }, routes: { type: "array", items: { type: "string" }, description: "On a 404: the routes this service answers." } } } } },
+        Watch: WATCH_SCHEMA,
         Brief: (() => { const br = oas30(briefFor(b)); br.properties.attestation = { $ref: "#/components/schemas/Attestation" }; return br; })(),
         Attestation: ATTESTATION_OAS,
       },
