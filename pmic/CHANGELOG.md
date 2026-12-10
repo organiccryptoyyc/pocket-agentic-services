@@ -16,7 +16,9 @@
 
 - The public-sector card now lists `POST /v1/changes` (served since 0.12.0, Batch 2.4) in its route notes and a one-line
   description sentence: what is new since a date, for a topic or a registry company's federal awards (3,322 bytes,
-  valid). No pack code changed and no redeploy is needed; the card needs re-registration. No routes are pending on
+  valid). No pack code changed and no redeploy is needed. Re-registered on MainNet 2026-12-09: tx
+  9B106A6A8E084FC90D4CEF8A90236F9C46C216BCE273CB2A3CFEADAF72B26332, block 1,044,676 (card read back on chain: same
+  content as the merged file, 4a0a559). No routes are pending on
   any card now (`CARD_PENDING_ROUTES` is empty).
 
 ## Event correlation: company 0.16.0, supplier 0.5.0 (2026-12-09)
