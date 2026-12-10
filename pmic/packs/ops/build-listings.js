@@ -307,10 +307,9 @@ function supplierOpenapi(b) {
 }
 
 // card: the on-chain card's list. A route added since the last registration is served and documented in the OpenAPI
-// and portal files, but joins the card only when the owner next re-registers it (list it here until then). Batch 4.1
-// (2026-12-09): /v1/changes (Batch 2.4) and /v1/correlate join the company card at its re-registration; the public-sector
-// card keeps /v1/changes pending until that service is next re-registered.
-const CARD_PENDING_ROUTES = { "pmic-public-sector-signals": new Set(["POST /v1/changes"]) };
+// and portal files, but joins the card only when the owner next re-registers it (list it here until then, e.g.
+// { "<service_id>": new Set(["POST /v1/x"]) }). None pending: /v1/changes joined the public-sector card 2026-12-09.
+const CARD_PENDING_ROUTES = {};
 function routesOf(b, { card = false } = {}) {
   if (card) return routesOf(b).filter((r) => !(CARD_PENDING_ROUTES[b.service_id] || new Set()).has(r));
   if (isSupplier(b)) return SUPPLIER_ROUTES.slice();
@@ -350,7 +349,7 @@ function cardDescription(b) {
   const tr = (b.extra_routes || []).includes("token_risk") ? "POST /v1/token-risk {tokens: [{chain, address}]}: who controls an established EVM token (proxy admin, owner, Safe, timelock) and what selling $10k/$100k/$1M costs on chain; Solana and memecoins: see pump-check. " : "";
   const pk = b.evidence_packet ? "POST /v1/evidence-packet {entity_id, from?, to?, kinds?, q?}: every dated, cited regulatory event for one entity in up to 366 days, with per-source coverage and hashes. " : "";
   // Batch 4.1: change detection and correlation, one sentence.
-  const ck = b.changes && b.correlate ? "POST /v1/changes {entity_id, since}: what changed; POST /v1/correlate {entity_id, window_days?}: SEC, FDA, award and score records that fell close together, ranked by how rare the pairing is across the registry (correlation, not causation). " : "";
+  const ck = b.changes && b.correlate ? "POST /v1/changes {entity_id, since}: what changed; POST /v1/correlate {entity_id, window_days?}: SEC, FDA, award and score records that fell close together, ranked by how rare the pairing is across the registry (correlation, not causation). " : b.changes ? "POST /v1/changes {entity_id, since}: what is new since a date, for a topic (its data and events) or any registry company (federal awards naming it). " : "";
   const ent = b.entities ? ", entity_id" : "";
   const text = t.compact
     ? (verts) => `${lead} POST /v1/brief {vertical${ent}}: one brief; /v1/overview: all briefs; /v1/verticals: the list. Verticals: ${verts}. Raw series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${tr}${note}Every response is one JSON object. Research signal, not investment advice.`
