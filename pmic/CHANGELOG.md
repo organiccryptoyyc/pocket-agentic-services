@@ -32,7 +32,15 @@ Batch 4.2 of the vertical build-out plan (R18).
 - Listings: OpenAPI paths and a `Watch` schema on the five brief packs; each card lists the watch family in one short
   form and one description sentence. Crypto and pharma cards are now stored minified with the short attestation note
   to stay under 4 KiB; pharma's card also lists `/v1/changes`. Card sizes: company 3,531, crypto 3,580, macro 3,884,
-  pharma 3,665, public-sector 3,538 bytes; all valid. All five need re-registration.
+  pharma 3,665, public-sector 3,538 bytes; all valid. Re-registered on MainNet 2026-12-10 (each card read back on chain
+  at 02:47Z, byte-identical to its file):
+  - company: tx 67A042B0A7441FEDF76747B3EAAF20DA249AF6783C9F2DE574A314CA99D0C294, block 1,044,747
+  - pharma: tx 58B5B1E22EF2C843478CA01F9DB2F173455152423B4A1EEB3189782B04311662, block 1,044,748
+  - public-sector: tx 11A0F17576B3FFDF9A90DA8ECA9D4DA73967F642D442967987B60738481DBD30, block 1,044,750
+  - crypto: tx 40DCD072694163CAF02D4452F58B26DE928399653B5AF502BB7A5F4519848675, block 1,044,751
+  - macro: tx C0609504A66F5AE61DA5A1D17F598723498818C775BFCD876E71A73CB8D5178E, block 1,044,753
+- Deployed on MainNet (merge fe21ae4); all five healthy. Relay test 02:37Z: a company watch (Pfizer filing-risk brief
+  and events) and a pharma watch (Pfizer events, drug-shortages brief) created, refreshed and deleted, all 200.
 - Tests: `test/watch.test.js` (6) and a pack test through a real hub; PMIC 212/212.
 
 ## Public-sector card: `/v1/changes` listed (2026-12-09)
