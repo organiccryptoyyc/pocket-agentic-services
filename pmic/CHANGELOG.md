@@ -34,7 +34,9 @@ value-weighted.
   unchanged (its OpenAPI describes the new block).
 - Merged to main at 4c32b33 (branch pmic/exposure, b062327). Deployed on MainNet 2026-12-11: public-sector 0.15.0 and
   supplier 0.6.0, both healthy; no hub or Pi change. MainNet relay (supplier, 13:43Z): Lockheed Martin's profile carries
-  hazard_exposure for Maryland (39, elevated, 7 dated storm-loss events). Waiting on the public-sector card re-registration.
+  hazard_exposure for Maryland (39, elevated, 7 dated storm-loss events). Public-sector card re-registered on MainNet
+  2026-12-11: tx 8F2499704A7909E22A683EB8A57CD91F638C18CB7AA250A526AB7C12A3E40D15, block 1,046,825 (3,899 bytes on chain, the file's
+  exact content).
 
 ## Hazard and loss by state and province: public-sector 0.14.0 (2026-12-11)
 
