@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Supplier Intelligence",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them."
   },
   "servers": [
@@ -13,7 +13,7 @@
   "paths": {
     "/v1/supplier/profile": {
       "post": {
-        "summary": "Who a federal supplier is: name, UEI, record level (parent, child or standalone), alternate names, business types, small-business status, location and congressional district, parent record, obligations over the latest 12 months, and the GLEIF legal record with its accounting parents when the registry holds its LEI.",
+        "summary": "Who a federal supplier is: name, UEI, record level (parent, child or standalone), alternate names, business types, small-business status, location and congressional district, parent record, obligations over the latest 12 months, and the GLEIF legal record with its accounting parents when the registry holds its LEI. Batch 5.2: carries hazard_exposure, the hazard-exposure brief of the supplier's state from its USAspending address (score, label, trend, drivers, dated loss events), which never changes the supplier score.",
         "requestBody": {
           "required": true,
           "content": {
@@ -237,7 +237,7 @@
     },
     "/v1/supplier/score": {
       "post": {
-        "summary": "One supplier risk score (0-100, higher is less risk found) from the compliance and financial-risk flags: 100 minus severe 40, warn 15, watch 5 per flag, each side capped at 50, an exact screening-list match capping it at 20. Band, decision, confidence and coverage; no score without the screening list. The answer carries an evidence packet (envelope v3) whose findings cite every record behind each flag. With verify: true, up to 3 cited pages are checked by SourceProof.",
+        "summary": "One supplier risk score (0-100, higher is less risk found) from the compliance and financial-risk flags: 100 minus severe 40, warn 15, watch 5 per flag, each side capped at 50, an exact screening-list match capping it at 20. Band, decision, confidence and coverage; no score without the screening list. The answer carries an evidence packet (envelope v3) whose findings cite every record behind each flag. With verify: true, up to 3 cited pages are checked by SourceProof. Batch 5.2: carries hazard_exposure, the hazard-exposure brief of the supplier's state from its USAspending address (score, label, trend, drivers, dated loss events), which never changes the supplier score.",
         "requestBody": {
           "required": true,
           "content": {

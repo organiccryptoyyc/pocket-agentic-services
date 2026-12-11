@@ -322,6 +322,7 @@
     "POST /v1/catalog": "read",
     "POST /v1/evidence-packet": "read",
     "POST /v1/changes": "read",
+    "POST /v1/exposure": "read",
     "POST /v1/watch": "read",
     "POST /v1/watch/status": "read",
     "POST /v1/watch/refresh": "read",

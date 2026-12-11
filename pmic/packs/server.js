@@ -673,6 +673,82 @@ if ((PACK.extra_routes || []).includes("token_risk")) {
 // registry for identifiers; lib/supplier.js has the logic and the sources. Answers about a company the registry
 // knows are recorded in the hub's snapshot history, like every other entity answer.
 let SUPPLIER = null;
+// ---- hazard exposure for locations, portfolios and suppliers (Batch 5.2, plan R2) -------------------------
+// bundle.exposure: {vertical} names this pack's own hazard brief (public sector: POST /v1/exposure), or
+// {vertical, vertical_from} borrows another bundle's (the supplier pack: a hazard block on profile and score).
+// package-psm.js inlines a borrowed vertical as exposure.vertical_def, since a deployed pack ships one bundle.
+let EXPOSURE = null;
+if (PACK.exposure) {
+  const X = require("./lib/exposure");
+  const GEO = require("./lib/geocode");
+  const ex = PACK.exposure;
+  const vdef = VERTICALS.get(ex.vertical) || ex.vertical_def
+    || require(path.join(path.dirname(path.resolve(__dirname, process.env.PACK_FILE || "bundle.json")), `${ex.vertical_from}.json`)).verticals.find((v) => v.id === ex.vertical);
+  if (!vdef) throw new Error(`bundle.exposure: no vertical '${ex.vertical}'`);
+  const REGION = /^(us|ca)-[a-z]{2}$/;
+  const regionIds = (PACK.entities || []).filter((e) => REGION.test(e));
+  const GEO_TTL = Number(process.env.GEOCODE_CACHE_SECONDS || 86400) * 1000;
+  const GEO_TIMEOUT = Number(process.env.GEOCODER_TIMEOUT_MS || 15000);
+  const geoFetch = (url, init) => fetchJSON(url, init, GEO_TIMEOUT);
+  const g = GEO.geocoder({ fetchJSON: geoFetch });
+  // Geocodes are cached a day (an address does not move); a miss is cached too, an upstream failure is not.
+  const geocode = {
+    address: async (text, country) => (await cached(`geo a ${country || ""} ${text.toLowerCase()}`, GEO_TTL, async () => ({ hit: await g.address(text, country) }))).value.hit,
+    point: async (lat, lon) => (await cached(`geo p ${lat} ${lon}`, GEO_TTL, async () => ({ hit: await g.point(lat, lon) }))).value.hit,
+  };
+  const regionBrief = async (region, horizon) => (await cached(`exposure-brief ${region} ${horizon}`, TTL, () => brief(vdef, { horizon, entity: region }))).value;
+  const regionEvents = async (region, horizon) => (await cached(`exposure-events ${region} ${horizon}`, TTL, async () => (await hub("/v1/events", { entity_id: region, since: sinceFor(horizon), limit: 500 })).events)).value;
+  const resolveRegion = async (text) => {
+    const t = text.trim().toLowerCase();
+    if (REGION.test(t)) return !regionIds.length || regionIds.includes(t) ? t : null;
+    const hit = GEO.fromText(`, ${text}`) || GEO.fromText(text);
+    if (hit) return hit.region;
+    const r = await hub("/v1/resolve", { ids: [text.trim()] }).catch(() => null);
+    const id = r && r.resolved && r.resolved[0] && r.resolved[0].entity_id;
+    return id && REGION.test(id) ? id : null;
+  };
+  const scaleOf = { high: `60+ = ${vdef.labels.high}`, mid: `41-59 = ${vdef.labels.mid}`, low: `40 or less = ${vdef.labels.low}`, note: "Each region against its own history: 50 is ordinary, lower is more hazard and loss activity than usual." };
+  const run = (body, horizon) => X.exposure(body, {
+    horizon, geocode, resolveRegion, scale: scaleOf,
+    brief: (r) => regionBrief(r, horizon), events: (r) => regionEvents(r, horizon),
+    labelFor: (score) => V.labelFor(score, vdef.labels),
+  });
+  EXPOSURE = {
+    run,
+    // A supplier's hazard block: its USAspending address (state, or province for a Canadian recipient). Never
+    // changes the supplier's own score; a failure reads as status unavailable.
+    async forSupplier(loc, horizon) {
+      const st = loc && loc.state ? String(loc.state).toLowerCase() : null;
+      const country = loc && loc.country ? String(loc.country).toUpperCase() : null;
+      const region = st && (country === "USA" || country === "US" || !country) ? `us-${st}` : st && (country === "CAN" || country === "CA") ? `ca-${st}` : null;
+      if (!region || !REGION.test(region)) return { status: "not_covered", reason: "the supplier's address is outside the US and Canada, or has no state" };
+      try {
+        const r = await run({ location: { region } }, horizon);
+        const l = r.location;
+        if (l.status !== "ok") return { status: l.status, region, reason: l.reason };
+        return { status: "ok", region, region_name: l.resolved.region_name, basis: "the supplier's address on its USAspending record (state level)", horizon, score: l.score, label: l.label, trend: l.trend, drivers: l.drivers, risk_flags: l.risk_flags, region_event_count: l.evidence.region_event_count, region_events: l.evidence.region_events, scale: r.scale, note: "Hazard and loss activity where the supplier is based, against that state's own history; it does not change the supplier score." };
+      } catch (e) {
+        return { status: "unavailable", region, reason: String((e && e.message) || e).slice(0, 120) };
+      }
+    },
+  };
+  if (VERTICALS.has(ex.vertical)) {
+    routes.set("POST /v1/exposure", async (raw, req) => {
+      const b = obj(raw);
+      const unknown = Object.keys(b).filter((k) => !["location", "locations", "horizon"].includes(k));
+      if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/exposure takes location or locations, and horizon`);
+      try {
+        const out = await run(b, horizonOf(b, PACK.exposure.horizon || PACK.default_horizon));
+        req.usageTag = `exposure=${out.portfolio ? out.portfolio.locations : 1}`;
+        return wrap(out);
+      } catch (e) {
+        if (e instanceof X.ExposureError) throw new ClientError(400, e.code, e.message, e.details);
+        throw e;
+      }
+    });
+  }
+}
+
 let MONITOR = null;
 if ((PACK.extra_routes || []).includes("supplier")) {
   const S = require("./lib/supplier");
@@ -792,6 +868,13 @@ if ((PACK.extra_routes || []).includes("supplier")) {
     req.usageTag = `supplier=${r.out.supplier.uei}`;
     const out = wrap(r.out);
     if (r.entityId) snapshot(`supplier:${name}`, r.entityId, out);
+    // Batch 5.2: profile and score carry the hazard exposure where the supplier is based. Added after the
+    // snapshot, so a moving hazard reading never makes a new row in the supplier's own history.
+    if (EXPOSURE && (name === "profile" || name === "score")) {
+      const loc = name === "profile" ? r.out.supplier.location
+        : await S.profile({ supplier: r.out.supplier.uei }, deps()).then((p) => p.out.supplier.location).catch(() => null);
+      out.hazard_exposure = await EXPOSURE.forSupplier(loc, PACK.exposure.horizon || PACK.default_horizon);
+    }
     return out;
   };
   for (const name of Object.keys(FIELDS)) routes.set(`POST /v1/supplier/${name}`, run(name));
@@ -999,4 +1082,4 @@ if (require.main === module) {
     .listen(PORT, () => console.log(JSON.stringify({ service: PACK.service_id, version: PACK.version, port: PORT, hub: HUB, listening: true })));
 }
 
-module.exports = { routes, PACK, usageDone, PROBE_PATHS, routeExamples };
+module.exports = { routes, PACK, usageDone, PROBE_PATHS, routeExamples, exposure: () => EXPOSURE };

@@ -12,6 +12,27 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Exposure for locations, portfolios and suppliers: public-sector 0.15.0, supplier 0.6.0 (2026-12-11)
+
+Batch 5.2 of the vertical build-out plan (R2). Owner's choices (2026-12-11, "proceed as recommended"): served by the
+public-sector and supplier packs; state score with county evidence; portfolios of up to 100 locations, optionally
+value-weighted.
+
+- Public-sector 0.15.0: `POST /v1/exposure {location} | {locations}` (`packs/lib/exposure.js`). A location is an address,
+  a point or a region; it is placed by `packs/lib/geocode.js` (US Census Geocoder: state and county; NRCan geolocator
+  and geographical names: province; all free and keyless, cached a day, not stored) and scored with its region's
+  `hazard-exposure` brief. Evidence lists its own county's dated losses first. A portfolio gets a value-weighted score,
+  the most exposed locations and a breakdown by region. Unplaced locations are reported, never fail the call.
+- Supplier 0.6.0: `/v1/supplier/profile` and `/v1/supplier/score` carry `hazard_exposure` for the state on the
+  supplier's USAspending record; it never changes the supplier score or its snapshot history. The bundle borrows the
+  public-sector vertical (`exposure.vertical_from`), inlined by `ops/package-psm.js`.
+- NFIP events store counties as `{fips, claims}`; the county match reads both that and plain FIPS strings.
+- Live geocoder checks (2026-12-11): Bethesda MD to Montgomery County, Houston and Puerto Rico points to their
+  counties, Toronto, Winnipeg and a Kelowna postal code to their provinces. The NRCan geolocator answers HTTP 500 now
+  and then: one retry, then the postal code alone.
+- Cards: public-sector 3,899 bytes (description 2,043 of 2,048 characters), changed, needs re-registration; supplier
+  unchanged (its OpenAPI describes the new block).
+
 ## Hazard and loss by state and province: public-sector 0.14.0 (2026-12-11)
 
 Batch 5.1 of the vertical build-out plan (R2). Owner's choices (2026-12-10): states with county detail plus every
