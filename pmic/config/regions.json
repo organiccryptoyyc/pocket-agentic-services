@@ -74,6 +74,8 @@
     { "code": "YT", "name": "Yukon", "quakes": true }
   ],
   "us_metrics": [
+    { "source_id": "warn", "key": "notices_monthly", "metric_name": "warn_notices", "label": "WARN layoff and closure notices filed in {name}, by notice month", "unit": "count", "polarity": -1, "codes": ["CA", "TX"], "category": "workforce", "params": { "feed": "state_notices" } },
+    { "source_id": "warn", "key": "workers_monthly", "metric_name": "warn_workers", "label": "Workers in WARN layoff and closure notices filed in {name}, by notice month", "unit": "count", "polarity": -1, "codes": ["CA", "TX"], "category": "workforce", "params": { "feed": "state_workers" } },
     { "source_id": "fema", "key": "declarations_monthly", "metric_name": "disaster_declarations", "label": "FEMA disaster declarations naming {name}, monthly", "unit": "count", "polarity": -1, "params": { "feed": "state" } },
     { "source_id": "nfip", "key": "claims_monthly", "metric_name": "flood_insurance_claims", "label": "NFIP flood insurance claims in {name}, by month of loss", "unit": "count", "polarity": -1, "params": { "feed": "claims" } },
     { "source_id": "nfip", "key": "paid_monthly", "metric_name": "flood_insurance_paid_usd", "label": "NFIP building and contents claims paid in {name}, by month of loss (USD; the two newest months are left out until claims close)", "unit": "usd", "polarity": -1, "params": { "feed": "paid" } },

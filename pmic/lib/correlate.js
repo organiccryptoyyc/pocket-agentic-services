@@ -54,6 +54,8 @@ const DOMAINS = {
   federal_award: "federal contract award",
   supplier_risk: "supplier risk score change",
   public_attention: "spike in Wikipedia pageviews",
+  layoff: "WARN layoff or closure notice",
+  labor_enforcement: "wage and hour case or OSHA accident inspection",
 };
 const EVENT_DOMAIN = {
   filing_8k: "material_filing",
@@ -67,6 +69,9 @@ const EVENT_DOMAIN = {
   trial_stopped: "clinical_setback",
   product_recall: "product_recall",
   vehicle_recall: "product_recall",
+  layoff_notice: "layoff",
+  wage_violation: "labor_enforcement",
+  workplace_accident: "labor_enforcement",
 };
 const SEV = { low: 1, medium: 2, high: 3 };
 const RARITY = { rare: 3, uncommon: 2, common: 0 };

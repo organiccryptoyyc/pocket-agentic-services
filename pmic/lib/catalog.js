@@ -109,10 +109,11 @@ function load() {
   if (regions) {
     const add = (country, r, m) => {
       if (m.quakes_only && !r.quakes) return;
+      if (m.codes && !m.codes.includes(r.code)) return; // a source covering some regions only (WARN: CA, TX)
       const entity_id = `${country}-${r.code.toLowerCase()}`;
       series.push({
         series_id: `${m.source_id}:${entity_id}:${m.key}`, source_id: m.source_id, entity_id, metric_name: m.metric_name,
-        label: m.label.replace("{name}", r.name), unit: m.unit, frequency: m.frequency || "monthly", category: "hazards", industry: "hazards",
+        label: m.label.replace("{name}", r.name), unit: m.unit, frequency: m.frequency || "monthly", category: m.category || "hazards", industry: m.category || "hazards",
         polarity: m.polarity, transform: "level", params: { ...m.params, country: country.toUpperCase(), region: r.code, ...(r.fips ? { fips: r.fips } : {}) },
       });
     };
@@ -122,6 +123,22 @@ function load() {
         // The 12 states the macro pack's state-labor brief already reads (us-ca, us-tx, ...) keep their entity.
         if (!entities.some((e) => e.entity_id === id)) entities.push({ entity_id: id, entity_type: "geography", name: r.name, geography: country.toUpperCase(), industry: "hazards" });
         for (const m of metrics) add(country, r, m);
+      }
+    }
+  }
+
+  // Batch 6.1: workforce series per registry company (config/workforce.json): <source>:<entity_id>:<key>.
+  const workforce = readOptional("workforce.json");
+  if (workforce) {
+    for (const [entity_id, co] of Object.entries(workforce.companies)) {
+      const e = entities.find((x) => x.entity_id === entity_id);
+      if (!e) throw new Error(`workforce.json: unknown company '${entity_id}'`);
+      for (const m of workforce.metrics) {
+        series.push({
+          series_id: `${m.source_id}:${entity_id}:${m.key}`, source_id: m.source_id, entity_id, metric_name: m.metric_name,
+          label: m.label.replace("{name}", e.name), unit: m.unit, frequency: "monthly", category: "workforce", industry: e.industry || null,
+          polarity: m.polarity, transform: "level", params: { ...m.params, company: entity_id, warn: co.warn, whd: co.whd, osha: co.osha },
+        });
       }
     }
   }
@@ -147,7 +164,7 @@ function load() {
     s.params = s.params || {};
   }
 
-  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, purged_sources: purged.map((x) => x.source_id) };
+  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, workforce, purged_sources: purged.map((x) => x.source_id) };
 }
 
 module.exports = { load, CONFIG_DIR, ID_RE };

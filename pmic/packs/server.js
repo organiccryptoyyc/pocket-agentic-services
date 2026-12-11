@@ -697,7 +697,9 @@ if (PACK.exposure) {
     point: async (lat, lon) => (await cached(`geo p ${lat} ${lon}`, GEO_TTL, async () => ({ hit: await g.point(lat, lon) }))).value.hit,
   };
   const regionBrief = async (region, horizon) => (await cached(`exposure-brief ${region} ${horizon}`, TTL, () => brief(vdef, { horizon, entity: region }))).value;
-  const regionEvents = async (region, horizon) => (await cached(`exposure-events ${region} ${horizon}`, TTL, async () => (await hub("/v1/events", { entity_id: region, since: sinceFor(horizon), limit: 500 })).events)).value;
+  // Only the vertical's own event types: a state also carries WARN layoff notices (Batch 6.1), which are not hazards.
+  const regionEvents = async (region, horizon) => (await cached(`exposure-events ${region} ${horizon}`, TTL, async () => (await hub("/v1/events", { entity_id: region, since: sinceFor(horizon), limit: 500 })).events
+    .filter((e) => !vdef.event_types || vdef.event_types.includes(e.event_type)))).value;
   const resolveRegion = async (text) => {
     const t = text.trim().toLowerCase();
     if (REGION.test(t)) return !regionIds.length || regionIds.includes(t) ? t : null;
