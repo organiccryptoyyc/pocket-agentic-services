@@ -89,7 +89,13 @@ function makeCtx(db, catalog, source, { now, dataDir, env, fetchImpl }) {
   const failures = new Map();
   const fetchIds = new Map(); // sha -> fetch_log id
   const R = catalog.retention.classes;
-  const watermark = kvGet(db, `events_watermark:${source.source_id}`);
+  // A source whose events gain new kinds (Batch 5.1: per-state events) bumps events_version in sources.json; the
+  // next run then reads the full event window once, as on a first run.
+  const eventsVersion = source.events_version || 1;
+  const versionKey = `events_version:${source.source_id}`;
+  const backfill = (kvGet(db, versionKey) || 1) !== eventsVersion;
+  const watermark = backfill ? null : kvGet(db, `events_watermark:${source.source_id}`);
+  const events = { backfill, versionKey, eventsVersion };
   const ctx = {
     now,
     nowIso,
@@ -99,6 +105,7 @@ function makeCtx(db, catalog, source, { now, dataDir, env, fetchImpl }) {
     failures,
     fetchIds,
     notes: [],
+    events,
     since(s) {
       return new Date(now.getTime() - R[s.retention_class] * DAY).toISOString().slice(0, 10);
     },
@@ -207,7 +214,10 @@ async function runSource(db, catalog, source, series, opts) {
     }
     const srcFail = ctx.failures.get(`__source:${source.source_id}`);
     if (srcFail) raiseAlert(db, { kind: srcFail.kind, source_id: source.source_id, detail: srcFail.message }, nowIso);
-    else if (result.events.length || series.some((s) => !ctx.failures.has(s.series_id))) kvSet(db, `events_watermark:${source.source_id}`, nowIso);
+    else if (result.events.length || series.some((s) => !ctx.failures.has(s.series_id))) {
+      kvSet(db, `events_watermark:${source.source_id}`, nowIso);
+      if (ctx.events.backfill && !ctx.failures.size) kvSet(db, ctx.events.versionKey, ctx.events.eventsVersion);
+    }
   });
 
   return {
