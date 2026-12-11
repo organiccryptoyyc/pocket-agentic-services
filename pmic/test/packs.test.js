@@ -305,8 +305,8 @@ test("company and pharma batch 2: insider dollar values, public attention, clini
 test("public sector bundle: recalls, political money and federal spending", async () => {
   const b = "pmic-public-sector-signals";
   const list = (await call(b, "POST", "/v1/verticals", {})).json;
-  assert.deepEqual(list.verticals.map((v) => v.id), ["product-recalls", "political-money", "federal-spending", "natural-hazards", "cyber-threat", "disease-activity", "wildfire-activity", "climate-anomaly", "travel-demand", "rulemaking", "medicare-providers", "legislation", "environmental-compliance", "nonprofit-finance", "public-procurement"]);
-  for (const v of list.verticals) checkBrief((await call(b, "POST", "/v1/brief", { vertical: v.id })).json, b);
+  assert.deepEqual(list.verticals.map((v) => v.id), ["product-recalls", "political-money", "federal-spending", "natural-hazards", "cyber-threat", "disease-activity", "hazard-exposure", "wildfire-activity", "climate-anomaly", "travel-demand", "rulemaking", "medicare-providers", "legislation", "environmental-compliance", "nonprofit-finance", "public-procurement"]);
+  for (const v of list.verticals) checkBrief((await call(b, "POST", "/v1/brief", { vertical: v.id, ...(v.id === "hazard-exposure" ? { entity_id: "us-tx" } : {}) })).json, b);
   const rec = (await call(b, "POST", "/v1/brief", { vertical: "product-recalls" })).json;
   assert.equal(rec.inputs.length, 6);
   assert.ok(rec.recent_events.length > 0 && rec.recent_events.every((e) => ["product_recall", "vehicle_recall"].includes(e.event_type)));
@@ -316,7 +316,7 @@ test("public sector bundle: recalls, political money and federal spending", asyn
   const o = (await call(b, "POST", "/v1/overview", {})).json;
   assert.equal(o.count, 15);
   const sig = (await call(b, "POST", "/v1/signals", { limit: 200 })).json;
-  assert.ok(sig.signals.every((x) => /^(cpsc|nhtsa|openfda:food|fec|lda|usaspending|fred:MTS|fema|usgs|nws|cisa|nvd|cdc|nifc|noaa|tsa|fedreg|cms|congress|echo|irs990|sam|canadabuys)/.test(x.series_id)), "only public sector series");
+  assert.ok(sig.signals.every((x) => /^(cpsc|nhtsa|openfda:food|fec|lda|usaspending|fred:MTS|fema|usgs|nws|cisa|nvd|cdc|nifc|noaa|tsa|fedreg|cms|congress|echo|irs990|sam|canadabuys|nfip|stormev|eqcanada|eccc|cwfis)/.test(x.series_id)), "only public sector series");
   assert.equal((await call(b, "POST", "/v1/signal", { series_id: "fred:UNRATE" })).json.error.code, "unknown_series");
   assert.equal((await call(b, "POST", "/v1/events", {})).status, 404, "no raw events route");
 });
@@ -651,7 +651,7 @@ test("verified: every brief, overview, events and address answer carries a valid
         assert.equal(x.assessment.native_status, r.json.status);
         assert.equal(x.assessment.score, r.json.score ?? null);
         assert.equal(x.assessment.scale, null, "PMIC scores read against the vertical's labels");
-        if (e) assert.match(x.subject.id, /^company:(sec-cik:\d{10}|pmic:[a-z0-9]+)$/);
+        if (e) assert.match(x.subject.id, /^(company:(sec-cik:\d{10}|pmic:[a-z0-9]+)|jurisdiction:iso-3166-2:(US|CA)-[A-Z]{2})$/);
         else assert.equal(x.subject.id, `topic:pmic-${b.replace(/^pmic-/, "").replace(/-signals$/, "")}:${v.id}`);
         assert.ok(x.evidence.length > 0 || !(r.json.citations || []).length, `${b} ${v.id}: cited sources become evidence`);
       }
@@ -1109,4 +1109,36 @@ test("watch: brief and events targets on the company pack; topic briefs on macro
   const pw = await call("pmic-pharma-signals", "POST", "/v1/watch", { targets: [{ entity_id: "pfe" }, { entity_id: "us-drug-market" }] });
   assert.equal(pw.status, 200, JSON.stringify(pw.json));
   assert.equal((await call("pmic-pharma-signals", "POST", "/v1/watch/delete", { watch_id: pw.json.watch_id, manage_token: pw.json.manage_token })).json.deleted, true);
+});
+
+test("hazard exposure: a state or province brief with dated loss evidence, its evidence packet and a watch", async () => {
+  const tx = await call("pmic-public-sector-signals", "POST", "/v1/brief", { vertical: "hazard-exposure", entity_id: "us-tx" });
+  assert.equal(tx.status, 200, JSON.stringify(tx.json));
+  assert.equal(tx.json.status, "ok");
+  assert.ok(typeof tx.json.score === "number" && ["calm", "normal", "elevated"].includes(tx.json.label));
+  const ids = tx.json.inputs.map((d) => d.series_id);
+  assert.ok(ids.some((id) => id.startsWith("nfip:us-tx:")) && ids.some((id) => id.startsWith("stormev:us-tx:")), JSON.stringify(ids));
+  assert.ok(ids.every((id) => !id.includes("eqcanada") && !id.includes("cwfis")), "no Canadian series in a US brief");
+  const kinds = new Set(tx.json.recent_events.map((e) => e.event_type));
+  assert.ok(kinds.has("flood_insurance_losses") && kinds.has("disaster_declaration"), [...kinds].join(","));
+
+  // By name, through the registry; and a Canadian province reads its own sources.
+  const byName = await call("pmic-public-sector-signals", "POST", "/v1/brief", { vertical: "hazard-exposure", entity_id: "Texas" });
+  assert.equal(byName.json.entity_resolution && byName.json.entity_resolution.entity_id, "us-tx");
+  const bc = await call("pmic-public-sector-signals", "POST", "/v1/brief", { vertical: "hazard-exposure", entity_id: "ca-bc" });
+  assert.equal(bc.status, 200, JSON.stringify(bc.json));
+  assert.ok(bc.json.recent_events.some((e) => e.event_type === "weather_warning"));
+
+  // Topic briefs still need no entity; an unknown region is a 400 that lists the valid ones.
+  assert.equal((await call("pmic-public-sector-signals", "POST", "/v1/brief", { vertical: "natural-hazards" })).status, 200);
+  const bad = await call("pmic-public-sector-signals", "POST", "/v1/brief", { vertical: "hazard-exposure", entity_id: "us-zz" });
+  assert.equal(bad.status, 400);
+
+  const pk = await call("pmic-public-sector-signals", "POST", "/v1/evidence-packet", { entity_id: "us-tx" });
+  assert.equal(pk.status, 200, JSON.stringify(pk.json));
+  assert.ok(pk.json.items_total > 0 && pk.json.coverage.some((c) => c.source_id === "nfip"));
+
+  const w = await call("pmic-public-sector-signals", "POST", "/v1/watch", { targets: [{ vertical: "hazard-exposure", entity_id: "us-fl" }] });
+  assert.equal(w.status, 200, JSON.stringify(w.json));
+  assert.equal((await call("pmic-public-sector-signals", "POST", "/v1/watch/delete", { watch_id: w.json.watch_id, manage_token: w.json.manage_token })).json.deleted, true);
 });

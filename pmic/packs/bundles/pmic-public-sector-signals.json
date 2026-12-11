@@ -2,10 +2,12 @@
   "_comment": "Public sector verticals: product safety recalls, political money and federal spending, from free US government APIs (CPSC, NHTSA, FDA, FEC, Senate LDA, USAspending, Treasury). Batch 2's one new service.",
   "service_id": "pmic-public-sector-signals",
   "display_name": "PMIC Public Sector Signals",
-  "version": "0.13.0",
+  "version": "0.14.0",
+  "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi", "ca-ab", "ca-bc", "ca-mb", "ca-nb", "ca-nl", "ca-ns", "ca-nt", "ca-nu", "ca-on", "ca-pe", "ca-qc", "ca-sk", "ca-yt"],
+  "selftest_entities": ["us-tx", "us-fl", "us-ca"],
   "evidence_packet": {
     "_comment": "POST /v1/evidence-packet (0.6.0): dated public laws, significant federal rules, product and vehicle recalls, disaster declarations and earthquakes, exploited vulnerabilities, and large federal contract and grant awards (USAspending, SAM.gov) and Government of Canada contract awards (CanadaBuys, 0.11.0), each from its official source.",
-    "entities": ["us-congress", "us-federal", "us-consumer-products", "us-vehicles", "us-hazards", "us-cyber", "us-procurement", "ca-procurement"],
+    "entities": ["us-congress", "us-federal", "us-consumer-products", "us-vehicles", "us-hazards", "us-cyber", "us-procurement", "ca-procurement", "us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi", "ca-ab", "ca-bc", "ca-mb", "ca-nb", "ca-nl", "ca-ns", "ca-nt", "ca-nu", "ca-on", "ca-pe", "ca-qc", "ca-sk", "ca-yt"],
     "sources": [
       {"source_id": "congress", "entities": ["us-congress"]},
       {"source_id": "fedreg", "entities": ["us-federal"]},
@@ -16,7 +18,15 @@
       {"source_id": "cisa", "entities": ["us-cyber"]},
       {"source_id": "usaspending", "entities": ["us-procurement"]},
       {"source_id": "sam", "entities": ["us-procurement"]},
-      {"source_id": "canadabuys", "entities": ["ca-procurement"]}
+      {"source_id": "canadabuys", "entities": ["ca-procurement"]},
+      {"source_id": "fema", "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi"]},
+      {"source_id": "nfip", "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi"]},
+      {"source_id": "stormev", "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi"]},
+      {"source_id": "usgs", "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi"]},
+      {"source_id": "nifc", "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi"]},
+      {"source_id": "eqcanada", "entities": ["ca-ab", "ca-bc", "ca-mb", "ca-nb", "ca-nl", "ca-ns", "ca-nt", "ca-nu", "ca-on", "ca-pe", "ca-qc", "ca-sk", "ca-yt"]},
+      {"source_id": "eccc", "entities": ["ca-ab", "ca-bc", "ca-mb", "ca-nb", "ca-nl", "ca-ns", "ca-nt", "ca-nu", "ca-on", "ca-pe", "ca-qc", "ca-sk", "ca-yt"]},
+      {"source_id": "cwfis", "entities": ["ca-ab", "ca-bc", "ca-mb", "ca-nb", "ca-nl", "ca-ns", "ca-nt", "ca-nu", "ca-on", "ca-pe", "ca-qc", "ca-sk", "ca-yt"]}
     ]
   },
   "category": "government",
@@ -46,7 +56,12 @@
     {"source_id": "echo"},
     {"source_id": "irs990"},
     {"source_id": "sam"},
-    {"source_id": "canadabuys"}
+    {"source_id": "canadabuys"},
+    {"source_id": "nfip"},
+    {"source_id": "stormev"},
+    {"source_id": "eqcanada"},
+    {"source_id": "eccc"},
+    {"source_id": "cwfis"}
   ],
   "verticals": [
     {
@@ -146,6 +161,31 @@
       "labels": {"high": "low activity", "mid": "moderate", "low": "high activity"},
       "trend_words": {"up": "easing", "down": "rising"},
       "members": [{"series_id": "cdc:ed_covid_weekly"}, {"series_id": "cdc:ed_flu_weekly"}, {"series_id": "cdc:ed_rsv_weekly"}]
+    },
+    {
+      "id": "hazard-exposure",
+      "title": "Hazard and loss exposure by state or province",
+      "question": "Are disasters, floods, storms, wildfires and earthquakes hitting this state or province harder than usual?",
+      "kind": "entity_composite",
+      "note": "For one US state or territory (us-tx) or Canadian province or territory (ca-bc). Higher score means calmer than usual: each input is compared with its own trailing history. US inputs: FEMA disaster declarations, NFIP flood insurance claims and payouts by month of loss, NOAA Storm Events (count, property and crop damage, deaths and injuries; NCEI publishes about three months behind), NIFC wildfire incidents and acres, and USGS earthquakes of magnitude 3+ where they occur. Canadian inputs: Earthquakes Canada (magnitude 3+), Environment Canada weather warnings and CWFIS active wildfires (daily snapshots that build history from the first run); Canada has no public insured-loss feed. recent_events lists the dated hazard and loss evidence: declarations with their counties, same-day NFIP claim clusters, storm episodes with $1M+ damage or a death, fires of 10,000+ acres or hectares, quakes of 4.5+ and orange or red warnings, with county FIPS where the source gives it.",
+      "labels": {"high": "calm", "mid": "normal", "low": "elevated"},
+      "trend_words": {"up": "calming", "down": "intensifying"},
+      "include_events": true,
+      "metrics": [
+        {"series": "fema:{ENTITY}:declarations_monthly", "weight": 2},
+        {"series": "nfip:{ENTITY}:claims_monthly", "weight": 2},
+        {"series": "nfip:{ENTITY}:paid_monthly"},
+        {"series": "stormev:{ENTITY}:damage_monthly", "weight": 2},
+        {"series": "stormev:{ENTITY}:events_monthly"},
+        {"series": "stormev:{ENTITY}:casualties_monthly"},
+        {"series": "nifc:{ENTITY}:acres_monthly"},
+        {"series": "nifc:{ENTITY}:incidents_monthly"},
+        {"series": "usgs:{ENTITY}:quakes_m3_monthly"},
+        {"series": "eqcanada:{ENTITY}:quakes_m3_monthly", "weight": 2},
+        {"series": "eccc:{ENTITY}:warning_zones_active", "weight": 2},
+        {"series": "cwfis:{ENTITY}:hectares_active", "weight": 2},
+        {"series": "cwfis:{ENTITY}:fires_active"}
+      ]
     },
     {
       "id": "wildfire-activity",

@@ -53,6 +53,7 @@ const AUTHORITY = {
   noaa: "government", tsa: "government", imf: "aggregator", fedreg: "government", cms: "government", secftd: "regulator",
   releases: "statistical_agency", polymarket: "market_venue", oecd: "aggregator", fdawl: "regulator", congress: "legislature",
   echo: "regulator", irs990: "statistical_agency", sec13f: "regulator", chainrpc: "onchain_record", cftc: "regulator",
+  nfip: "government", stormev: "government", eqcanada: "government", eccc: "government", cwfis: "government",
 };
 // Sources whose event date is the day the record was published (a filing, a rule, a warning letter, a bill, a
 // release); for the others (a recall's start, a disaster declaration) the date is when it happened, not when it
@@ -68,6 +69,11 @@ const rights = (tier) => (tier === 1 || tier === 2 ? "permitted_for_derived_outp
 
 function companySubject(entity, cik) {
   const e = entity || {};
+  // A US state or territory or Canadian province or territory (us-tx, ca-bc): ISO 3166-2 (US-TX, CA-BC).
+  if (e.entity_type === "geography" && /^[a-z]{2}-[a-z]{2}$/.test(String(e.entity_id))) {
+    const iso = String(e.entity_id).toUpperCase();
+    return { kind: "jurisdiction", id: C.id("jurisdiction", "iso-3166-2", iso), name: e.name || null, identifiers: { pmic_entity_id: e.entity_id, iso_3166_2: iso } };
+  }
   return {
     kind: "company",
     id: cik ? C.id("company", "sec-cik", String(cik).padStart(10, "0")) : C.id("company", "pmic", e.entity_id),

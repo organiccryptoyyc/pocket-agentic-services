@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Public Sector Signals",
-    "version": "0.13.0",
+    "version": "0.14.0",
     "description": "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS) and nonprofit finances (IRS Form 990). Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input."
   },
   "servers": [
@@ -69,6 +69,7 @@
                       "natural-hazards",
                       "cyber-threat",
                       "disease-activity",
+                      "hazard-exposure",
                       "wildfire-activity",
                       "climate-anomaly",
                       "travel-demand",
@@ -79,6 +80,10 @@
                       "nonprofit-finance",
                       "public-procurement"
                     ]
+                  },
+                  "entity_id": {
+                    "type": "string",
+                    "description": "a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched."
                   },
                   "horizon": {
                     "type": "string",
@@ -131,6 +136,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "entity_id": {
+                    "type": "string",
+                    "description": "a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched."
+                  },
                   "horizon": {
                     "type": "string",
                     "enum": [
@@ -205,7 +214,12 @@
                       "echo",
                       "irs990",
                       "sam",
-                      "canadabuys"
+                      "canadabuys",
+                      "nfip",
+                      "stormev",
+                      "eqcanada",
+                      "eccc",
+                      "cwfis"
                     ]
                   },
                   "horizon": {
@@ -463,7 +477,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "description": "One of us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
+                    "description": "A topic (us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement), or a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched."
                   },
                   "from": {
                     "type": "string",
@@ -541,7 +555,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "description": "One of us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered. Or any company the registry knows (LEI, CIK, ticker or name): its federal awards."
+                    "description": "A topic (us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement), or a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched. Or any company the registry knows (LEI, CIK, ticker or name): its federal awards."
                   },
                   "since": {
                     "type": "string",
@@ -617,6 +631,7 @@
                             "natural-hazards",
                             "cyber-threat",
                             "disease-activity",
+                            "hazard-exposure",
                             "wildfire-activity",
                             "climate-anomaly",
                             "travel-demand",
@@ -787,6 +802,7 @@
                             "natural-hazards",
                             "cyber-threat",
                             "disease-activity",
+                            "hazard-exposure",
                             "wildfire-activity",
                             "climate-anomaly",
                             "travel-demand",

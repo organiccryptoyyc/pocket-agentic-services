@@ -12,6 +12,37 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Hazard and loss by state and province: public-sector 0.14.0 (2026-12-11)
+
+Batch 5.1 of the vertical build-out plan (R2). Owner's choices (2026-12-10): states with county detail plus every
+Canadian province and territory; served by the public-sector pack; NOAA Storm Events for dated losses.
+
+- `config/regions.json`: 56 US states and territories and 13 Canadian provinces and territories, expanded by
+  `lib/catalog.js` into region entities (`us-tx`, `ca-bc`; the 12 states the macro pack already reads keep their
+  entity) and 517 hazard series. Earthquake series only where quakes happen (20 states, 10 provinces).
+- New sources, all free and keyless: `nfip` (OpenFEMA NFIP Redacted Claims v3: claims and paid amounts by state and
+  month of loss; the two newest paid months are left out until claims close), `stormev` (NOAA NCEI Storm Events, one
+  gzipped CSV per year read weekly: events, property and crop damage, deaths and injuries; months after NCEI's newest
+  are left out, not zeroed), `eqcanada` (Earthquakes Canada, magnitude 3+ by province), `eccc` (Environment Canada
+  warnings, daily snapshot of zones under a warning) and `cwfis` (CWFIS active fires and hectares, daily snapshot).
+- Existing sources gain state detail: `fema` (declarations per state, an event per state with its county FIPS),
+  `usgs` (magnitude 3+ per state from the place name; 4.5+ is an event), `nifc` (incidents and acres grouped by
+  state; fires of 10,000+ acres are events with county FIPS).
+- Dated loss events on each region: NFIP same-day clusters of 10+ claims (counties and FEMA's flood event name), storm
+  episodes with $1M+ damage or a death, large fires, quakes, orange or red Canadian warnings. County FIPS ride on the
+  events for Batch 5.2's location-to-entity link.
+- Public-sector 0.14.0: brief `hazard-exposure` (`entity_composite`; `{vertical, entity_id}` with us-tx, ca-bc or a
+  name such as Texas), `recent_events` as its evidence; regions in `/v1/evidence-packet`, `/v1/changes` and
+  `/v1/watch`. Packs: a metric may carry its own series template (`{ENTITY}`); a region's `verified` subject is a
+  jurisdiction (`jurisdiction:iso-3166-2:US-TX`). Card 3,748 bytes; needs re-registration.
+- Skipped: the Canadian Disaster Database (open, but its last entry is from 2022) and insured-loss data for Canada
+  (no public feed). CWFIS answered 502 on 2026-12-10; its adapter follows the layer's published fields and is
+  unverified live until the service is back.
+- Live run on a scratch database (2026-12-11): every source but CWFIS parsed real data; 189 NFIP clusters, 396 storm
+  episodes (through 2026-08), 338 state declarations, 138 large fires, 238 state quakes and 45 Canadian quakes in the
+  event window.
+- Deploy order: hub (new catalog), then the Pi (`git pull`, rebuild), then `pmic-public-sector-signals`.
+
 ## Watches and webhooks: company 0.17.0, pharma 0.14.0, public-sector 0.13.0, crypto 0.10.0, macro 0.13.0 (2026-12-10)
 
 Batch 4.2 of the vertical build-out plan (R18).
