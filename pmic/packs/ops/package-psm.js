@@ -101,7 +101,13 @@ for (const b of chosen) {
   for (const f of ["server.js", "package.json", "Dockerfile"]) fs.copyFileSync(path.join(ROOT, f), path.join(dir, "backend", f));
   fs.cpSync(path.join(ROOT, "lib"), path.join(dir, "backend", "lib"), { recursive: true });
   fs.cpSync(path.join(ROOT, "config"), path.join(dir, "backend", "config"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "backend", "bundle.json"), JSON.stringify(b, null, 2) + "\n");
+  // Batch 5.2: a pack that borrows another bundle's vertical (exposure.vertical_from) ships it inlined.
+  const ex = b.exposure && b.exposure.vertical_from ? b.exposure : null;
+  const from = ex ? bundles.find((x) => x.service_id === ex.vertical_from) : null;
+  const vdef = from ? from.verticals.find((v) => v.id === ex.vertical) : null;
+  if (ex && !vdef) throw new Error(`${b.service_id}: exposure.vertical '${ex.vertical}' not found in ${ex.vertical_from}`);
+  const shipped = ex ? { ...b, exposure: { ...b.exposure, vertical_def: vdef } } : b;
+  fs.writeFileSync(path.join(dir, "backend", "bundle.json"), JSON.stringify(shipped, null, 2) + "\n");
   fs.writeFileSync(path.join(dir, "deploy", "docker-compose.yaml"), compose(deployId, b));
   fs.copyFileSync(path.join(ROOT, "ops", b.service_id, "card.json"), path.join(dir, "card.json"));
   fs.writeFileSync(path.join(dir, "service.json"), JSON.stringify({ service_id: b.service_id, name: b.display_name, compute_units_per_relay: 100000, card: "card.json", networks: {} }, null, 2) + "\n");

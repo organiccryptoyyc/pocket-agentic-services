@@ -142,3 +142,21 @@ test("events_version: a source whose events changed reads the full event window 
   const t2 = db2.prepare("SELECT event_time t FROM events WHERE source_id = 'fema'").all().map((r) => r.t.slice(0, 10));
   assert.ok(t2.every((t) => t >= recent), "a current version reads only the overlap");
 });
+
+test("geocode: what reads as Canadian, postal letters, and a region named in the text", () => {
+  const G = require("../packs/lib/geocode");
+  for (const t of ["1600 Harvey Ave, Kelowna, BC V1Y 6H2", "V1Y 6H2", "100 Queen St W, Toronto, ON", "Calgary, Alberta", "Ottawa, Canada"]) assert.ok(G.looksCanadian(t), t);
+  for (const t of ["901 Bagby St, Houston, TX 77002", "1 Infinite Loop, Cupertino, CA 95014", "nowhere special xyz"]) assert.ok(!G.looksCanadian(t), t);
+  assert.equal(G.provinceOfPostal("T2P 1J9"), "ab");
+  assert.equal(G.provinceOfPostal("X0A 0H0"), null, "X is NT or NU: not guessed");
+  assert.equal(G.provinceOfTitle("500 Main Street, Winnipeg, Manitoba"), "mb");
+  assert.equal(G.provinceOfTitle("Main Street, Some Town, Nova Scotia"), "ns");
+  const r = (t, c) => (G.fromText(t, c) || {}).region;
+  assert.equal(r("1 Infinite Loop, Cupertino, CA 95014"), "us-ca");
+  assert.equal(r("Washington, DC"), "us-dc");
+  assert.equal(r("Main St, Portland, OR"), "us-or");
+  assert.equal(r("Some Rd, West Virginia"), "us-wv", "the longest state name wins");
+  assert.equal(r("Calgary, Alberta"), "ca-ab");
+  assert.equal(r("Calgary, Alberta", "us"), undefined, "country us never reads a province");
+  assert.equal(r("nowhere special xyz"), undefined);
+});

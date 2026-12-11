@@ -88,6 +88,27 @@ Watches live in one JSON file on a named volume (`/var/lib/pmic-watch`, `WATCH_D
 Code: `lib/watch.js` (it reuses the supplier monitor's webhook code). The supplier pack keeps `/v1/supplier/monitor`.
 Pharma gains `POST /v1/changes` (openFDA, ClinicalTrials.gov and FDA warning-letter data and events) for this.
 
+## Hazard exposure for locations, portfolios and suppliers (Batch 5.2)
+
+`POST /v1/exposure` on `pmic-public-sector-signals` takes `{location}` or `{locations: [...]}` (up to 100) and an
+optional `horizon`. A location is exactly one of `{address, country?}`, `{lat, lon}` or `{region}` (us-tx, ca-bc, or a
+state or province name), with an optional `id` and `value` (for every location or none).
+
+- **Placing it** (`packs/lib/geocode.js`, no key): US addresses and points go to the US Census Geocoder (state and
+  county FIPS); Canadian addresses and postal codes to the Natural Resources Canada geolocator, Canadian points to NRCan
+  geographical names (province). With no street match, a state or province named in the address still places it
+  (`precision: region`). Geocodes are cached a day in memory and not stored.
+- **Scoring it** (`packs/lib/exposure.js`): the location takes its region's `hazard-exposure` brief (score, label,
+  trend, drivers, risk flags). Evidence: the region's dated loss events in the horizon, its own county's first
+  (`county_events`), then the rest of the region's, highest severity first.
+- **A portfolio** adds `portfolio`: the value-weighted mean score (equal weights without values), `most_exposed`
+  (lowest scores first), and `by_region` with each region's share of value. A location that cannot be placed is
+  `unresolved` (or `unavailable` when a geocoder is down) and is left out of the score, never failing the call.
+- **Suppliers**: `/v1/supplier/profile` and `/v1/supplier/score` on `pmic-supplier-signals` carry `hazard_exposure`,
+  the same brief for the state on the supplier's USAspending record. It never changes the supplier score and is added
+  after the snapshot, so it never makes a new history row. The supplier bundle borrows the vertical
+  (`exposure.vertical_from`); `ops/package-psm.js` ships it inlined.
+
 ## How a brief is scored (`pmic-vertical/1.0`)
 
 1. **Inputs.** Each input is a hub series with its own 0-100 composite (see `pmic/docs/SCORING.md`).

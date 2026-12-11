@@ -19,6 +19,45 @@ const BUNDLES = ["pmic-macro-signals", "pmic-company-signals", "pmic-pharma-sign
 const PORTS = Object.fromEntries(BUNDLES.map((b, i) => [b, HUB_PORT + 400 + i]));
 const procs = [];
 let HUB_DIR = null;
+const GEO_PORT = HUB_PORT + 450;
+let geoServer = null;
+const geoCalls = [];
+
+// Batch 5.2: the US Census and NRCan geocoders, stubbed. Houston and Harris County (48201, the stub hazard data's
+// Texas county), a Florida point, Kelowna BC, a geocoder failure and a miss.
+function geoStub(req, res) {
+  const u = new URL(req.url, "http://x");
+  geoCalls.push(u.pathname + u.search);
+  const send = (code, body) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
+  const TX = { States: [{ STUSAB: "TX", NAME: "Texas" }], Counties: [{ GEOID: "48201", NAME: "Harris County" }] };
+  const FL = { States: [{ STUSAB: "FL", NAME: "Florida" }], Counties: [{ GEOID: "12086", NAME: "Miami-Dade County" }] };
+  if (u.pathname === "/census/geographies/onelineaddress") {
+    const a = u.searchParams.get("address");
+    if (/houston/i.test(a)) return send(200, { result: { addressMatches: [{ matchedAddress: "901 BAGBY ST, HOUSTON, TX, 77002", coordinates: { x: -95.369, y: 29.758 }, geographies: TX }] } });
+    if (/geocoder down/i.test(a)) return send(503, {});
+    return send(200, { result: { addressMatches: [] } });
+  }
+  if (u.pathname === "/census/geographies/coordinates") {
+    const lat = Number(u.searchParams.get("y"));
+    return send(200, { result: { geographies: lat > 28.5 && lat < 31 ? TX : lat > 25 && lat < 26.5 ? FL : {} } });
+  }
+  if (u.pathname === "/nrcan/locate") {
+    const q = u.searchParams.get("q");
+    return send(200, /kelowna/i.test(q) ? [{ title: "Harvey Avenue, Kelowna, British Columbia", geometry: { type: "Point", coordinates: [-119.47, 49.882] } }] : []);
+  }
+  if (u.pathname === "/nrcan/geonames.json") {
+    const lat = Number(u.searchParams.get("lat"));
+    return send(200, { items: lat > 48 && lat < 60 ? [{ name: "Kelowna", links: { province: { href: "https://geogratis.gc.ca/services/geoname/en/codes/province/59" } } }] : [] });
+  }
+  return send(404, {});
+}
+
+const GEO_ENV = {
+  CENSUS_GEOCODER_URL: `http://127.0.0.1:${GEO_PORT}/census`,
+  NRCAN_GEOLOCATOR_URL: `http://127.0.0.1:${GEO_PORT}/nrcan/locate`,
+  NRCAN_GEONAMES_URL: `http://127.0.0.1:${GEO_PORT}/nrcan/geonames.json`,
+  GEOCODER_RETRY_MS: "0",
+};
 
 function start(script, cwd, env, marker) {
   return new Promise((resolve, reject) => {
@@ -39,13 +78,15 @@ before(async () => {
   const now = new Date("2026-10-04T06:00:00Z");
   await collectOnce(db, catalog, { now, dataDir: dir, env: { BEA_API_KEY: "k", PMIC_SEC_USER_AGENT: "t t@example.com", PMIC_NVD_GAP_MS: "0", CONGRESS_API_KEY: "k", SAM_API_KEY: "k", SAM_DAILY_CALLS: "1000" }, fetchImpl: makeFetch(catalog, { now, blsMirrorsFred: true }) });
   db.close();
+  geoServer = require("node:http").createServer(geoStub);
+  await new Promise((ok) => geoServer.listen(GEO_PORT, "127.0.0.1", ok));
   await start("server.js", path.join(__dirname, ".."), { PORT: String(HUB_PORT), PMIC_DATA_DIR: dir, PMIC_API_TOKEN: "hub-token", PMIC_INGEST_TOKEN: "" }, '"listening":true');
   for (const b of BUNDLES) {
-    await start("server.js", path.join(__dirname, "..", "packs"), { PORT: String(PORTS[b]), PACK_FILE: `bundles/${b}.json`, PMIC_HUB_URL: `http://127.0.0.1:${HUB_PORT}`, PMIC_API_TOKEN: "hub-token" }, '"listening":true');
+    await start("server.js", path.join(__dirname, "..", "packs"), { PORT: String(PORTS[b]), PACK_FILE: `bundles/${b}.json`, PMIC_HUB_URL: `http://127.0.0.1:${HUB_PORT}`, PMIC_API_TOKEN: "hub-token", ...GEO_ENV }, '"listening":true');
   }
 });
 
-after(() => { for (const p of procs) p.kill(); });
+after(() => { for (const p of procs) p.kill(); if (geoServer) geoServer.close(); });
 
 async function call(bundle, method, route, body) {
   const res = await fetch(`http://127.0.0.1:${PORTS[bundle]}${route}`, { method, headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -1141,4 +1182,91 @@ test("hazard exposure: a state or province brief with dated loss evidence, its e
   const w = await call("pmic-public-sector-signals", "POST", "/v1/watch", { targets: [{ vertical: "hazard-exposure", entity_id: "us-fl" }] });
   assert.equal(w.status, 200, JSON.stringify(w.json));
   assert.equal((await call("pmic-public-sector-signals", "POST", "/v1/watch/delete", { watch_id: w.json.watch_id, manage_token: w.json.manage_token })).json.deleted, true);
+});
+
+test("exposure: one location or a portfolio, placed by address, point or region, with its county's losses first", async () => {
+  const P = "pmic-public-sector-signals";
+  // One address: Houston geocodes to Harris County, Texas; the county's own dated losses lead the evidence.
+  const one = await call(P, "POST", "/v1/exposure", { location: { address: "901 Bagby St, Houston, TX 77002" } });
+  assert.equal(one.status, 200, JSON.stringify(one.json));
+  const l = one.json.location;
+  assert.equal(l.status, "ok", JSON.stringify(l));
+  assert.deepEqual([l.resolved.region, l.resolved.county_fips, l.resolved.county_name, l.resolved.precision, l.resolved.method], ["us-tx", "48201", "Harris County", "county", "census_address"]);
+  const tx = await call(P, "POST", "/v1/brief", { vertical: "hazard-exposure", entity_id: "us-tx" });
+  assert.equal(l.score, tx.json.score, "a location reads its state's brief");
+  assert.ok(l.evidence.county_event_count > 0 && l.evidence.county_events.length > 0, JSON.stringify(l.evidence));
+  assert.ok(l.evidence.county_events.every((e) => e.event_time && e.source_url), "dated and cited");
+  assert.ok(one.json.scale && one.json.sources.geocoding);
+
+  // A portfolio: address, points in Texas and Florida, a Canadian address, a region by name, a miss and an outage.
+  const pf = await call(P, "POST", "/v1/exposure", { locations: [
+    { id: "hq", address: "901 Bagby St, Houston, TX 77002", value: 500 },
+    { id: "plant", lat: 29.7, lon: -95.4, value: 300 },
+    { id: "miami", lat: 25.77, lon: -80.19, value: 100 },
+    { id: "kelowna", address: "1600 Harvey Ave, Kelowna, BC V1Y 6H2", value: 50 },
+    { id: "la", region: "California", value: 50 },
+    { id: "nowhere", address: "nowhere special xyz", value: 10 },
+    { id: "down", address: "1 Geocoder Down Rd", value: 10 },
+  ] });
+  assert.equal(pf.status, 200, JSON.stringify(pf.json));
+  const by = Object.fromEntries(pf.json.locations.map((x) => [x.id, x]));
+  assert.equal(by.plant.resolved.county_fips, "48201");
+  assert.equal(by.miami.resolved.region, "us-fl");
+  assert.deepEqual([by.kelowna.resolved.region, by.kelowna.resolved.method], ["ca-bc", "nrcan_address"]);
+  assert.deepEqual([by.la.resolved.region, by.la.resolved.precision], ["us-ca", "region"]);
+  assert.equal(by.nowhere.status, "unresolved");
+  assert.equal(by.down.status, "unresolved", "a Census outage with no state named reads as unresolved, never a 500");
+  const p = pf.json.portfolio;
+  assert.equal(p.weighting, "value");
+  assert.equal(p.locations, 7);
+  assert.equal(p.scored + p.not_scored, 7);
+  const ok = pf.json.locations.filter((x) => x.status === "ok");
+  const expect = Math.round(ok.reduce((a, x) => a + x.score * x.value, 0) / ok.reduce((a, x) => a + x.value, 0));
+  assert.equal(p.score, expect, "value-weighted mean of the scored locations");
+  assert.ok(["calm", "normal", "elevated"].includes(p.label));
+  assert.ok(p.most_exposed.length && p.most_exposed.every((x, i, a) => !i || a[i - 1].score <= x.score), "most exposed first");
+  assert.ok(p.by_region.some((r) => r.region === "us-tx" && r.locations === 2));
+  // Two Texas locations share one brief: the hub was asked once for its events.
+
+  // Equal weights without values; bad input is a 400 that names the field.
+  const eq = await call(P, "POST", "/v1/exposure", { locations: [{ region: "us-tx" }, { region: "ca-bc" }] });
+  assert.equal(eq.json.portfolio.weighting, "equal");
+  for (const [body, re] of [
+    [{}, /location/],
+    [{ locations: [] }, /non-empty/],
+    [{ locations: [{ region: "us-tx", value: 1 }, { region: "us-fl" }] }, /every location or for none/],
+    [{ location: { address: "x", lat: 1, lon: 2 } }, /exactly one/],
+    [{ location: { lat: 95, lon: 0 } }, /lat/],
+    [{ location: { region: "us-tx", zip: "1" } }, /unknown field/],
+    [{ locations: Array.from({ length: 101 }, () => ({ region: "us-tx" })) }, /at most 100/],
+    [{ location: { region: "us-tx" }, entity_id: "x" }, /unknown field/],
+  ]) {
+    const r = await call(P, "POST", "/v1/exposure", body);
+    assert.equal(r.status, 400, JSON.stringify(body));
+    assert.match(r.json.error.message, re);
+  }
+  const unknownRegion = await call(P, "POST", "/v1/exposure", { location: { region: "us-zz" } });
+  assert.equal(unknownRegion.json.location.status, "unresolved");
+  assert.ok(geoCalls.some((c) => c.startsWith("/census/geographies/coordinates")) && geoCalls.some((c) => c.startsWith("/nrcan/locate")));
+});
+
+test("exposure: the supplier pack's hazard block reads the public-sector brief for the supplier's state", async () => {
+  process.env.PACK_FILE = path.join(__dirname, "..", "packs", "bundles", "pmic-supplier-signals.json");
+  process.env.PMIC_HUB_URL = `http://127.0.0.1:${HUB_PORT}`;
+  process.env.PMIC_API_TOKEN = "hub-token";
+  process.env.PMIC_SNAPSHOTS = "0";
+  process.env.CSL_PRELOAD = "0";
+  delete require.cache[require.resolve("../packs/server")];
+  const srv = require("../packs/server");
+  for (const k of ["PACK_FILE", "PMIC_HUB_URL", "PMIC_API_TOKEN"]) delete process.env[k];
+  const X = srv.exposure();
+  assert.ok(X, "the supplier bundle borrows the hazard vertical");
+  const tx = await X.forSupplier({ city: "HOUSTON", state: "TX", zip5: "77002", country: "USA" }, "365d");
+  assert.equal(tx.status, "ok", JSON.stringify(tx));
+  assert.equal(tx.region, "us-tx");
+  const brief = await call("pmic-public-sector-signals", "POST", "/v1/brief", { vertical: "hazard-exposure", entity_id: "us-tx" });
+  assert.equal(tx.score, brief.json.score);
+  assert.ok(tx.region_event_count > 0 && /does not change the supplier score/.test(tx.note));
+  assert.equal((await X.forSupplier({ state: null, country: "GBR" }, "365d")).status, "not_covered");
+  assert.equal((await X.forSupplier(null, "365d")).status, "not_covered");
 });
