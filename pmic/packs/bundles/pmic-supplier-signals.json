@@ -2,7 +2,7 @@
   "_comment": "Supplier Intelligence (Batch 3.1, plan R1; Batch 3.2 added compliance and financial-risk). No verticals: the pack sells POST /v1/supplier/profile, /contracts and /relationships (lib/supplier.js) and /compliance and /financial-risk (lib/supplier-risk.js), answered live from public sources with the hub registry for identifiers. Batch 3.3 added /score and Batch 3.4 the supplier monitor (/monitor and its status, refresh, feed, renew and delete routes; lib/supplier-monitor.js). Answers about a company the registry knows are recorded in the hub's snapshot history.",
   "service_id": "pmic-supplier-signals",
   "display_name": "PMIC Supplier Intelligence",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "category": "business",
   "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them.",
   "default_horizon": "365d",

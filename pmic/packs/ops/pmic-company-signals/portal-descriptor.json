@@ -1,7 +1,7 @@
 {
   "serviceId": "pmic-company-signals",
   "displayName": "PMIC Company Fundamentals and Filing Risk",
-  "description": "Scored company briefs from SEC EDGAR for 26 large US companies (Apple, Microsoft, Nvidia, Amazon, Walmart, JPMorgan, Bank of America, Exxon, Pfizer, Lilly, J&J, UnitedHealth, Netflix, Disney, and the federal contractors Lockheed Martin, RTX, General Dynamics, Boeing, Northrop Grumman, Huntington Ingalls, McKesson, Cencora, Humana, Booz Allen Hamilton, SAIC and CACI): fundamentals, filing risk (8-K items, 13D, Form 4), insider activity, balance sheet strength, a peer ranking, earnings quality, shareholder returns (buybacks and dividends), interest coverage, the investment cycle (capex), settlement fails (SEC fails-to-deliver) and institutional ownership (13F). Every input carries its SEC citation. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.",
+  "description": "Scored company briefs from SEC EDGAR for 26 large US companies (Apple, Microsoft, Nvidia, Amazon, Walmart, JPMorgan, Bank of America, Exxon, Pfizer, Lilly, J&J, UnitedHealth, Netflix, Disney, and the federal contractors Lockheed Martin, RTX, General Dynamics, Boeing, Northrop Grumman, Huntington Ingalls, McKesson, Cencora, Humana, Booz Allen Hamilton, SAIC and CACI): fundamentals, filing risk (8-K items, 13D, Form 4), insider activity, balance sheet strength, a peer ranking, earnings quality, shareholder returns (buybacks and dividends), interest coverage, the investment cycle (capex), settlement fails (SEC fails-to-deliver), institutional ownership (13F) and workforce stress (California and Texas WARN layoff notices, DOL wage-and-hour cases, OSHA inspections). Every input carries its SEC citation. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.",
   "category": "finance",
   "protocols": [
     "rest"
@@ -24,13 +24,14 @@
           "interest-coverage",
           "investment-cycle",
           "settlement-fails",
-          "institutional-ownership"
+          "institutional-ownership",
+          "workforce"
         ],
         "description": "Which brief. POST /v1/verticals describes each."
       },
       "entity_id": {
         "type": "string",
-        "description": "One of aapl, msft, nvda, amzn, wmt, jpm, bac, xom, pfe, lly, jnj, unh, nflx, dis, lmt, rtx, gd, ba, noc, hii, mck, cor, hum, bah, saic, caci (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered. Required for fundamentals, filing-risk, insider-activity, balance-sheet, peer-ranking, public-attention, earnings-quality, shareholder-returns, interest-coverage, investment-cycle, settlement-fails, institutional-ownership."
+        "description": "One of aapl, msft, nvda, amzn, wmt, jpm, bac, xom, pfe, lly, jnj, unh, nflx, dis, lmt, rtx, gd, ba, noc, hii, mck, cor, hum, bah, saic, caci (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered. Required for fundamentals, filing-risk, insider-activity, balance-sheet, peer-ranking, public-attention, earnings-quality, shareholder-returns, interest-coverage, investment-cycle, settlement-fails, institutional-ownership, workforce."
       },
       "horizon": {
         "type": "string",

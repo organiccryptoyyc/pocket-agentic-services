@@ -109,6 +109,22 @@ state or province name), with an optional `id` and `value` (for every location o
   after the snapshot, so it never makes a new history row. The supplier bundle borrows the vertical
   (`exposure.vertical_from`); `ops/package-psm.js` ships it inlined.
 
+## Workforce signals (Batch 6.1)
+
+`POST /v1/brief {"vertical": "workforce", "entity_id": "wmt"}` on `pmic-company-signals` scores a company's workforce
+stress against its own history: workers and notices in state WARN layoff notices (California EDD from July 2026, Texas
+Workforce Commission since 2019), Wage and Hour Division cases with violations and the back wages found owed, and OSHA
+inspections at its establishments. Labels: stable / normal / stressed. `recent_events` lists each WARN notice, wage
+cases with $10,000+ back wages or penalties or any H-1B violation, and OSHA accident and fatality inspections.
+
+- Companies are matched by name (`config/workforce.json`); a notice filed under an unlisted subsidiary is missed.
+  Add spellings there, not in code.
+- The same events feed the company's evidence packet, `/v1/changes` and `/v1/correlate` (domains `layoff` and
+  `labor_enforcement`).
+- State totals (`warn:us-ca:*`, `warn:us-tx:*`) are served by `pmic-public-sector-signals` through `/v1/signal` and
+  `/v1/signals`; they are kept out of `hazard-exposure` and `/v1/exposure`.
+- The DOL sources need `DOL_API_KEY` on the collector (the Pi's `.env`); without it they are skipped.
+
 ## How a brief is scored (`pmic-vertical/1.0`)
 
 1. **Inputs.** Each input is a hub series with its own 0-100 composite (see `pmic/docs/SCORING.md`).

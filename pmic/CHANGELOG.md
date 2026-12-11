@@ -12,6 +12,41 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Workforce signals: company 0.18.0, public-sector 0.16.0, supplier 0.6.1 (2026-12-11)
+
+Batch 6.1 of the vertical build-out plan (R6, R8). Owner's choice (2026-12-11, "proceed as recommended"): WARN for
+California and Texas first; DOL wage-and-hour and OSHA with the existing DOL key; H-1B/LCA tested from the Pi.
+
+- Hub sources `warn`, `dolwhd`, `dolosha` (`lib/adapters/warn.js`, `lib/adapters/dol.js`), all free:
+  - `warn`: California EDD's weekly WARN workbook (current program year only; earlier years are PDFs, so California
+    history builds from the first run) and the Texas Workforce Commission dataset on data.texas.gov (since 2019).
+    Sites of one notice are summed; the same notice under two names (RTX and Collins Aerospace) counts once.
+  - `dolwhd`: Wage and Hour Division cases (DOL API v4, `DOL_API_KEY`), dated by the end of the findings period;
+    dates in the future (a 3021 typo) are dropped. `dolosha`: OSHA inspections opened at the company's establishments.
+  - The key rides in the query string (`X-API-KEY`), now redacted from every logged and cited URL. Without the key the
+    DOL series are skipped as `missing_key`; a 429 marks the rest of that run failed without more calls.
+- `config/workforce.json`: name patterns per registry company (WARN regex; DOL LIKE patterns, which are
+  case-sensitive, so each spelling is listed) and five series per company: `warn:<co>:workers_monthly`,
+  `warn:<co>:notices_monthly`, `dolwhd:<co>:backwages_monthly`, `dolwhd:<co>:cases_monthly`,
+  `dolosha:<co>:inspections_monthly` (130 series). State totals `warn:us-ca|us-tx:notices_monthly|workers_monthly`
+  come from `config/regions.json` through a new per-metric `codes` filter and `category`.
+- Events: `layoff_notice` (each company notice; state notices of 250+ workers), `wage_violation` (cases with
+  $10,000+ back wages or penalties, or any H-1B violation), `workplace_accident` (accident and fatality/catastrophe
+  inspections).
+- Company 0.18.0: `workforce` brief (stable / normal / stressed) with those events; WARN and DOL in the evidence
+  packet, `/v1/changes` and `/v1/correlate` (new domains `layoff` and `labor_enforcement`).
+- Public-sector 0.16.0: the state WARN series are in scope; `hazard-exposure` and `/v1/exposure` list hazard event
+  types only, so layoff notices never read as hazards. Supplier 0.6.1 inherits that filter.
+- Skipped, with reasons: **H-1B/LCA disclosure data** (DOL OFLC files return 403 from both the PC and the Pi; the USCIS
+  employer hub is now a Tableau dashboard and its CSVs end at FY2023). Partial H-1B coverage comes through WHD cases
+  (`h1b_violtn_cnt`). **New York and Washington WARN** (dashboard only, no file). PACER stays out (paid).
+- Live check (2026-12-11, scratch hub): WARN 56 series, 320 observations, 53 events (Apple 147 workers, Netflix 553,
+  Amazon 242, Disney 159, JPMorgan 244 in Texas, RTX). DOL: 450 wage-and-hour and 225 OSHA observations and 24 events
+  (Walmart 259 OSHA inspections and 12 accident or fatality inspections since 2024-12, Amazon 150 and 10) before the
+  API answered 429 after about nine companies per dataset; the limit lasted several minutes. Each DOL run therefore
+  resumes with the first company the last one did not reach (kv `cursor`), and the DOL sources run every 6 hours.
+- Pi: add `DOL_API_KEY` to `~/pmic-src/pmic/.env` (same value as `pmic\.secrets\hub.env`), then rebuild the collector.
+
 ## Exposure for locations, portfolios and suppliers: public-sector 0.15.0, supplier 0.6.0 (2026-12-11)
 
 Batch 5.2 of the vertical build-out plan (R2). Owner's choices (2026-12-11, "proceed as recommended"): served by the

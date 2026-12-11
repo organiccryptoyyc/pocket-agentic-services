@@ -1,0 +1,38 @@
+{
+  "_comment": "Batch 6.1 (plan R6, R8): workforce series and events per registry company. warn: a case-insensitive regex on the employer name in state WARN notices (California EDD, Texas Workforce Commission). whd and osha: Department of Labor name patterns (SQL LIKE, case-sensitive, so each spelling is listed) on the wage and hour legal_name and the OSHA estab_name. Subsidiaries that file under their own name are listed with their parent. Series per company: metrics below, as <source>:<entity_id>:<key>.",
+  "companies": {
+    "aapl": { "warn": "^apple,? inc\\b", "whd": ["Apple Inc%", "APPLE INC%", "Apple, Inc%", "APPLE, INC%"], "osha": ["APPLE INC%", "APPLE, INC%"] },
+    "msft": { "warn": "^microsoft\\b", "whd": ["Microsoft%", "MICROSOFT%"], "osha": ["MICROSOFT%"] },
+    "nvda": { "warn": "^nvidia\\b", "whd": ["NVIDIA%", "Nvidia%"], "osha": ["NVIDIA%"] },
+    "amzn": { "warn": "^amazon(\\.com)?\\b(?!\\s+(lily|hills))", "whd": ["Amazon.com%", "AMAZON.COM%", "Amazon Logistics%", "AMAZON LOGISTICS%", "Amazon Fulfillment%", "AMAZON FULFILLMENT%", "Amazon Data Services%", "AMAZON DATA SERVICES%"], "osha": ["AMAZON.COM%", "AMAZON LOGISTICS%", "AMAZON FULFILLMENT%", "AMAZON DATA SERVICES%"] },
+    "wmt": { "warn": "\\bwal-?mart\\b|^sam'?s club\\b", "whd": ["%Walmart%", "%Wal-Mart%", "%WAL-MART%", "%WALMART%", "Sam's Club%", "SAM'S CLUB%"], "osha": ["WALMART%", "WAL-MART%", "SAM'S CLUB%", "SAMS CLUB%"] },
+    "jpm": { "warn": "^j\\.?p\\.? ?morgan|^jpmorgan|^chase bank\\b", "whd": ["JPMorgan%", "JPMORGAN%", "JP Morgan%", "JP MORGAN%"], "osha": ["JPMORGAN%", "JP MORGAN%"] },
+    "bac": { "warn": "^bank of america\\b", "whd": ["Bank of America%", "BANK OF AMERICA%"], "osha": ["BANK OF AMERICA%"] },
+    "xom": { "warn": "^exxon", "whd": ["Exxon%", "EXXON%"], "osha": ["EXXON%"] },
+    "pfe": { "warn": "^pfizer\\b", "whd": ["Pfizer%", "PFIZER%"], "osha": ["PFIZER%"] },
+    "lly": { "warn": "^eli lilly\\b|^lilly (usa|research)\\b", "whd": ["Eli Lilly%", "ELI LILLY%", "Lilly USA%", "LILLY USA%"], "osha": ["ELI LILLY%", "LILLY USA%"] },
+    "jnj": { "warn": "^johnson ?(&|and) ?johnson\\b|^janssen\\b", "whd": ["Johnson & Johnson%", "JOHNSON & JOHNSON%", "Janssen%", "JANSSEN%"], "osha": ["JOHNSON & JOHNSON%", "JANSSEN%"] },
+    "unh": { "warn": "^unitedhealth|^united ?healthcare\\b|^optum\\b", "whd": ["UnitedHealth%", "UNITEDHEALTH%", "UnitedHealthcare%", "UNITED HEALTHCARE%", "Optum%", "OPTUM%"], "osha": ["UNITEDHEALTH%", "UNITED HEALTHCARE%", "OPTUM%"] },
+    "nflx": { "warn": "^netflix\\b", "whd": ["Netflix%", "NETFLIX%"], "osha": ["NETFLIX%"] },
+    "dis": { "warn": "^(the )?walt disney\\b|^disney\\b", "whd": ["%Walt Disney%", "%WALT DISNEY%", "Disney%", "DISNEY%"], "osha": ["%WALT DISNEY%", "DISNEY%"] },
+    "lmt": { "warn": "^lockheed martin\\b", "whd": ["Lockheed Martin%", "LOCKHEED MARTIN%"], "osha": ["LOCKHEED MARTIN%"] },
+    "rtx": { "warn": "^rtx\\b|^raytheon\\b|^pratt ?(&|and) ?whitney\\b|^collins aerospace\\b", "whd": ["Raytheon%", "RAYTHEON%", "RTX%", "Pratt & Whitney%", "PRATT & WHITNEY%", "PRATT AND WHITNEY%", "Collins Aerospace%", "COLLINS AEROSPACE%"], "osha": ["RAYTHEON%", "RTX%", "PRATT & WHITNEY%", "PRATT AND WHITNEY%", "COLLINS AEROSPACE%"] },
+    "gd": { "warn": "^general dynamics\\b|^gulfstream aerospace\\b|^electric boat\\b", "whd": ["General Dynamics%", "GENERAL DYNAMICS%", "Gulfstream%", "GULFSTREAM%", "Electric Boat%", "ELECTRIC BOAT%"], "osha": ["GENERAL DYNAMICS%", "GULFSTREAM%", "ELECTRIC BOAT%"] },
+    "ba": { "warn": "^(the )?boeing (company|co\\b)|^boeing\\b(?!\\s+employees)", "whd": ["Boeing%", "BOEING%", "The Boeing%", "THE BOEING%"], "osha": ["BOEING%", "THE BOEING%"] },
+    "noc": { "warn": "^northrop grumman\\b", "whd": ["Northrop Grumman%", "NORTHROP GRUMMAN%"], "osha": ["NORTHROP GRUMMAN%"] },
+    "hii": { "warn": "^huntington ingalls\\b|^newport news shipbuilding\\b|^ingalls shipbuilding\\b", "whd": ["Huntington Ingalls%", "HUNTINGTON INGALLS%", "Newport News Shipbuilding%", "NEWPORT NEWS SHIPBUILDING%", "Ingalls Shipbuilding%", "INGALLS SHIPBUILDING%"], "osha": ["HUNTINGTON INGALLS%", "NEWPORT NEWS SHIPBUILDING%", "INGALLS SHIPBUILDING%"] },
+    "mck": { "warn": "^mckesson\\b", "whd": ["McKesson%", "MCKESSON%"], "osha": ["MCKESSON%"] },
+    "cor": { "warn": "^cencora\\b|^amerisource ?bergen\\b", "whd": ["Cencora%", "CENCORA%", "AmerisourceBergen%", "AMERISOURCEBERGEN%"], "osha": ["CENCORA%", "AMERISOURCEBERGEN%"] },
+    "hum": { "warn": "^humana\\b", "whd": ["Humana%", "HUMANA%"], "osha": ["HUMANA%"] },
+    "bah": { "warn": "^booz allen\\b", "whd": ["Booz Allen%", "BOOZ ALLEN%"], "osha": ["BOOZ ALLEN%"] },
+    "saic": { "warn": "^science applications international\\b|^saic\\b", "whd": ["Science Applications International%", "SCIENCE APPLICATIONS INTERNATIONAL%"], "osha": ["SCIENCE APPLICATIONS INTERNATIONAL%"] },
+    "caci": { "warn": "^caci\\b", "whd": ["CACI%"], "osha": ["CACI%"] }
+  },
+  "metrics": [
+    { "source_id": "warn", "key": "workers_monthly", "metric_name": "warn_workers", "label": "Workers in {name} WARN layoff and closure notices (California, Texas), by notice month", "unit": "count", "polarity": -1, "params": { "feed": "company_workers" } },
+    { "source_id": "warn", "key": "notices_monthly", "metric_name": "warn_notices", "label": "{name} WARN layoff and closure notices (California, Texas), by notice month", "unit": "count", "polarity": -1, "params": { "feed": "company_notices" } },
+    { "source_id": "dolwhd", "key": "backwages_monthly", "metric_name": "whd_back_wages", "label": "Back wages {name} was found to owe in Wage and Hour Division cases, by month the findings end (USD)", "unit": "usd", "polarity": -1, "params": { "feed": "backwages" } },
+    { "source_id": "dolwhd", "key": "cases_monthly", "metric_name": "whd_violation_cases", "label": "Wage and Hour Division cases with violations at {name}, by month the findings end", "unit": "count", "polarity": -1, "params": { "feed": "cases" } },
+    { "source_id": "dolosha", "key": "inspections_monthly", "metric_name": "osha_inspections", "label": "OSHA inspections opened at {name} establishments, monthly", "unit": "count", "polarity": -1, "params": { "feed": "inspections" } }
+  ]
+}

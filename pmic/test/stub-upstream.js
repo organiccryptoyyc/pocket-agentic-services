@@ -9,6 +9,7 @@ const { batch2 } = require("./stub-batch2");
 const { batch3 } = require("./stub-batch3");
 const { batch4 } = require("./stub-batch4");
 const { batch5 } = require("./stub-batch5");
+const { batch6 } = require("./stub-batch6");
 const { batch21 } = require("./stub-batch21");
 const { crypto } = require("./stub-crypto");
 
@@ -310,6 +311,8 @@ function makeFetch(catalog, opts = {}) {
     // Batch 5.1 first: it shares hosts with batch 3 and 4 (www.fema.gov, www.ncei.noaa.gov, USGS, NIFC) on other paths.
     const b5 = batch5(u, init, now, json);
     if (b5) return b5;
+    const b6 = batch6(u, init, now, json);
+    if (b6) return b6;
     const b21 = batch21(u, init, now, json);
     if (b21) return b21;
     const b2 = batch2(u, init, now, json);

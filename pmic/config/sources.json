@@ -560,6 +560,42 @@
       "notes": "Open Government Licence - Canada (commercial reuse allowed with attribution: 'Contains information licensed under the Open Government Licence - Canada'). Federal organizations only. One CSV per fiscal year (April to March) of tender notices and of award notices; the current year is re-read daily (about 20 MB, not kept), past years once. Contact names, emails and phones are dropped."
     },
     {
+      "source_id": "warn",
+      "name": "State WARN Act notices: California EDD and Texas Workforce Commission",
+      "homepage": "https://edd.ca.gov/en/jobs_and_training/Layoff_Services_WARN",
+      "terms_url": "https://data.texas.gov/stories/s/Terms-of-Use/a2tb-ii2y",
+      "tier": 1,
+      "reliability_score": 85,
+      "cadence_minutes": 1440,
+      "key_env": null,
+      "required_key": false,
+      "notes": "Free, no key. Worker Adjustment and Retraining Notification notices employers must file 60 days before a mass layoff or closure. California: EDD's weekly spreadsheet of the current program year (July to June; earlier years are PDFs, so California history builds from the first run and months the file no longer covers keep their stored values). Texas: TWC's open dataset on data.texas.gov, since 2019. Matched to registry companies by employer name (config/workforce.json); state totals per month for us-ca and us-tx."
+    },
+    {
+      "source_id": "dolwhd",
+      "name": "U.S. Department of Labor, Wage and Hour Division enforcement (DOL API)",
+      "homepage": "https://enforcedata.dol.gov/views/data_summary.php",
+      "terms_url": "https://www.dol.gov/general/aboutdol/copyright",
+      "tier": 1,
+      "reliability_score": 85,
+      "cadence_minutes": 360,
+      "key_env": "DOL_API_KEY",
+      "required_key": true,
+      "notes": "Free key (dataportal.dol.gov). Concluded Wage and Hour Division cases (FLSA, SCA, H-1B and other laws): violations, back wages and civil penalties, matched to registry companies by legal name (config/workforce.json). Dated by the end of the findings period, which can be months before the case closes. The API allows a key only a few calls every several minutes, so each run (every 6 hours) resumes with the companies the last one did not reach."
+    },
+    {
+      "source_id": "dolosha",
+      "name": "U.S. Department of Labor, OSHA inspections (DOL API)",
+      "homepage": "https://www.osha.gov/ords/imis/establishment.html",
+      "terms_url": "https://www.dol.gov/general/aboutdol/copyright",
+      "tier": 1,
+      "reliability_score": 85,
+      "cadence_minutes": 360,
+      "key_env": "DOL_API_KEY",
+      "required_key": true,
+      "notes": "Same DOL key. OSHA inspections opened at a registry company's establishments (estab_name patterns in config/workforce.json), monthly; accident and fatality/catastrophe inspections are dated events."
+    },
+    {
       "source_id": "nfip",
       "name": "OpenFEMA NFIP Redacted Claims v3",
       "homepage": "https://www.fema.gov/openfema-data-page/fima-nfip-redacted-claims-v2",
