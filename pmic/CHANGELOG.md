@@ -42,8 +42,10 @@ Canadian province and territory; served by the public-sector pack; NOAA Storm Ev
   episodes (through 2026-08), 338 state declarations, 138 large fires, 238 state quakes and 45 Canadian quakes in the
   event window.
 - Merged to main at f526a28 (branch pmic/hazards, d08cb80). Deployed on MainNet 2026-12-11: `pmic-hub` and
-  `pmic-public-sector-signals` 0.14.0, both healthy. Waiting on: the Pi update (`git pull`, rebuild) so the new series
-  are collected and pushed, and the card re-registration. No MainNet app wallet for this pack, so no relay test.
+  `pmic-public-sector-signals` 0.14.0, both healthy. Card re-registered on MainNet 2026-12-11: tx
+  5E791370F127570CE3CE94CB4A23DB94BF7FDD757D823E2E997F5771386DABB3, block 1,046,201 (read back on chain at 03:13Z,
+  3,748 bytes, identical to the file). Waiting on the Pi update (`git pull`, rebuild) so the new series are collected
+  and pushed. No MainNet app wallet for this pack, so no relay test.
 
 ## Watches and webhooks: company 0.17.0, pharma 0.14.0, public-sector 0.13.0, crypto 0.10.0, macro 0.13.0 (2026-12-10)
 
