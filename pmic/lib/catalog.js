@@ -8,6 +8,12 @@ const path = require("path");
 const CONFIG_DIR = path.resolve(process.env.PMIC_CONFIG_DIR || path.join(__dirname, "..", "config"));
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
+// Optional config files (regions.json): absent means none.
+function readOptional(name) {
+  const p = path.join(CONFIG_DIR, name);
+  return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : null;
+}
+
 function readConfig(name) {
   return JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, name), "utf8"));
 }
@@ -97,6 +103,29 @@ function load() {
     series.push({ series_id: `openfda:${f.metric_name}`, source_id: "openfda", entity_id: "us-drug-market", metric_name: f.metric_name, label: f.label, unit: "count", frequency: "weekly", category: "health", industry: "pharma", polarity: f.polarity, transform: "level", params: { feed: f.feed } });
   }
 
+  // Regions (Batch 5.1): one geography entity per US state or territory (us-tx) and Canadian province or
+  // territory (ca-bc), and one monthly or daily hazard series per (region, metric) in config/regions.json.
+  const regions = readOptional("regions.json");
+  if (regions) {
+    const add = (country, r, m) => {
+      if (m.quakes_only && !r.quakes) return;
+      const entity_id = `${country}-${r.code.toLowerCase()}`;
+      series.push({
+        series_id: `${m.source_id}:${entity_id}:${m.key}`, source_id: m.source_id, entity_id, metric_name: m.metric_name,
+        label: m.label.replace("{name}", r.name), unit: m.unit, frequency: m.frequency || "monthly", category: "hazards", industry: "hazards",
+        polarity: m.polarity, transform: "level", params: { ...m.params, country: country.toUpperCase(), region: r.code, ...(r.fips ? { fips: r.fips } : {}) },
+      });
+    };
+    for (const [country, list, metrics] of [["us", regions.us, regions.us_metrics], ["ca", regions.ca, regions.ca_metrics]]) {
+      for (const r of list) {
+        const id = `${country}-${r.code.toLowerCase()}`;
+        // The 12 states the macro pack's state-labor brief already reads (us-ca, us-tx, ...) keep their entity.
+        if (!entities.some((e) => e.entity_id === id)) entities.push({ entity_id: id, entity_type: "geography", name: r.name, geography: country.toUpperCase(), industry: "hazards" });
+        for (const m of metrics) add(country, r, m);
+      }
+    }
+  }
+
   const entityIds = new Set();
   for (const e of entities) {
     if (!ID_RE.test(e.entity_id)) throw new Error(`entity_id '${e.entity_id}' must match ${ID_RE}`);
@@ -118,7 +147,7 @@ function load() {
     s.params = s.params || {};
   }
 
-  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, purged_sources: purged.map((x) => x.source_id) };
+  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, purged_sources: purged.map((x) => x.source_id) };
 }
 
 module.exports = { load, CONFIG_DIR, ID_RE };

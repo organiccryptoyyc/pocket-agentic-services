@@ -176,7 +176,8 @@ async function entityInfo(id) {
   // The registry's identifiers (hub 2026-12-06+): the same LEI and CIK in every pack that serves this entity.
   const x = e.identifiers;
   const ids = x ? Object.fromEntries(Object.entries({ lei: x.lei, cik: x.cik, isin: x.isin }).filter(([, v]) => v)) : null;
-  return { entity_id: e.entity_id, name: e.name, ticker: e.ticker, industry: e.industry, ...(ids && Object.keys(ids).length ? { identifiers: ids } : {}) };
+  // A state or province (Batch 5.1) says so, so its verified block names a jurisdiction, not a company.
+  return { entity_id: e.entity_id, name: e.name, ticker: e.ticker, industry: e.industry, ...(e.entity_type === "geography" ? { entity_type: "geography" } : {}), ...(ids && Object.keys(ids).length ? { identifiers: ids } : {}) };
 }
 
 // ---- the shared `verified` block (lib/verified.js) ---------------------------------------
@@ -289,7 +290,9 @@ async function brief(v, { horizon, entity, countries }) {
   }
   if (v.kind === "entity_composite") {
     const ticker = entity.toUpperCase();
-    const cfgs = v.metrics.map((m) => ({ ...m, series_id: v.series_pattern.replace("{TICKER}", ticker).replace("{metric}", m.metric) }));
+    // m.series (Batch 5.1): a full series id template per metric, {ENTITY} being the entity id as given
+    // (fema:{ENTITY}:declarations_monthly -> fema:us-tx:declarations_monthly); a region lacking one is left out.
+    const cfgs = v.metrics.map((m) => ({ ...m, series_id: m.series ? m.series.replace("{ENTITY}", entity) : v.series_pattern.replace("{TICKER}", ticker).replace("{metric}", m.metric) }));
     const members = (await Promise.all(cfgs.map((m) => member(m, horizon)))).filter(Boolean);
     const out = V.combine(v, members, { horizon, entity: await entityInfo(entity) });
     if (v.include_events) {

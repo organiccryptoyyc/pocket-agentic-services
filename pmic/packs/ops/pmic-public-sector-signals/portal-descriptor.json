@@ -19,6 +19,7 @@
           "natural-hazards",
           "cyber-threat",
           "disease-activity",
+          "hazard-exposure",
           "wildfire-activity",
           "climate-anomaly",
           "travel-demand",
@@ -30,6 +31,10 @@
           "public-procurement"
         ],
         "description": "Which brief. POST /v1/verticals describes each."
+      },
+      "entity_id": {
+        "type": "string",
+        "description": "a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched. Required for hazard-exposure."
       },
       "horizon": {
         "type": "string",

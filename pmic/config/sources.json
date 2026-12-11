@@ -555,6 +555,66 @@
       "key_env": null,
       "required_key": false,
       "notes": "Open Government Licence - Canada (commercial reuse allowed with attribution: 'Contains information licensed under the Open Government Licence - Canada'). Federal organizations only. One CSV per fiscal year (April to March) of tender notices and of award notices; the current year is re-read daily (about 20 MB, not kept), past years once. Contact names, emails and phones are dropped."
+    },
+    {
+      "source_id": "nfip",
+      "name": "OpenFEMA NFIP Redacted Claims v3",
+      "homepage": "https://www.fema.gov/openfema-data-page/fima-nfip-redacted-claims-v2",
+      "terms_url": "https://www.fema.gov/about/openfema/terms-conditions",
+      "tier": 1,
+      "reliability_score": 90,
+      "cadence_minutes": 1440,
+      "key_env": null,
+      "required_key": false,
+      "notes": "Free, no key. One row per National Flood Insurance Program claim (no policyholder data), with date of loss, state and county. Counted by month of loss per state; paid amounts fill in as claims close, so recent months revise upward."
+    },
+    {
+      "source_id": "stormev",
+      "name": "NOAA NCEI Storm Events Database",
+      "homepage": "https://www.ncdc.noaa.gov/stormevents/",
+      "terms_url": "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ncdc:C00510",
+      "tier": 1,
+      "reliability_score": 88,
+      "cadence_minutes": 10080,
+      "key_env": null,
+      "required_key": false,
+      "notes": "Public domain, no key. One gzipped CSV per year (12-16 MB, not kept); read weekly. Every storm by county or forecast zone with deaths, injuries and property and crop damage. NCEI publishes with a lag of about three months."
+    },
+    {
+      "source_id": "eqcanada",
+      "name": "Earthquakes Canada (Natural Resources Canada) FDSN event service",
+      "homepage": "https://earthquakescanada.nrcan.gc.ca/",
+      "terms_url": "https://open.canada.ca/en/open-government-licence-canada",
+      "tier": 1,
+      "reliability_score": 88,
+      "cadence_minutes": 1440,
+      "key_env": null,
+      "required_key": false,
+      "notes": "Open Government Licence - Canada, no key. Events of magnitude 3+ counted by month and by the province or territory named in the event's location."
+    },
+    {
+      "source_id": "eccc",
+      "name": "Environment and Climate Change Canada weather alerts (MSC GeoMet API)",
+      "homepage": "https://api.weather.gc.ca/",
+      "terms_url": "https://eccc-msc.github.io/open-data/licence/readme_en/",
+      "tier": 1,
+      "reliability_score": 88,
+      "cadence_minutes": 1440,
+      "key_env": null,
+      "required_key": false,
+      "notes": "Open Government Licence - Canada, no key. The API serves only what is active now, so this is a daily snapshot of warnings per province; history builds from the first run."
+    },
+    {
+      "source_id": "cwfis",
+      "name": "Canadian Wildland Fire Information System (Natural Resources Canada) active fires",
+      "homepage": "https://cwfis.cfs.nrcan.gc.ca/",
+      "terms_url": "https://open.canada.ca/en/open-government-licence-canada",
+      "tier": 1,
+      "reliability_score": 80,
+      "cadence_minutes": 1440,
+      "key_env": null,
+      "required_key": false,
+      "notes": "Open Government Licence - Canada, no key. Daily snapshot of active fires and their hectares per reporting agency (province or territory), from the CWFIS GeoServer WFS layer public:activefires_current."
     }
   ]
 }

@@ -73,14 +73,21 @@ const CARD_TEXT = {
   "pmic-crypto-signals": { attestation_note: ATTEST_SHORT, minified: true },
   "pmic-macro-signals": { attestation_note: ATTEST_LONG },
   "pmic-pharma-signals": { attestation_note: ATTEST_SHORT, minified: true, lead: "Scored drug-market and company safety briefs from openFDA, FDA, NLM DailyMed and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations." },
-  "pmic-public-sector-signals": { attestation_note: ATTEST_SHORT, compact: true, minified: true, questions: { "medicare-providers": "Is Medicare enrollment growing and shifting to Medicare Advantage?" }, lead: "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS) and nonprofit finances (IRS Form 990). Each brief is a 0-100 score with label, trend over the horizon, its driving inputs, risk flags, confidence and a citation for every input." },
+  "pmic-public-sector-signals": { attestation_note: ATTEST_SHORT, compact: true, minified: true, questions: { "medicare-providers": "Is Medicare enrollment growing and shifting to Medicare Advantage?" }, lead: "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), hazard and loss exposure for any US state or Canadian province (FEMA declarations, NFIP flood claims, NOAA Storm Events, NIFC, USGS, Earthquakes Canada, Environment Canada, CWFIS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS) and nonprofit finances (IRS Form 990). Each brief is a 0-100 score with label, trend over the horizon, its driving inputs, risk flags, confidence and a citation for every input." },
 };
 
 // The answer to POST /v1/brief, as JSON Schema both the openapi spec and the portal descriptor carry.
 // Fields that can be null carry no type: OpenAPI 3.0's "nullable" is ignored by plain JSON Schema
 // validators (a gateway refused an insufficient_data brief with score null for it).
 // entity_id (2026-12-06, Batch 1.1): the pack's own id or any identifier the hub's entity registry resolves.
-const entityDesc = (ids) => `One of ${ids.join(", ")} (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered.`;
+const REGION_ID = /^(us|ca)-[a-z]{2}$/;
+// Batch 5.1: a pack with region entities (us-tx, ca-bc) names the pattern rather than listing 69 ids.
+const entityDesc = (ids) => {
+  const regions = ids.filter((i) => REGION_ID.test(i));
+  if (!regions.length) return `One of ${ids.join(", ")} (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered.`;
+  const topics = ids.filter((i) => !REGION_ID.test(i));
+  return `${topics.length ? `A topic (${topics.join(", ")}), or ` : ""}a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched.`;
+};
 
 const BRIEF = {
   type: "object",
@@ -385,7 +392,9 @@ function cardDescription(b) {
     : b.changes ? "POST /v1/changes {entity_id, since}: new and revised data and events for one entity since a date. " : "";
   // Batch 4.2: watches, one sentence.
   const wk = b.verticals.length ? `POST /v1/watch {targets, webhook_url?}: up to 25 briefs${b.changes ? " or entities' new events" : ""} re-checked every 6 h for 30 days; a change goes to a feed and a signed webhook. ` : "";
-  const ent = b.entities ? ", entity_id" : "";
+  // Batch 5.1: public sector serves topic briefs and per-region briefs, so its entity_id is optional; the other
+  // packs keep the wording already on chain.
+  const ent = b.entities ? (b.entities.some((i) => REGION_ID.test(i)) && !b.verticals.every(needsEntity) ? ", entity_id?" : ", entity_id") : "";
   const text = t.compact
     ? (verts) => `${lead} POST /v1/brief {vertical${ent}}: one brief; /v1/overview: all briefs; /v1/verticals: the list. Verticals: ${verts}. Raw series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${wk}${tr}${note}Every response is one JSON object. Research signal, not investment advice.`
     : (verts) => `${lead} POST /v1/brief {vertical${ent}} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: ${verts}. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${wk}${tr}${note}Every response is a single JSON object. Research signal, not investment advice.`;
