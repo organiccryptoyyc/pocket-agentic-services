@@ -46,6 +46,9 @@ California and Texas first; DOL wage-and-hour and OSHA with the existing DOL key
   API answered 429 after about nine companies per dataset; the limit lasted several minutes. Each DOL run therefore
   resumes with the first company the last one did not reach (kv `cursor`), and the DOL sources run every 6 hours.
 - Pi: add `DOL_API_KEY` to `~/pmic-src/pmic/.env` (same value as `pmic\.secrets\hub.env`), then rebuild the collector.
+- Merged to main at c807cf7 (branch pmic/workforce, f32db26). Deployed on MainNet 2026-12-11: `pmic-hub`, company
+  0.18.0, public-sector 0.16.0 and supplier 0.6.1, all healthy. The company card changed (it lists `workforce`) and
+  needs re-registration; the public-sector card is unchanged.
 
 ## Exposure for locations, portfolios and suppliers: public-sector 0.15.0, supplier 0.6.0 (2026-12-11)
 
