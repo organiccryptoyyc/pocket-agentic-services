@@ -116,3 +116,29 @@ test("collection: per-state and per-province series and dated loss events from e
   assert.ok(events(db, "ca-bc", "weather_warning").length === 1, "one orange warning, both zones in it");
   assert.equal(events(db, "ca-bc", "large_wildfire").length, 1);
 });
+
+test("events_version: a source whose events changed reads the full event window once, then the usual overlap", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pmic-b51v-"));
+  const db = dbLib.open({ dataDir: dir });
+  const fetchImpl = makeFetch(catalog, { now: NOW });
+  const full = new Date(NOW.getTime() - catalog.retention.classes.event_standard * 864e5).toISOString().slice(0, 10);
+  const recent = "2026-11-26"; // 14 days before the watermark below
+  const stateEvents = () => db.prepare("SELECT event_time t FROM events WHERE source_id = 'fema' AND entity_id LIKE 'us-__'").all().map((r) => r.t.slice(0, 10));
+
+  // A hub that collected FEMA before Batch 5.1: a fresh watermark and no events_version.
+  dbLib.kvSet(db, "events_watermark:fema", "2026-12-10T06:00:00.000Z");
+  await collectOnce(db, catalog, { now: NOW, dataDir: dir, env: {}, fetchImpl, sources: ["fema"], force: true });
+  const first = stateEvents();
+  assert.ok(first.some((t) => t < recent), "per-state events older than the 14-day overlap are backfilled");
+  assert.ok(first.every((t) => t >= full), `nothing before the event window (${full})`);
+  assert.equal(dbLib.kvGet(db, "events_version:fema"), 2);
+
+  // Without the bump the same hub would only have read the overlap.
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), "pmic-b51w-"));
+  const db2 = dbLib.open({ dataDir: dir2 });
+  dbLib.kvSet(db2, "events_watermark:fema", "2026-12-10T06:00:00.000Z");
+  dbLib.kvSet(db2, "events_version:fema", 2);
+  await collectOnce(db2, catalog, { now: NOW, dataDir: dir2, env: {}, fetchImpl, sources: ["fema"], force: true });
+  const t2 = db2.prepare("SELECT event_time t FROM events WHERE source_id = 'fema'").all().map((r) => r.t.slice(0, 10));
+  assert.ok(t2.every((t) => t >= recent), "a current version reads only the overlap");
+});

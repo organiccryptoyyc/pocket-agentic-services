@@ -46,6 +46,9 @@ Canadian province and territory; served by the public-sector pack; NOAA Storm Ev
   5E791370F127570CE3CE94CB4A23DB94BF7FDD757D823E2E997F5771386DABB3, block 1,046,201 (read back on chain at 03:13Z,
   3,748 bytes, identical to the file). Waiting on the Pi update (`git pull`, rebuild) so the new series are collected
   and pushed. No MainNet app wallet for this pack, so no relay test.
+- Backfill (2026-12-11): the Pi's first run stored per-state FEMA, USGS and NIFC events for only the last 14 days, because
+  those sources already had an event watermark. Sources may now carry `events_version` in `sources.json`; a bump makes the
+  next run read the full event window once (fema, usgs and nifc are at 2). Collector-only change: Pi `git pull` and rebuild.
 
 ## Watches and webhooks: company 0.17.0, pharma 0.14.0, public-sector 0.13.0, crypto 0.10.0, macro 0.13.0 (2026-12-10)
 

@@ -222,6 +222,7 @@
     },
     {
       "source_id": "fema",
+      "events_version": 2,
       "name": "OpenFEMA Disaster Declarations Summaries v2",
       "homepage": "https://www.fema.gov/about/openfema/api",
       "terms_url": "https://www.fema.gov/about/openfema/terms-conditions",
@@ -234,6 +235,7 @@
     },
     {
       "source_id": "usgs",
+      "events_version": 2,
       "name": "USGS Earthquake Hazards Program (FDSN event service)",
       "homepage": "https://earthquake.usgs.gov/fdsnws/event/1/",
       "terms_url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
@@ -330,6 +332,7 @@
     },
     {
       "source_id": "nifc",
+      "events_version": 2,
       "name": "National Interagency Fire Center, WFIGS incident locations",
       "homepage": "https://data-nifc.opendata.arcgis.com/",
       "terms_url": "https://data-nifc.opendata.arcgis.com/",
