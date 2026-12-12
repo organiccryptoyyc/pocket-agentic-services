@@ -48,7 +48,9 @@ California and Texas first; DOL wage-and-hour and OSHA with the existing DOL key
 - Pi: add `DOL_API_KEY` to `~/pmic-src/pmic/.env` (same value as `pmic\.secrets\hub.env`), then rebuild the collector.
 - Merged to main at c807cf7 (branch pmic/workforce, f32db26). Deployed on MainNet 2026-12-11: `pmic-hub`, company
   0.18.0, public-sector 0.16.0 and supplier 0.6.1, all healthy. The company card changed (it lists `workforce`) and
-  needs re-registration; the public-sector card is unchanged.
+  needs re-registration; the public-sector card is unchanged. Company card re-registered on MainNet 2026-12-11: tx
+  666B0FCD1FC8E220FCFA8CD0EAFC416E8F2D4ED4BB7DA81040CCA1B023C0AD08, block 1,047,623 (3,542 bytes on chain, the file's
+  exact content). Pi updated the same day (DOL_API_KEY added, rebuilt; collector loop started with 1,978 series).
 
 ## Exposure for locations, portfolios and suppliers: public-sector 0.15.0, supplier 0.6.0 (2026-12-11)
 
