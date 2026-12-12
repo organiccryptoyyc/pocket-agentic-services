@@ -12,7 +12,9 @@
 //
 // SourceProof (deps.sourceproof, opt-in with verify: true): up to MAX_VERIFY findings whose records are public web
 // pages are sent to SourceProof's POST /v1/verify; its verdict becomes the evidence item's verification_status
-// (supported -> valid, contradicted -> invalid, anything else -> null). Every finding with a web page also carries
+// (supported -> valid, contradicted -> invalid, anything else -> null). From SourceProof 0.2.0 on, a contradiction
+// marks the evidence invalid only when a primary (tier-1) page decided it (verdict_basis "primary"), and the result
+// keeps SourceProof's reason (contradiction kind and both values). Every finding with a web page also carries
 // the exact SourceProof request in `sourceproof.requests`, so an agent can run the check itself over Pocket.
 // Pure apart from deps; no network code here.
 "use strict";
@@ -219,19 +221,47 @@ function sourceproofRequests(findings, evidence) {
 
 const VERDICT = { supported: "valid", supports: "valid", contradicted: "invalid", contradicts: "invalid" };
 
+// One SourceProof answer -> the grade PMIC applies. SourceProof >= 0.2.0 reports which tier decided (verdict_basis),
+// each page's tier and, for a contradicting page, why (evidence[].contradiction). A contradiction counts only when a
+// primary page decided it; an answer with no verdict_basis (0.1.x) keeps the plain verdict mapping.
+function gradeOf(res) {
+  const ev = res && Array.isArray(res.evidence) ? res.evidence.filter((e) => e && typeof e === "object") : [];
+  const v = (res && res.verdict) || (ev[0] && ev[0].verdict) || null;
+  const basis = res && typeof res.verdict_basis === "string" ? res.verdict_basis : null;
+  const want = v === "contradicted" || v === "contradicts" ? "contradicts" : "supports";
+  const page = ev.find((e) => e.verdict === want && e.source_tier === 1) || ev.find((e) => e.verdict === want) || ev[0] || null;
+  const c = page && page.contradiction && typeof page.contradiction === "object" ? page.contradiction : null;
+  let status = VERDICT[v] || null;
+  let reason = null;
+  if (status === "invalid" && basis && basis !== "primary") {
+    status = null;
+    reason = `contradicted only by a ${basis} source, not the primary record; not applied`;
+  } else if (status === "invalid" && c) {
+    reason = `${c.kind}: the claim says ${c.claim_value}, the page says ${c.source_value}`;
+  }
+  return {
+    verdict: v, confidence: res && typeof res.confidence === "number" ? res.confidence : null, status,
+    ...(basis ? { verdict_basis: basis, source_tier: page && [1, 2, 3].includes(page.source_tier) ? page.source_tier : null } : {}),
+    ...(c ? { contradiction: { kind: c.kind, claim_value: c.claim_value, source_value: c.source_value, quote: typeof c.quote === "string" ? c.quote.slice(0, 500) : null } } : {}),
+    ...(reason ? { reason } : {}),
+  };
+}
+
 async function runSourceproof(requests, deps) {
   const picked = requests.filter((r) => r.materiality === "high").concat(requests.filter((r) => r.materiality !== "high")).slice(0, MAX_VERIFY);
   const results = await Promise.all(picked.map(async (r) => {
     try {
       const res = await deps.sourceproof(r.request);
-      const v = res && (res.verdict || (res.evidence && res.evidence[0] && res.evidence[0].verdict));
-      return { finding_id: r.finding_id, source_ref: r.source_ref, verdict: v || null, confidence: res && typeof res.confidence === "number" ? res.confidence : null, status: VERDICT[v] || null };
+      return { finding_id: r.finding_id, source_ref: r.source_ref, ...gradeOf(res) };
     } catch (e) {
       return { finding_id: r.finding_id, source_ref: r.source_ref, verdict: null, error: "SourceProof did not answer" };
     }
   }));
   return results;
 }
+
+const METHOD_V1 = "SourceProof keyword coverage of the cited page; a hint, not proof";
+const METHOD_V2 = "SourceProof sentence-level matching, contradiction checks and source tiers on the cited page; a contradiction marks the evidence invalid only when a primary (tier-1) page decided it. A hint, not proof";
 
 // ---- the route -----------------------------------------------------------------------------------------------------
 
@@ -254,7 +284,7 @@ async function score(body, deps) {
       const results = await runSourceproof(requests, deps);
       const status = new Map(results.filter((r) => r.status).map((r) => [r.source_ref, r.status]));
       evidence = evidence.map((e) => (status.has(e.source_ref) ? { ...e, verification_status: status.get(e.source_ref) } : e));
-      sp = { status: "checked", method: "SourceProof keyword coverage of the cited page; a hint, not proof", results, requests };
+      sp = { status: "checked", method: results.some((x) => x.verdict_basis) ? METHOD_V2 : METHOD_V1, results, requests };
     }
   }
 
@@ -312,4 +342,4 @@ async function score(body, deps) {
   return { out, entityId: c.entityId };
 }
 
-module.exports = { score, scoreOf, decisionOf, sourceproofRequests, claimFor, DEDUCT, CAP, SANCTIONS_CAP };
+module.exports = { score, scoreOf, decisionOf, sourceproofRequests, claimFor, gradeOf, DEDUCT, CAP, SANCTIONS_CAP };

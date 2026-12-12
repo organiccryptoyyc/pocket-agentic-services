@@ -14,6 +14,18 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## SourceProof upgrade, PMIC side (Batch 4.3, in progress 2026-12-12)
+
+- Frenzo released SourceProof v0.2.0 (tag at 20f4308, https://github.com/frenzoblings57-dot/sourceproof/pull/1). Review
+  against the hand-off: fields, tiers, card (3,621 bytes) and safety code match, 66 tests pass. Not deployable: every
+  live fetch fails (`TextExtractor` deleted), 8-K items lose decimals (Item 2.05 "supports" Item 2.02), mixed-case
+  names give false `value_mismatch` on OSHA pages, and a "No Violation" claim reads as a negation. Sent back as v0.2.1:
+  `docs/handoffs/sourceproof-4.3-review.md`. No redeploy or card re-registration until v0.2.1 passes the same checks.
+- `packs/lib/supplier-score.js`: `gradeOf()` reads `verdict_basis`, `evidence[].source_tier` and `contradiction`. A
+  contradiction marks evidence `invalid` only when a primary (tier-1) page decided it; otherwise it is reported and not
+  applied. Each result keeps the reason (kind, claim value, page value). Answers without `verdict_basis` (0.1.x) keep
+  the old mapping, and the method text changes only when a 0.2.x answer is seen. 2 new tests; 242/242 pass.
+
 ## Distress early warning: company 0.19.0, public-sector 0.16.1 (2026-12-11)
 
 Batch 6.2 of the vertical build-out plan (R5). Phase 6 is done when a company returns an escalating distress signal

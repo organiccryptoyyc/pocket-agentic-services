@@ -139,3 +139,32 @@ test("score route: an exact screening-list match caps the score and escalates", 
   const f = out.verified.findings.find((x) => /exact name match/.test(x.statement));
   assert.deepEqual(f.evidence_refs, ["csl", "csl:sdn9"]);
 });
+
+test("SourceProof 0.2.0: a primary-page contradiction marks the evidence invalid and keeps the reason (Batch 4.3)", async () => {
+  const c = { kind: "value_mismatch", claim_value: "1234567", source_value: "7654321", quote: "Inspection 7654321 at ACME" };
+  const g = Sc.gradeOf({ verdict: "contradicted", confidence: 0.9, verdict_basis: "primary", primary_sources: 1,
+    evidence: [{ url: "https://www.osha.gov/x", verdict: "contradicts", source_tier: 1, authority: "government or regulator", contradiction: c }] });
+  assert.equal(g.status, "invalid");
+  assert.equal(g.source_tier, 1);
+  assert.equal(g.contradiction.kind, "value_mismatch");
+  assert.match(g.reason, /1234567.*7654321/);
+  const weak = Sc.gradeOf({ verdict: "contradicted", confidence: 0.6, verdict_basis: "other", evidence: [{ verdict: "contradicts", source_tier: 3, contradiction: c }] });
+  assert.equal(weak.status, null, "a contradiction from a non-primary page is not applied");
+  assert.match(weak.reason, /not applied/);
+  assert.equal(Sc.gradeOf({ verdict: "supported", confidence: 0.9, verdict_basis: "primary", evidence: [{ verdict: "supports", source_tier: 1 }] }).status, "valid");
+  const old = Sc.gradeOf({ verdict: "contradicted", confidence: 0.8, evidence: [{ verdict: "contradicts" }] });
+  assert.equal(old.status, "invalid", "0.1.x answers keep the plain mapping");
+  assert.equal(old.verdict_basis, undefined);
+});
+
+test("score route: SourceProof 0.2.0 answers switch the method text and carry the contradiction (Batch 4.3)", async () => {
+  const sourceproof = async (body) => (/110001/.test(body.sources[0])
+    ? { verdict: "contradicted", confidence: 0.9, verdict_basis: "primary", evidence: [{ verdict: "contradicts", source_tier: 1, contradiction: { kind: "status_mismatch", claim_value: "in compliance", source_value: "violation", quote: "q" } }] }
+    : { verdict: "insufficient_evidence", confidence: 0.05, verdict_basis: "other", evidence: [] });
+  const { out } = await Sc.score({ supplier: "acme", verify: true }, deps({ sourceproof }));
+  assert.match(out.sourceproof.method, /tier-1/);
+  const r = out.sourceproof.results.find((x) => x.source_ref === "echo:110001");
+  assert.equal(r.status, "invalid");
+  assert.equal(r.contradiction.kind, "status_mismatch");
+  assert.equal(out.verified.evidence.find((e) => e.source_ref === "echo:110001").verification_status, "invalid");
+});
