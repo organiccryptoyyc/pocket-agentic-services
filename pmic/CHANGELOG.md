@@ -47,6 +47,10 @@
 - Skipped (paid, on the review list): scheduled unlock calendars (Tokenomist, formerly TokenUnlocks; Messari) and
   wallet labels (Arkham, Nansen). Unlocks are covered only as on-chain treasury outflows.
 - Tests: 282 pass (new: Batch 8.2 collection with an outflow event and the split-tag rule; the call budget resumes).
+- Fix after the first Pi pass (2026-12-12): the forced chainrpc pass ran while the collector's own loop was reading
+  too, so the Pi went over 60 calls a minute and every HTTP 429 failed a whole series (28 failed). chainrpc now waits
+  `CHAINRPC_429_WAIT_MS` (30 s) and retries on a 429, up to 6 waits a call; past that the pass stops reading new
+  dates with a note, like the call cap, and the next pass resumes. Nothing already read is lost. Tests: 283 pass.
 
 ## UK, EU and Australia: public-sector 0.17.0 (Batch 8.1, built 2026-12-12)
 

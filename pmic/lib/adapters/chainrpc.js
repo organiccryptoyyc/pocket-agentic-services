@@ -31,6 +31,10 @@ let nextId = 1;
 // CHAINRPC_MAX_CALLS calls (the Pi's docker-compose.yaml sets 1500, about 28 minutes; unset means no
 // cap); values read are kept, so a first backfill finishes over the next passes. Not a failure.
 class BudgetSpent extends Error {}
+// HTTP 429 (over the 60-a-minute limit, for example when the collector's loop and a forced pass run
+// at once): wait CHAINRPC_429_WAIT_MS (default 30 s) and retry, up to 6 waits a call; past that the
+// pass stops reading new dates as with the budget, and the next pass resumes.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Public endpoints route each call to one of many nodes, and some nodes are not archive nodes or
 // lack a method: an error answer is retried (a different node usually answers).
 async function rpc(ctx, chain, method, params, { attempts = 3 } = {}) {
@@ -39,7 +43,13 @@ async function rpc(ctx, chain, method, params, { attempts = 3 } = {}) {
     ctx.rpcCalls = (ctx.rpcCalls || 0) + 1;
     const cap = Number(ctx.env && ctx.env.CHAINRPC_MAX_CALLS);
     if (cap > 0 && ctx.rpcCalls > cap) throw new BudgetSpent("chainrpc: call budget for this pass spent");
-    const r = await ctx.get(`chainrpc:${chain}:${method}`, rpcUrl(chain), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }) });
+    let r;
+    for (let wait = 0; ; wait++) {
+      r = await ctx.get(`chainrpc:${chain}:${method}`, rpcUrl(chain), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }) }, { allowStatus: [429] });
+      if (r.status !== 429) break;
+      if (wait >= 6) throw new BudgetSpent(`chainrpc: ${chain} still rate-limited (HTTP 429) after ${wait} waits`);
+      await sleep(Number((ctx.env && ctx.env.CHAINRPC_429_WAIT_MS) || 30000));
+    }
     let body;
     try { body = JSON.parse(r.text); } catch { throw new SchemaError(`${chain} ${method}: answer is not JSON`); }
     if (!body.error) return { result: body.result, sha: r.sha256 };
@@ -214,7 +224,7 @@ async function collect(series, ctx) {
           } catch (e) {
             if (!(e instanceof BudgetSpent)) throw e;
             ctx.budgetSpent = true;
-            ctx.notes.push(`chainrpc: call budget spent; ${s.series_id} and later series resume next pass`);
+            ctx.notes.push(`${e.message}; ${s.series_id} and later series resume next pass`);
             continue;
           }
           if (v === null) continue;

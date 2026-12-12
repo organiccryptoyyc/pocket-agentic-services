@@ -83,11 +83,39 @@ test("chainrpc call budget: a pass stops without failing and the next pass resum
   const pass = (now) => collectOnce(db, catalog, { now, dataDir: dir, env: { CHAINRPC_MAX_CALLS: "400" }, fetchImpl: makeFetch(catalog, { now }), sources: ["chainrpc"], force: true });
   const first = await pass(NOW);
   assert.equal(first.sources[0].failed.length, 0, JSON.stringify(first.sources[0].failed[0]));
-  assert.ok(first.sources[0].notes.some((n) => /call budget spent/.test(n)));
+  assert.ok(first.sources[0].notes.some((n) => /call budget/.test(n)));
   const n1 = obs(db, "chainrpc:treasury:ens").length;
   for (let i = 0; i < 12; i++) await pass(NOW);
   const n2 = obs(db, "chainrpc:treasury:ens").length;
   assert.ok(n2 > n1 && n2 >= 55, `resumed: ${n1} -> ${n2}`);
+});
+
+test("chainrpc HTTP 429: waits and retries; a long limit stops the pass without failing, the next resumes", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pmic-crypto-429-"));
+  const db = dbLib.open({ dataDir: dir });
+  const base = makeFetch(catalog, { now: NOW });
+  let n = 0;
+  const limited = (from, to) => async (url, init, o) => {
+    if (/\.api\.pocket\.network/.test(url)) {
+      n++;
+      if (n >= from && n < to) return { status: 429, ok: false, text: '{"error":"rate limited"}' };
+    }
+    return base(url, init, o);
+  };
+  const env = { CHAINRPC_429_WAIT_MS: "1", CHAINRPC_MAX_CALLS: "100000" };
+  // a short burst of 429s (3 answers) is waited out: nothing fails
+  const short = await collectOnce(db, catalog, { now: NOW, dataDir: dir, env, fetchImpl: limited(200, 203), sources: ["chainrpc"], force: true });
+  assert.equal(short.sources[0].failed.length, 0, JSON.stringify(short.sources[0].failed[0]));
+  assert.ok(obs(db, "chainrpc:treasury:ens").length >= 55);
+  // a long limit: the pass stops reading, with a note and no failures; the next pass completes
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), "pmic-crypto-429b-"));
+  const db2 = dbLib.open({ dataDir: dir2 });
+  n = 0;
+  const long = await collectOnce(db2, catalog, { now: NOW, dataDir: dir2, env, fetchImpl: limited(300, 100000), sources: ["chainrpc"], force: true });
+  assert.equal(long.sources[0].failed.length, 0, JSON.stringify(long.sources[0].failed[0]));
+  assert.ok(long.sources[0].notes.some((x) => /rate-limited \(HTTP 429\)/.test(x)));
+  await collectOnce(db2, catalog, { now: NOW, dataDir: dir2, env, fetchImpl: base, sources: ["chainrpc"], force: true });
+  assert.ok(obs(db2, "chainrpc:treasury:ens").length >= 55);
 });
 
 test("a second pass reads only new days and weeks", async () => {
