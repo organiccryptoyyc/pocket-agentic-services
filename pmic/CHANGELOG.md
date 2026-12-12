@@ -10,6 +10,8 @@
   If it leaks, delete `hub.env`, re-run `node pmic/ops/package-psm.js`, redeploy `pmic-hub` and update the Pi.
 - Skip any data source that needs a subscription or a paid license for now (owner's rule, 2026-10-04).
   Skipped items stay listed with the reason, so we know why they weren't chosen.
+  Every source skipped for cost or licence also goes on the review list in the plan doc (Source registry tab,
+  "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
 ## Distress early warning: company 0.19.0, public-sector 0.16.1 (2026-12-11)
@@ -56,6 +58,10 @@ built from dated events; this batch adds the free event sources and that score.
   inspection flagged), Amazon 84 (easing).
 - The company card changes (it lists `distress`): re-register after deploy. No Pi `.env` change; the Pi needs a pull
   and rebuild for the new sources.
+- Merged to main at 7f9c739 (branch pmic/distress, 6b1b27a). Deployed on MainNet 2026-12-11: `pmic-hub`, company
+  0.19.0 and public-sector 0.16.1, all healthy. MainNet relay (company, 03:46Z): Walmart's distress brief 83/100,
+  calm, steady, flag fatality_inspection, from the OSHA and wage events already on the hub; DOJ, FTC and CPSC events
+  arrive after the Pi pulls and rebuilds. Company card needs re-registration.
 
 ## Workforce signals: company 0.18.0, public-sector 0.16.0, supplier 0.6.1 (2026-12-11)
 
