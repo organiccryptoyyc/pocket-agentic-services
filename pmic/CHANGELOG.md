@@ -56,6 +56,15 @@ R3 (supply chain dependency graph). Branch `pmic/supply-chain`.
   - Korea imports: not on FRED.
 - Flag: the hub's existing `imf` source (WEO in Macro) falls under the same IMF terms; to be reviewed by the owner.
 - Tests: 266, all pass (11 in `test/supplychain.test.js`).
+- Deploy check (2026-12-12, MainNet): DHS answers HTTP 403 to the hub's server, so the pack could not read the UFLPA
+  list there. Fixes:
+  - A partial screen is now `incomplete`, never `low` (`assessment.complete: false`, a reason naming the list), and
+    the unavailable reason carries the error (commit fa96052 on main).
+  - The collector keeps the parsed UFLPA list (kv `supplychain:uflpa_list`) and pushes it whole with the last request
+    of a sync when it changes (`reflists` in the body; `lib/sync.js`). The hub stores it as kv `reflist:uflpa` and
+    serves it on the private route `POST /v1/reflist {name}`. The pack reads the hub's copy first, then the DHS page,
+    and a copy older than 8 days only when neither answers; `screening.uflpa_entity_list.copy` says which.
+  - Tests: 267, all pass.
 
 ## Drug manufacturing: pharma 0.15.0 (Batch 7.2, built 2026-12-12)
 

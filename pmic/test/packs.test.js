@@ -1383,10 +1383,20 @@ test("supply chain briefs (Batch 7.3): import dependence scores from history; tr
   process.env.PMIC_API_TOKEN = "hub-token";
   process.env.PMIC_SNAPSHOTS = "0";
   process.env.CSL_PRELOAD = "0";
+  process.env.UFLPA_URL = "http://127.0.0.1:9/uflpa"; // DHS refuses the hub's server: the hub's copy must serve
   delete require.cache[require.resolve("../packs/server")];
   const srv = require("../packs/server");
-  for (const k of ["PACK_FILE", "PMIC_HUB_URL", "PMIC_API_TOKEN"]) delete process.env[k];
+  for (const k of ["PACK_FILE", "PMIC_HUB_URL", "PMIC_API_TOKEN", "UFLPA_URL"]) delete process.env[k];
   const call2 = async (route, body) => ({ json: await srv.routes.get(route)(body, {}) });
+  // No list pushed yet and DHS unreachable: the loader says both.
+  await assert.rejects(srv.uflpaList(), (e) => /hub: .*not_found|no uflpa list/.test(e.message) || /hub:/.test(e.message));
+  const w = dbLib.open({ dataDir: HUB_DIR });
+  const ul = [{ name: "Acme Cotton Xinjiang Co., Ltd", aliases: [], effective: "2026-11-02" }, ...Array.from({ length: 60 }, (_, i) => ({ name: `Xinjiang Example ${i}`, aliases: [], effective: "2025-01-01" }))];
+  dbLib.kvSet(w, "reflist:uflpa", { name: "uflpa", list: ul, loaded_at: new Date().toISOString(), sha256: "x", source_url: "https://www.dhs.gov/uflpa-entity-list", received_at: new Date().toISOString() });
+  w.close();
+  const got = await srv.uflpaList();
+  assert.equal(got.via, "hub");
+  assert.equal(got.list.length, 61);
   const list = (await call2("POST /v1/verticals", {})).json;
   assert.deepEqual(list.verticals.map((v) => v.id), ["trade-dependency", "trade-restrictions"]);
   const dep = (await call2("POST /v1/brief", { vertical: "trade-dependency" })).json;

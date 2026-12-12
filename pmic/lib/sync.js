@@ -14,6 +14,19 @@ const { applyBatch: applyPricebank } = require("./pricebank");
 const attest = require("./attest");
 
 const BATCH = Number(process.env.PMIC_PUSH_BATCH || 2000);
+// Reference lists (Batch 7.3): whole lists a pack screens against, kept by the collector (kv key) and sent with the
+// last request of a push whenever they change. The hub keeps each as kv reflist:<name>, served by POST /v1/reflist.
+const REFLISTS = { uflpa: "supplychain:uflpa_list" };
+const REFLIST_MAX = 20000;
+function reflistsToSend(db) {
+  const sent = kvGet(db, "push_reflists") || {};
+  const out = {};
+  for (const [name, key] of Object.entries(REFLISTS)) {
+    const v = kvGet(db, key);
+    if (v && Array.isArray(v.list) && v.sha256 !== sent[name]) out[name] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
 const MAX_SYNC_BYTES = 8 * 1024 * 1024;
 const OBS_COLS = ["source_id", "series_id", "entity_id", "metric_name", "metric_value", "unit", "observation_time", "period", "fetch_time", "source_url",
   "raw_sha256", "transform_version", "retention_class", "confidence_score", "qc_flags", "revision", "updated_at"];
@@ -81,15 +94,21 @@ async function push(db, { url, token, fetchImpl = fetch, statusExtra = {}, resen
           FROM observation_revisions r JOIN observations o ON o.id = r.observation_id WHERE r.observation_id IN (${revIds.map(() => "?").join(",")})`).all(...revIds)
       : [];
     const last = obs.length < BATCH && evt.length < BATCH;
+    const reflists = last ? reflistsToSend(db) : null;
     const body = {
       pushed_at: new Date().toISOString(),
       observations: obs.map(({ id, ...r }) => r),
       revisions,
       events: evt.map(({ id, ...r }) => r),
+      ...(reflists ? { reflists } : {}),
       collector_status: last ? { last_collect: kvGet(db, "last_collect"), maintenance_last: kvGet(db, "maintenance_last"), open_alerts: db.prepare("SELECT kind, source_id, series_id, detail, last_seen, count FROM alerts WHERE resolved_at IS NULL ORDER BY last_seen DESC LIMIT 200").all(), ...statusExtra } : null,
     };
     if (!obs.length && !evt.length && sent.requests > 0) break;
     const missing = await post(body);
+    if (reflists) {
+      kvSet(db, "push_reflists", { ...(kvGet(db, "push_reflists") || {}), ...Object.fromEntries(Object.entries(reflists).map(([n, v]) => [n, v.sha256])) });
+      sent.reflists = Object.keys(reflists);
+    }
     if (missing.length) kvSet(db, "push_unknown_series", [...new Set([...(kvGet(db, "push_unknown_series") || []), ...missing])]);
     sent.observations += obs.length;
     sent.events += evt.length;
@@ -135,6 +154,7 @@ function apply(db, catalog, body, now = new Date()) {
   let skipped = 0;
   const unknownSeries = new Set();
   const unknownEntities = new Set();
+  const reflistsIn = [];
   tx(db, () => {
     const upObs = db.prepare(`INSERT INTO observations (${OBS_COLS.join(", ")}) VALUES (${OBS_COLS.map(() => "?").join(", ")})
       ON CONFLICT (source_id, entity_id, observation_time, metric_name) DO UPDATE SET ${OBS_COLS.filter((c) => !["source_id", "entity_id", "observation_time", "metric_name"].includes(c)).map((c) => `${c}=excluded.${c}`).join(", ")}`);
@@ -153,11 +173,27 @@ function apply(db, catalog, body, now = new Date()) {
       if (!knownEntities.has(e.entity_id)) { skipped++; unknownEntities.add(e.entity_id); continue; }
       upEvt.run(...EVT_COLS.map((c) => (e[c] === undefined ? null : e[c])));
     }
+    if (body.reflists && typeof body.reflists === "object") {
+      for (const [name, v] of Object.entries(body.reflists)) {
+        if (!REFLISTS[name] || !v || !Array.isArray(v.list) || v.list.length > REFLIST_MAX) continue;
+        kvSet(db, `reflist:${name}`, { name, list: v.list, loaded_at: v.loaded_at || null, sha256: v.sha256 || null, source_url: v.source_url || null, received_at: now.toISOString() });
+        reflistsIn.push(name);
+      }
+    }
     if (body.collector_status) kvSet(db, "collector_status", { received_at: now.toISOString(), ...body.collector_status });
     kvSet(db, "last_sync", { at: now.toISOString(), observations: body.observations.length, events: body.events.length, skipped });
   });
   const rescored = touched.size ? rescoreAll(db, catalog, { now, seriesIds: [...touched] }) : 0;
-  return { accepted_observations: body.observations.length - skipped, events: body.events.length, skipped, rescored, ...(unknownSeries.size ? { unknown_series: [...unknownSeries] } : {}), ...(unknownEntities.size ? { unknown_entities: [...unknownEntities] } : {}) };
+  return { accepted_observations: body.observations.length - skipped, events: body.events.length, skipped, rescored, ...(reflistsIn.length ? { reflists: reflistsIn } : {}), ...(unknownSeries.size ? { unknown_series: [...unknownSeries] } : {}), ...(unknownEntities.size ? { unknown_entities: [...unknownEntities] } : {}) };
+}
+
+// Hub side: POST /v1/reflist {name}: the list as the collector last read it.
+function reflist(db, body) {
+  const name = body && body.name;
+  if (!Object.prototype.hasOwnProperty.call(REFLISTS, name)) throw new ClientError(400, "invalid_input", `field 'name' must be one of ${Object.keys(REFLISTS).join(", ")}`, { field: "name", valid: Object.keys(REFLISTS) });
+  const v = kvGet(db, `reflist:${name}`);
+  if (!v) throw new ClientError(404, "not_found", `no ${name} list has been pushed yet`);
+  return v;
 }
 
 function tokenOk(header, token) {
@@ -214,4 +250,4 @@ function startIngest({ openDb, catalog }) {
   return server;
 }
 
-module.exports = { push, pushAttestations, apply, startIngest, tokenOk };
+module.exports = { push, pushAttestations, apply, startIngest, tokenOk, reflist, REFLISTS };

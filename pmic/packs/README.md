@@ -200,6 +200,9 @@ route `POST /v1/supplier/supply-chain` builds a dependency graph live.
   undisclosed parent) or low. Adds `market_context` (both briefs) and, for pfe, lly and jnj, `fda_manufacturing`
   (Batch 7.2 site and ingredient figures). Name screening is not a clearance.
 - The pack's selftest runs the supplier profile and the two briefs.
+- DHS refuses data-centre addresses, so the collector pushes the parsed UFLPA list to the hub (`POST /v1/reflist
+  {name: "uflpa"}` on the hub) and the pack screens against that copy (DHS directly when the hub has none). A list
+  that could not be read makes the level `incomplete`, never `low`.
 
 ## How a brief is scored (`pmic-vertical/1.0`)
 

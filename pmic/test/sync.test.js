@@ -106,3 +106,39 @@ test("a purged source's rows and raw files are deleted on catalog sync", async (
   assert.equal(fs.existsSync(path.join(dir, "raw", "nifc")), false);
   assert.deepEqual(catalog.purged_sources, ["defillama"]);
 });
+
+test("Batch 7.3: the UFLPA list the collector read is pushed whole to the hub once per change and served by /v1/reflist", async () => {
+  const { reflist } = require("../lib/sync");
+  const catalog = catalogLib.load();
+  const now = new Date();
+  const piDir = fs.mkdtempSync(path.join(os.tmpdir(), "pmic-pi-"));
+  const pi = dbLib.open({ dataDir: piDir });
+  await collectOnce(pi, catalog, { now, dataDir: piDir, env: {}, sources: ["supplychain"], fetchImpl: makeFetch(catalog, { now }) });
+  const kept = dbLib.kvGet(pi, "supplychain:uflpa_list");
+  assert.ok(kept && kept.list.length >= 70 && kept.sha256, "the collector keeps the parsed list");
+  const hub = dbLib.open({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), "pmic-hub-")) });
+  dbLib.syncCatalog(hub, catalog, now.toISOString());
+  const bodies = [];
+  const fetchImpl = async (url, init) => {
+    const b = JSON.parse(init.body);
+    bodies.push(b);
+    return { ok: true, status: 200, text: async () => JSON.stringify(apply(hub, catalog, b, now)) };
+  };
+  const sent = await push(pi, { url: "http://hub", token: "t", fetchImpl });
+  assert.deepEqual(sent.reflists, ["uflpa"]);
+  assert.equal(bodies.filter((b) => b.reflists).length, 1, "sent once, with the last request");
+  const r = reflist(hub, { name: "uflpa" });
+  assert.equal(r.list.length, kept.list.length);
+  assert.equal(r.sha256, kept.sha256);
+  assert.ok(r.list.some((e) => e.name.startsWith("Acme Cotton Xinjiang")));
+  assert.ok(r.received_at && r.loaded_at);
+  bodies.length = 0;
+  await push(pi, { url: "http://hub", token: "t", fetchImpl });
+  assert.equal(bodies.filter((b) => b.reflists).length, 0, "unchanged: not sent again");
+  assert.throws(() => reflist(hub, { name: "ofac" }), (e) => e.status === 400 && e.code === "invalid_input");
+  const empty = dbLib.open({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), "pmic-hub-")) });
+  assert.throws(() => reflist(empty, { name: "uflpa" }), (e) => e.status === 404 && e.code === "not_found");
+  // A hub ignores lists it does not know and oversized ones.
+  apply(empty, catalog, { observations: [], events: [], reflists: { other: { list: [] }, uflpa: { list: new Array(20001).fill({}) } } }, now);
+  assert.throws(() => reflist(empty, { name: "uflpa" }), (e) => e.status === 404);
+});
