@@ -254,6 +254,9 @@ async function collect(series, ctx) {
     try {
       const r = await ctx.get("supplychain:uflpa", UFLPA, { headers: { "User-Agent": UA } });
       const list = parseUflpa(r.text);
+      // The whole list goes to the hub with the next push (lib/sync.js reflists): DHS refuses data-centre
+      // addresses, so the supplier pack on the hub's server screens against this copy.
+      ctx.kvSet("uflpa_list", { list, loaded_at: new Date().toISOString(), sha256: r.sha256, source_url: UFLPA });
       for (const s of uf) {
         if (s.params.metric === "uflpa_added") {
           for (const [m, n] of monthlyCounts(list.map((e) => [e.effective, 1]), ctx.since(s), ctx.now)) push(s, n, m, m.slice(0, 7), UFLPA, r.sha256);

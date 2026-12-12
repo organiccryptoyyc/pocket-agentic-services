@@ -168,7 +168,7 @@ function screenNodes(top, subs, csl, uflpa) {
     const matches = uflpaScreen(topNames, uflpa).map((m) => ({ ...m, node: nodeFor(top, m.matched_name) }));
     const idx = exactIndex(uflpa, uflpaEntries);
     for (const s of subs) for (const [nm, { e }] of [s.legal_name, ...(s.other_names || [])].flatMap((nm) => (idx.get(S.nameKey(nm)) || []).map((x) => [nm, x]))) matches.push({ match: "exact", matched_name: nm, list: "UFLPA Entity List (DHS)", listed_name: e.name, effective: e.effective, source_list_url: UFLPA_PAGE, node: s.lei });
-    res.uflpa = { entities_screened: (uflpa.list || []).length, list_read_at: uflpa.loaded_at || null, matches: matches.slice(0, 50) };
+    res.uflpa = { entities_screened: (uflpa.list || []).length, list_read_at: uflpa.loaded_at || null, ...(uflpa.via ? { copy: uflpa.via === "hub" ? "PMIC hub copy of the DHS page" : "DHS page" } : {}), matches: matches.slice(0, 50) };
   }
   return res;
 }

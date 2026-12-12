@@ -19,6 +19,7 @@
 //   POST /v1/snapshots/record {service_id, entity_id, kind, as_of?, payload}   packs record entity answers (writes)
 //   POST /v1/sources   {}                                             source health + collector status
 //   POST /v1/alerts    {open_only?, source_id?, limit?}
+//   POST /v1/reflist   {name}                                         a reference list the collector pushed (uflpa)
 //   POST /v1/prices    {assets: ["ethereum:0x..."], max_age_s?}         price bank replica (read-only)
 //   POST /v1/token-risk {tokens: [{chain, address}], max_age_s?}         token-risk replica (queues uncovered tokens)
 //   GET  /v1/version, /v1/health (also /healthz, for PSM)
@@ -129,6 +130,9 @@ function build() {
         return Q.sources(d, { collectorStatus: r ? JSON.parse(r.v) : null });
       })],
       ["POST /v1/alerts", route(Q.alerts)],
+      // Batch 7.3: reference lists the collector pushes whole (the UFLPA Entity List), for packs whose servers
+      // the list's site refuses.
+      ["POST /v1/reflist", route((d, body) => require("./lib/sync").reflist(d, body))],
       ["POST /v1/prices", route((d, body) => require("./lib/pricebank").query(d, body))],
       ["POST /v1/attestations", route((d, body) => require("./lib/attest").query(d, body))],
       // Build 2: the Pi's token-risk replica; an uncovered token is queued for the Pi's next run.

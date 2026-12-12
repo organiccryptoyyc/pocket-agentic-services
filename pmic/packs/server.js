@@ -690,6 +690,7 @@ let SUPPLIER = null;
 // {vertical, vertical_from} borrows another bundle's (the supplier pack: a hazard block on profile and score).
 // package-psm.js inlines a borrowed vertical as exposure.vertical_def, since a deployed pack ships one bundle.
 let EXPOSURE = null;
+let UFLPA_LOADER = null;
 if (PACK.exposure) {
   const X = require("./lib/exposure");
   const GEO = require("./lib/geocode");
@@ -865,30 +866,47 @@ if ((PACK.extra_routes || []).includes("supplier")) {
     }
   };
   if (process.env.CSL_PRELOAD !== "0") csl().catch(() => {}); // warm it at start, so the first answer does not wait
-  // Batch 7.3: the UFLPA Entity List (DHS page, about 140 KB), read once a day; the last good copy is kept on failure.
+  // Batch 7.3: the UFLPA Entity List. DHS refuses data-centre addresses (HTTP 403 from the hub's server), so the
+  // collector reads the page and pushes the parsed list to the hub (lib/sync.js reflists): the hub's copy first, the
+  // DHS page second, and a copy older than 8 days only when neither answers (its loaded_at says how old it is).
   const UFLPA_URL = process.env.UFLPA_URL || "https://www.dhs.gov/uflpa-entity-list";
+  const UFLPA_MAX_AGE = 8 * 86400000;
   const U = require("./lib/uflpa");
   let uflpaState = null;
   const uflpa = async () => {
-    if (uflpaState && Date.now() - uflpaState.fetched < 24 * 3600000) return uflpaState;
+    if (uflpaState && Date.now() - uflpaState.fetched < 6 * 3600000 && Date.now() - Date.parse(uflpaState.loaded_at) < UFLPA_MAX_AGE) return uflpaState;
+    const why = [];
+    let stale = null;
+    try {
+      const r = await hub("/v1/reflist", { name: "uflpa" });
+      if (!Array.isArray(r.list) || r.list.length < 50) throw new Error(`only ${Array.isArray(r.list) ? r.list.length : 0} entities`);
+      const st = { list: r.list, loaded_at: r.loaded_at, via: "hub", fetched: Date.now() };
+      if (Date.now() - Date.parse(r.loaded_at) < UFLPA_MAX_AGE) return (uflpaState = st);
+      stale = st;
+      why.push(`hub copy from ${r.loaded_at}`);
+    } catch (e) {
+      why.push(`hub: ${String(e.message).slice(0, 60)}`);
+    }
     try {
       const ctl = new AbortController();
       const t = setTimeout(() => ctl.abort(), SUP_TIMEOUT);
       let html;
       try {
         const res = await fetch(UFLPA_URL, { headers: { "User-Agent": "PMIC-supplier/0.7 (public data research)" }, signal: ctl.signal });
-        if (!res.ok) throw new Error(`uflpa ${res.status}`);
+        if (!res.ok) throw new Error(`dhs ${res.status}`);
         html = await res.text();
       } finally {
         clearTimeout(t);
       }
-      uflpaState = { list: U.parseUflpa(html), loaded_at: new Date().toISOString(), fetched: Date.now() };
-      return uflpaState;
+      return (uflpaState = { list: U.parseUflpa(html), loaded_at: new Date().toISOString(), via: "dhs", fetched: Date.now() });
     } catch (e) {
-      if (uflpaState) return uflpaState;
-      throw e;
+      why.push(String(e.message).slice(0, 60));
     }
+    const older = [stale, uflpaState].filter(Boolean).sort((a, b) => Date.parse(b.loaded_at) - Date.parse(a.loaded_at))[0];
+    if (older) return (uflpaState = { ...older, fetched: Date.now() });
+    throw new Error(why.join("; "));
   };
+  UFLPA_LOADER = uflpa;
   const deps = () => ({ usa, gleif, hubResolve, echo, dol, sec, secText, secTickers, csl, sourceproof, service: PACK.service_id, version: PACK.version, now: Date.now() });
   const FIELDS = { profile: ["supplier"], contracts: ["supplier", "from", "to", "sort", "limit", "family"], relationships: ["supplier", "from", "to"], compliance: ["supplier", "from", "to"], "financial-risk": ["supplier", "from", "to"], score: ["supplier", "from", "to", "verify"] };
   const FN = { profile: S.profile, contracts: S.contracts, relationships: S.relationships, compliance: R.compliance, "financial-risk": R.financialRisk, score: Sc.score };
@@ -1157,4 +1175,5 @@ if (require.main === module) {
     .listen(PORT, () => console.log(JSON.stringify({ service: PACK.service_id, version: PACK.version, port: PORT, hub: HUB, listening: true })));
 }
 
-module.exports = { routes, PACK, usageDone, PROBE_PATHS, routeExamples, exposure: () => EXPOSURE };
+// Batch 7.3: the supplier pack's UFLPA loader, for tests.
+module.exports = { routes, PACK, usageDone, PROBE_PATHS, routeExamples, exposure: () => EXPOSURE, uflpaList: () => UFLPA_LOADER && UFLPA_LOADER() };
