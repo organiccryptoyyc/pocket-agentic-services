@@ -44,8 +44,9 @@ built from dated events; this batch adds the free event sources and that score.
   points per 90-day window; flags include `bankruptcy_filing`, `criminal_action`, `government_lawsuit` and
   `fatality_inspection`. DOJ, FTC and CPSC join the evidence packet and `/v1/changes`.
 - Public-sector 0.16.1: its `cpsc` scope is pinned to `us-consumer-products`, so the company recall series stay out.
-- Skipped, with reasons: **PACER** bankruptcy and litigation dockets (paid per page). **CourtListener** (free RECAP
-  copies of PACER dockets) needs an account token: not added until the owner decides. **ftc.gov** cases and press
+- Skipped, with reasons: **PACER** bankruptcy and litigation dockets (paid per page). **CourtListener** (RECAP copies
+  of PACER dockets): its APIs are a Free Law Project membership benefit or commercial agreement, so paid (owner,
+  2026-12-11). **ftc.gov** cases and press
   releases (access denied to automated requests from the PC; Federal Register and DOJ cover the formal actions).
 - Live check (2026-12-11, scratch hub): DOJ 52 series and 7 events in the last year (Walmart $50M opioid settlement,
   Amazon $2.25M FCRA settlement, Disney $10M children's privacy penalty, Lockheed $29.5M, AmerisourceBergen $1M, GD-OTS,
