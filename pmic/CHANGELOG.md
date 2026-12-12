@@ -43,6 +43,11 @@ R9 (manufacturing dependencies, ingredients, facility concentration). Branch `pm
 - Skipped: FDA Data Dashboard inspection and citation datasets (the download is generated in the browser through a
   Qlik session; the dashboard API needs an authorization key request, free). Not a paid source.
 - Tests: 254/254 (manufacturing.test.js 7, packs.test.js +1).
+- Done 2026-12-12: merged (f18deba), plus a /v1/verticals fix listing series-template inputs instead of null (996f625,
+  pharma and energy redeployed). Hub, pharma 0.15.0 deployed on hetzner-mainnet; Pi pass fdamfg 34 series, 0 failed.
+  Pharma card re-registered on MainNet (tx F6101967662158BB848C64E7D8FBA60ADE296C9D930113E8B1150067F2D4DA3C, block
+  1,048,490; same content as the file). MainNet relay: selftest passes all 10 briefs (manufacturing-concentration 68,
+  api-supply 74); company-manufacturing pfe 85 resilient, with the weekly site inputs pending until four weeks of history.
 
 ## Energy and grid: macro 0.14.0, new pmic-energy-signals 0.1.0 (Batch 7.1, built 2026-12-12)
 
