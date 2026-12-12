@@ -1369,6 +1369,9 @@ test("pharma manufacturing (Batch 7.2): concentration, API supply and company fo
     assert.equal(b.status, "ok", id);
     assert.ok(b.inputs.some((i) => i.series_id === `fdamfg:${id}:ingredients_thin_supply_pct_quarterly`), id);
   }
+  // Series-template metrics are listed by their template, not as null.
+  const list = (await call(P, "POST", "/v1/verticals", {})).json;
+  assert.ok(list.verticals.find((v) => v.id === "company-manufacturing").inputs.includes("fdamfg:{ENTITY}:ingredients_thin_supply_pct_quarterly"));
   const self = await call(P, "GET", "/v1/selftest");
   assert.equal(self.status, 200);
 });

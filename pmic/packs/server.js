@@ -457,7 +457,7 @@ function verticalList() {
       ...(needsEntity(v) ? { entities: PACK.entities } : {}),
       labels: v.labels || null,
       note: v.note || null,
-      inputs: v.members ? v.members.map((m) => m.series_id) : v.metrics ? v.metrics.map((m) => (typeof m === "string" ? m : m.metric)) : null,
+      inputs: v.members ? v.members.map((m) => m.series_id) : v.metrics ? v.metrics.map((m) => (typeof m === "string" ? m : m.metric || m.series)) : null,
     })),
     ...(PACK.extra_routes || []).includes("inflation_adjust") ? { extra_routes: ["POST /v1/inflation/adjust {amount, from: \"YYYY-MM\", to?}"] } : {},
     ...(PACK.extra_routes || []).includes("crypto_tools") ? { extra_routes: ["POST /v1/tools/address {address}", "POST /v1/tools/units {amount, from, to, decimals?}"] } : {},
