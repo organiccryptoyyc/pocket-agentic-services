@@ -61,7 +61,9 @@ built from dated events; this batch adds the free event sources and that score.
 - Merged to main at 7f9c739 (branch pmic/distress, 6b1b27a). Deployed on MainNet 2026-12-11: `pmic-hub`, company
   0.19.0 and public-sector 0.16.1, all healthy. MainNet relay (company, 03:46Z): Walmart's distress brief 83/100,
   calm, steady, flag fatality_inspection, from the OSHA and wage events already on the hub; DOJ, FTC and CPSC events
-  arrive after the Pi pulls and rebuilds. Company card needs re-registration.
+  arrive after the Pi pulls and rebuilds. Company card re-registered by the owner on MainNet 2026-12-11: tx
+  DD1632FBC4124C004C2D056AEEED31022035FB06A7FCD2FC59AB44BC20D6A42C, block 1,047,660; the on-chain card matches the file
+  (3,552 bytes).
 
 ## Workforce signals: company 0.18.0, public-sector 0.16.0, supplier 0.6.1 (2026-12-11)
 
