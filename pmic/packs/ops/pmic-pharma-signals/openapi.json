@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Pharma Safety and Approval Signals",
-    "version": "0.14.0",
-    "description": "Scored drug-market and company safety briefs from openFDA, FDA and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations."
+    "version": "0.15.0",
+    "description": "Scored drug-market and company safety briefs from openFDA, FDA and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, drug price inflation (CPI and PPI), and drug manufacturing: where active-ingredient plants are, firms on FDA import alert 66-40, Drug Master File supply, and each company's registered sites and ingredient supplier depth. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations."
   },
   "servers": [
     {
@@ -69,7 +69,10 @@
                       "drug-shortages",
                       "device-safety",
                       "drug-prices",
-                      "fda-enforcement"
+                      "fda-enforcement",
+                      "manufacturing-concentration",
+                      "api-supply",
+                      "company-manufacturing"
                     ]
                   },
                   "entity_id": {
@@ -190,7 +193,8 @@
                       "ctgov",
                       "openfda",
                       "bls",
-                      "fdawl"
+                      "fdawl",
+                      "fdamfg"
                     ]
                   },
                   "horizon": {
@@ -510,7 +514,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "description": "One of pfe, lly, jnj, us-drug-market, us-fda-compliance (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
+                    "description": "One of pfe, lly, jnj, us-drug-market, us-fda-compliance, us-drug-supply (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
                   },
                   "from": {
                     "type": "string",
@@ -588,7 +592,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "description": "One of pfe, lly, jnj, us-drug-market, us-fda-compliance (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
+                    "description": "One of pfe, lly, jnj, us-drug-market, us-fda-compliance, us-drug-supply (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered."
                   },
                   "since": {
                     "type": "string",
@@ -664,7 +668,10 @@
                             "drug-shortages",
                             "device-safety",
                             "drug-prices",
-                            "fda-enforcement"
+                            "fda-enforcement",
+                            "manufacturing-concentration",
+                            "api-supply",
+                            "company-manufacturing"
                           ]
                         },
                         "entity_id": {
@@ -826,7 +833,10 @@
                             "drug-shortages",
                             "device-safety",
                             "drug-prices",
-                            "fda-enforcement"
+                            "fda-enforcement",
+                            "manufacturing-concentration",
+                            "api-supply",
+                            "company-manufacturing"
                           ]
                         },
                         "entity_id": {

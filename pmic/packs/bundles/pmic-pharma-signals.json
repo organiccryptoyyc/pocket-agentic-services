@@ -2,25 +2,26 @@
   "_comment": "Health and pharma verticals: openFDA safety and approvals, and ClinicalTrials.gov pipelines (batch 2).",
   "service_id": "pmic-pharma-signals",
   "display_name": "PMIC Pharma Safety and Approval Signals",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "evidence_packet": {
     "_comment": "POST /v1/evidence-packet (0.8.0): dated openFDA (recalls, approvals, shortages), ClinicalTrials.gov (stopped trials) and FDA warning-letter events for a company or the US drug market. SEC filings live in pmic-company-signals.",
-    "entities": ["pfe", "lly", "jnj", "us-drug-market", "us-fda-compliance"],
+    "entities": ["pfe", "lly", "jnj", "us-drug-market", "us-fda-compliance", "us-drug-supply"],
     "sources": [
       {"source_id": "openfda", "entities": ["pfe", "lly", "jnj", "us-drug-market"]},
       {"source_id": "ctgov", "entities": ["pfe", "lly", "jnj"]},
-      {"source_id": "fdawl", "entities": ["pfe", "lly", "jnj", "us-fda-compliance"]}
+      {"source_id": "fdawl", "entities": ["pfe", "lly", "jnj", "us-fda-compliance"]},
+      {"source_id": "fdamfg", "entities": ["pfe", "lly", "jnj", "us-drug-supply"]}
     ]
   },
   "changes": {
     "_comment": "POST /v1/changes (Batch 4.2, 0.14.0): what changed about a pharma company or topic since a date: new and revised openFDA, ClinicalTrials.gov and FDA warning-letter data and events, and changed answers any service recorded about it. Also the source of events for /v1/watch {entity_id} targets.",
-    "entities": ["us-drug-market", "us-fda-compliance"],
-    "source_ids": ["openfda", "ctgov", "fdawl"],
+    "entities": ["us-drug-market", "us-fda-compliance", "us-drug-supply"],
+    "source_ids": ["openfda", "ctgov", "fdawl", "fdamfg"],
     "awards": false,
     "answers": true
   },
   "category": "health",
-  "description": "Scored drug-market and company safety briefs from openFDA, FDA and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations.",
+  "description": "Scored drug-market and company safety briefs from openFDA, FDA and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, drug price inflation (CPI and PPI), and drug manufacturing: where active-ingredient plants are, firms on FDA import alert 66-40, Drug Master File supply, and each company's registered sites and ingredient supplier depth. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations.",
   "default_horizon": "90d",
   "cache_seconds": 300,
   "hub_scope": [
@@ -31,7 +32,8 @@
     {"source_id": "ctgov"},
     {"source_id": "openfda", "entity_id": "us-devices"},
     {"source_id": "bls", "entity_id": "us-drug-market"},
-    {"source_id": "fdawl"}
+    {"source_id": "fdawl"},
+    {"source_id": "fdamfg"}
   ],
   "events_scope": {"industry": "pharma"},
   "entities": ["pfe", "lly", "jnj"],
@@ -146,6 +148,61 @@
         {"series_id": "fdawl:drug_warning_letters_monthly", "weight": 2},
         {"series_id": "fdawl:device_warning_letters_monthly"},
         {"series_id": "fdawl:warning_letters_monthly"}
+      ]
+    },
+    {
+      "id": "manufacturing-concentration",
+      "title": "Drug manufacturing concentration",
+      "question": "Is US drug supply getting more concentrated in a few countries, and are more foreign plants being blocked at the border?",
+      "kind": "composite",
+      "note": "Higher score means more diversified than usual: a smaller share of FDA-registered active-ingredient (API) manufacturing sites in China and India, lower country concentration of those sites (HHI), more API sites in all, and fewer firms on FDA import alert 66-40 (drugs held at the border because the plant has not met drug GMPs), in all and from China and India, with fewer added each month. Registered establishments and the US share of API sites are watch items. Site and red-list counts are weekly snapshots, listed under pending_inputs until four weeks are stored; monthly additions count today's red list by published date (firms removed since are not in it). New red-list firms are listed under recent_events.",
+      "labels": {"high": "diversified", "mid": "normal", "low": "concentrated"},
+      "trend_words": {"up": "diversifying", "down": "concentrating"},
+      "events_entities": ["us-drug-supply"],
+      "event_types": ["import_alert"],
+      "members": [
+        {"series_id": "fdamfg:us-drug-supply:api_sites_china_india_pct_weekly", "weight": 2, "pending_until_scored": true},
+        {"series_id": "fdamfg:us-drug-supply:api_site_country_hhi_weekly", "pending_until_scored": true},
+        {"series_id": "fdamfg:us-drug-supply:api_sites_weekly", "pending_until_scored": true},
+        {"series_id": "fdamfg:us-drug-supply:redlist_china_india_weekly", "weight": 2, "pending_until_scored": true},
+        {"series_id": "fdamfg:us-drug-supply:redlist_firms_weekly", "pending_until_scored": true},
+        {"series_id": "fdamfg:us-drug-supply:redlist_added_monthly"},
+        {"series_id": "fdamfg:us-drug-supply:registered_sites_weekly", "pending_until_scored": true},
+        {"series_id": "fdamfg:us-drug-supply:api_sites_us_pct_weekly", "pending_until_scored": true}
+      ]
+    },
+    {
+      "id": "api-supply",
+      "title": "Active ingredient supply",
+      "question": "Are more firms lining up to supply active drug ingredients to the US market?",
+      "kind": "composite",
+      "note": "Higher score means a deeper supplier base than usual: more Type II Drug Master Files (the file an active-ingredient maker submits so drug makers can cite it) filed each quarter (from FDA's quarterly DMF list, which keeps closed DMFs, so the filing history is complete) and more FDA-registered API manufacturing sites. Active Type II DMFs by submission quarter are a watch item: closed DMFs drop out of the list, so past quarters read low.",
+      "labels": {"high": "deep", "mid": "normal", "low": "thin"},
+      "trend_words": {"up": "deepening", "down": "thinning"},
+      "members": [
+        {"series_id": "fdamfg:us-drug-supply:type2_dmfs_new_quarterly", "weight": 2},
+        {"series_id": "fdamfg:us-drug-supply:type2_dmfs_active_quarterly"},
+        {"series_id": "fdamfg:us-drug-supply:api_sites_weekly", "pending_until_scored": true}
+      ]
+    },
+    {
+      "id": "company-manufacturing",
+      "title": "Company manufacturing footprint and ingredient supply",
+      "question": "How exposed is this drug maker's manufacturing: few countries, thin outside supply of its ingredients?",
+      "kind": "entity_composite",
+      "note": "For Pfizer, Eli Lilly or Johnson & Johnson. Higher score means more resilient than usual: fewer of the company's active ingredients (from its openFDA NDC listings) with only one or two outside suppliers (other firms holding an active Type II DMF), more outside suppliers per ingredient, more countries with FDA-registered establishments and lower country concentration (HHI). Establishments are matched on firm or registrant name in FDA's registration file (DECRS), so subsidiaries registered under another name count. Site count, foreign share, API sites and the share of ingredients with no outside DMF (mostly biologics made in-house) are watch items. Establishments added or no longer registered are listed under recent_events.",
+      "labels": {"high": "resilient", "mid": "normal", "low": "exposed"},
+      "trend_words": {"up": "strengthening", "down": "weakening"},
+      "include_events": true,
+      "metrics": [
+        {"series": "fdamfg:{ENTITY}:ingredients_thin_supply_pct_quarterly", "weight": 2},
+        {"series": "fdamfg:{ENTITY}:ingredient_outside_holders_median_quarterly"},
+        {"series": "fdamfg:{ENTITY}:site_country_hhi_weekly", "pending_until_scored": true},
+        {"series": "fdamfg:{ENTITY}:site_countries_weekly", "pending_until_scored": true},
+        {"series": "fdamfg:{ENTITY}:sites_weekly", "pending_until_scored": true},
+        {"series": "fdamfg:{ENTITY}:foreign_sites_pct_weekly", "pending_until_scored": true},
+        {"series": "fdamfg:{ENTITY}:api_sites_weekly", "pending_until_scored": true},
+        {"series": "fdamfg:{ENTITY}:ingredients_no_outside_dmf_pct_quarterly"}
       ]
     }
   ]

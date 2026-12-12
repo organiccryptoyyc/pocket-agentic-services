@@ -14,6 +14,36 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Drug manufacturing: pharma 0.15.0 (Batch 7.2, built 2026-12-12)
+
+R9 (manufacturing dependencies, ingredients, facility concentration). Branch `pmic/pharma-mfg`.
+
+- Hub source `fdamfg` (public domain, no key, cadence daily), 34 series:
+  - DECRS (accessdata.fda.gov/cder/drls_reg.zip, daily): weekly snapshots of registered establishments, API sites,
+    API share in China and India, API site country HHI, US share; per company (pfe, lly, jnj) sites, countries,
+    country HHI, foreign share, API sites. Matched on firm or registrant name, deduplicated by FEI (Pfizer's
+    Wyeth and Hospira registrations count). Contact names and emails in the file are never read. A company site
+    added or no longer registered becomes a `facility_registration` event (from the second pass).
+  - Import alert 66-40 red list: weekly totals (all, China and India), monthly additions by published date
+    (backfilled; firms removed since are not on the page), each listing in the event window an `import_alert` event.
+  - DMF list (quarterly xlsx linked from the DMF page; read once per list): Type II DMFs filed per quarter (10
+    years) and active Type II by submission quarter (watch: closed DMFs drop out). Per company, for each active
+    ingredient in its openFDA NDC listings, the outside holders of an active Type II DMF: share with only 1-2
+    (thin), median per ingredient, share with none (mostly in-house biologics), 20 quarters.
+- New entity `us-drug-supply`. `lib/xlsx.js` gains `eachChunk` and `eachSheetRow` (streams the 500 MB DMF sheet in
+  about 4 s and 150 MB of memory). Per-company config metrics may now set `frequency`.
+- Pharma 0.15.0: `manufacturing-concentration`, `api-supply`, `company-manufacturing`. A vertical member may set
+  `pending_until_scored` (packs/lib/verticals.js): while its series has fewer readings than a percentile needs it is
+  listed under `pending_inputs` and left out of coverage, so new weekly snapshots don't blank the brief. Set only on
+  the new DECRS and red-list members; other packs unchanged. Pharma card changed (3,463 bytes): re-register.
+- Live run against FDA (PC, 2026-12-12): 307 observations, 0 rejected, 49 red-list events. 2,405 API sites, 44.1%
+  in China and India; 467 red-list firms (268 China and India); 15,811 active Type II DMFs, 321 filed in 2026-Q3.
+  Pfizer 28 sites in 13 countries, Lilly 10 in 5, J&J 21 in 10; thin-supply ingredients Pfizer 14.6%, Lilly 20%,
+  J&J 4.7%.
+- Skipped: FDA Data Dashboard inspection and citation datasets (the download is generated in the browser through a
+  Qlik session; the dashboard API needs an authorization key request, free). Not a paid source.
+- Tests: 254/254 (manufacturing.test.js 7, packs.test.js +1).
+
 ## Energy and grid: macro 0.14.0, new pmic-energy-signals 0.1.0 (Batch 7.1, built 2026-12-12)
 
 - Hub source `eiaapi` (EIA API v2; free key `EIA_API_KEY`, email registration; `required_key`, so missing_key until
