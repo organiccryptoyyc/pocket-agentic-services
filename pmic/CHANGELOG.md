@@ -68,6 +68,16 @@ R19 (international coverage after Canada). Branch `pmic/international`.
 - Local brief check on live data (all five sources collected from this PC): `international-procurement` 22 quiet
   (UK award notices 2,198 in 2026-11, the lowest in the series; AusTender pending its backfill);
   `international-business-health` 57 normal (14 of 14 inputs; the two ASIC snapshots pending).
+- Done 2026-12-12 on MainNet:
+  - Merged (6c1e2bd); hub and public-sector 0.17.0 deployed on hetzner-mainnet.
+  - Pi forced passes: ukgov, ted, eurostat, asic and austender, all `failed: 0` (the collector had already run them
+    after the rebuild; the ukgov push carried 722 observations and 320 events; austender continues its backfill
+    every 6 hours).
+  - Public-sector card re-registered: tx 062264C8A531F5727986C10A4AC6E9CA595FA71716D1F197BCB3AF838FC40E29, block
+    1,048,619 (100,000 CU per relay); card_diff: same content as the file (3,776 bytes on chain, 3,775 in the
+    file, its trailing newline).
+  - Relay checks (wallet pmic-public-beta-app): /v1/verticals lists 18 briefs at 0.17.0;
+    `international-procurement` 23 quiet (5 of 5 inputs); `international-business-health` 57 normal (14 of 14).
 
 ## Supply chain: supplier 0.7.0 (Batch 7.3, built 2026-12-12)
 
