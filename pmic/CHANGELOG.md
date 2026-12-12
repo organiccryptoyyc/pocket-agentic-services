@@ -64,6 +64,10 @@ built from dated events; this batch adds the free event sources and that score.
   arrive after the Pi pulls and rebuilds. Company card re-registered by the owner on MainNet 2026-12-11: tx
   DD1632FBC4124C004C2D056AEEED31022035FB06A7FCD2FC59AB44BC20D6A42C, block 1,047,660; the on-chain card matches the file
   (3,552 bytes).
+- Fix (Pi check, 2026-12-12): company recall events did not arrive because `cpsc` already had an events watermark
+  from its national recalls, so only newer recalls were read as events (the monthly company counts were fine).
+  `cpsc` now has `events_version: 2`, so the next run reads the full event window once. Collector-only: Pi pull and
+  rebuild.
 
 ## Workforce signals: company 0.18.0, public-sector 0.16.0, supplier 0.6.1 (2026-12-11)
 
