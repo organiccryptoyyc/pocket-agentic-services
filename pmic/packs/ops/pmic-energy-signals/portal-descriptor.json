@@ -1,0 +1,356 @@
+{
+  "serviceId": "pmic-energy-signals",
+  "displayName": "PMIC Energy and Infrastructure Risk",
+  "description": "Electricity grid stress by US region from daily EIA-930 data (demand against its own history, demand above the day-ahead forecast, reliance on imports), US electricity (demand, nuclear outages, gas storage, retail prices, generation by fuel), power costs and fuel supply. Every brief is a 0-100 reading against each input's own history, with drivers, flags, confidence and a citation for every input. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.",
+  "category": "energy",
+  "protocols": [
+    "rest"
+  ],
+  "inputSchema": {
+    "type": "object",
+    "description": "Body for POST /v1/brief (other routes take similar small bodies).",
+    "properties": {
+      "vertical": {
+        "type": "string",
+        "enum": [
+          "grid-stress",
+          "us-electricity",
+          "power-costs",
+          "fuel-supply"
+        ],
+        "description": "Which brief. POST /v1/verticals describes each."
+      },
+      "entity_id": {
+        "type": "string",
+        "description": "An EIA-930 grid region: grid-us48, grid-cal, grid-car, grid-cent, grid-fla, grid-mida, grid-midw, grid-ne, grid-nw, grid-ny, grid-se, grid-sw, grid-ten, grid-tex (grid-us48 is the Lower 48). A US state also works, as TX, us-tx or Texas, or a region name or EIA code (Texas grid, New England is NE): it maps to the grid region that mainly serves it. The answer's entity_resolution says what matched. Required for grid-stress."
+      },
+      "horizon": {
+        "type": "string",
+        "enum": [
+          "7d",
+          "30d",
+          "90d",
+          "365d"
+        ],
+        "description": "Comparison window; default 30d."
+      }
+    },
+    "required": [
+      "vertical"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "service": {
+        "type": "string"
+      },
+      "pack_version": {
+        "type": "string"
+      },
+      "vertical": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "question": {
+        "type": "string"
+      },
+      "entity": {
+        "description": "The company ({entity_id, name, ticker, industry, identifiers {lei, cik, isin}}) on company briefs; absent otherwise."
+      },
+      "entity_resolution": {
+        "type": "object",
+        "description": "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, name_prefix, ...)."
+      },
+      "horizon": {
+        "type": "string"
+      },
+      "score": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0,
+        "maximum": 100,
+        "description": "Integer 0-100, or null when status is insufficient_data."
+      },
+      "label": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The vertical's label for the score, or null with no score."
+      },
+      "trend": {
+        "type": "string"
+      },
+      "trend_basis": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "score_history, input_trends, or null when there is no trend."
+      },
+      "drivers": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "risk_flags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "confidence": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "inputs": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "watch": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "recent_events": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "citations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "attestation": {
+        "type": "object",
+        "description": "Signed input attestations for the series this answer cites (Verified layer). Each series has a verification status (valid, stale, invalid, or missing when no cross-check is run for it) and, unless invalid, the envelope exactly as the collector signed it: Ed25519 over an RFC 8785 payload, public key in config/attestation_keys.json. Attestation only: it never changes a score, label or value.",
+        "properties": {
+          "schema_version": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "series": {
+                "type": "integer"
+              },
+              "valid": {
+                "type": "integer"
+              },
+              "stale": {
+                "type": "integer"
+              },
+              "invalid": {
+                "type": "integer"
+              },
+              "missing": {
+                "type": "integer"
+              }
+            }
+          },
+          "statement": {
+            "type": "string"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "series_id": {
+                  "type": "string"
+                },
+                "verification_status": {
+                  "type": "string",
+                  "enum": [
+                    "valid",
+                    "stale",
+                    "invalid",
+                    "missing"
+                  ]
+                },
+                "verification_detail": {
+                  "type": "string"
+                },
+                "envelope": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "verified": {
+        "type": "object",
+        "description": "The shared pocket-agentic-envelope/3 block: who the answer is about (a company by SEC CIK, else the pack's topic), when it was true (as_of), what was concluded (assessment, copied from status/score/label/confidence), how fresh it is (freshness), how much was covered (coverage), the sources behind it (evidence, at most 50: publisher, authority type, observation, publish and retrieval times, SHA-256 of the raw payload, signed cross-check status), the material findings (findings: the headline and each input, with materiality, confidence, coverage, verification status and the evidence each cites), what is missing or unverified (gaps), what it does not establish (limitations), and a request_id. Never an authorization to act. Full schema: https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/docs/envelope/pocket-agentic-envelope-v3.schema.json. Also on /v1/overview, /v1/events and /v1/tools/address.",
+        "properties": {
+          "schema": {
+            "type": "string",
+            "enum": [
+              "pocket-agentic-envelope/3"
+            ]
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_version": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "object"
+          },
+          "as_of": {
+            "type": "string"
+          },
+          "generated_at": {
+            "type": "string"
+          },
+          "assessment": {
+            "type": "object"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "method": {
+            "type": "object"
+          },
+          "freshness": {
+            "type": "object"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recommended_action": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      },
+      "status": {
+        "type": "string",
+        "description": "ok or insufficient_data on briefs; other routes use their own values"
+      },
+      "summary": {
+        "type": [
+          "string",
+          "object"
+        ],
+        "description": "Text on briefs; on /v1/changes an object of counts (data_changes, revisions, events, high_severity_events, changed, ...)"
+      }
+    },
+    "description": "One schema for every route, so nothing is required: POST /v1/brief answers carry service, vertical, status and summary; other routes (overview, verticals, signals, catalog, health, version) return their own JSON objects (see the openapi spec). score, label and trend_basis are null on insufficient_data briefs; entity is an object on company briefs. Errors return {error: {code, message}} with HTTP 4xx."
+  },
+  "methods": {
+    "GET /v1/health": "read",
+    "GET /v1/version": "read",
+    "POST /v1/verticals": "read",
+    "POST /v1/brief": "read",
+    "POST /v1/overview": "read",
+    "POST /v1/signals": "read",
+    "POST /v1/signal": "read",
+    "POST /v1/explain": "read",
+    "POST /v1/catalog": "read",
+    "POST /v1/watch": "read",
+    "POST /v1/watch/status": "read",
+    "POST /v1/watch/refresh": "read",
+    "POST /v1/watch/feed": "read",
+    "POST /v1/watch/renew": "read",
+    "POST /v1/watch/delete": "read"
+  },
+  "example": {
+    "method": "POST",
+    "path": "/v1/brief",
+    "request": {
+      "vertical": "grid-stress",
+      "entity_id": "grid-us48"
+    },
+    "responseSummary": {
+      "service": "pmic-energy-signals",
+      "vertical": "grid-stress",
+      "title": "Grid stress by region",
+      "status": "ok",
+      "summary": "Grid stress by region: score/100 and label, with the inputs that drive it.",
+      "drivers": [],
+      "risk_flags": [],
+      "confidence": {
+        "score": 0,
+        "label": "low"
+      },
+      "inputs": [],
+      "watch": [],
+      "citations": []
+    }
+  },
+  "pocket": {
+    "network": "mainnet",
+    "serviceId": "pmic-energy-signals",
+    "computeUnitsPerRelay": 100000,
+    "supplierOperator": "pokt1a0e9xlhmrpsw44upzmxqj7ct6eh7enqr7tzysx",
+    "supplierEndpoint": "https://agentic.organiccryptoyyc.com",
+    "owner": "pokt16cqt2tjzec6gsxdncl0v6k2aa7awya0wghevlw",
+    "registrationTx": "{{REGISTRATION_TX}}",
+    "healthChecks": [
+      "GET /v1/version contains \"service\":\"pmic-energy-signals\"",
+      "GET /v1/health contains \"status\":\"ok\"",
+      "POST /v1/verticals {} contains \"service\":\"pmic-energy-signals\""
+    ]
+  }
+}

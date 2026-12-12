@@ -7,10 +7,11 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 
 | Service ID | Verticals | Needs `entity_id` |
 |---|---|---|
-| `pmic-macro-signals` | macro-regime, inflation, labor, rates, credit-stress, commodities, global-compare, housing, consumer, country-risk, health-systems, education, yield-curve, bank-health, global-rates-fx, treasury-demand, energy-supply, trade-flows, business-formation, pokt-network-health, supply-chain-pressure, food-inflation, state-labor, imf-outlook, economic-calendar, leading-indicators (+ CPI inflation calculator) | no |
+| `pmic-macro-signals` | macro-regime, inflation, labor, rates, credit-stress, commodities, global-compare, housing, consumer, country-risk, health-systems, education, yield-curve, bank-health, global-rates-fx, treasury-demand, energy-supply, electricity (Batch 7.1), trade-flows, business-formation, pokt-network-health, supply-chain-pressure, food-inflation, state-labor, imf-outlook, economic-calendar, leading-indicators (+ CPI inflation calculator) | no |
 | `pmic-company-signals` | fundamentals, filing-risk, insider-activity, balance-sheet, peer-ranking, public-attention, earnings-quality, shareholder-returns, interest-coverage, investment-cycle, settlement-fails, institutional-ownership | yes: aapl, msft, nvda, amzn, wmt, jpm, bac, xom, pfe, lly, jnj, unh, nflx, dis |
 | `pmic-pharma-signals` | drug-market, company-safety, clinical-pipeline, drug-shortages, device-safety, drug-prices, fda-enforcement | company-safety and clinical-pipeline: pfe, lly, jnj |
 | `pmic-public-sector-signals` | product-recalls, political-money, federal-spending, natural-hazards, cyber-threat, disease-activity, hazard-exposure (per state or province: `entity_id` us-tx, ca-bc or a name), wildfire-activity, climate-anomaly, travel-demand, rulemaking, medicare-providers, legislation, environmental-compliance, nonprofit-finance | no |
+| `pmic-energy-signals` (Batch 7.1) | grid-stress (per EIA-930 grid region: `entity_id` grid-tex ... grid-us48, or a state such as TX or Texas), us-electricity, power-costs, fuel-supply | grid-stress only |
 | `pmic-crypto-signals` | stablecoin-supply, crypto-liquidity, futures-positioning, crypto-prices, network-fees, pokt-network-health, pokt-staking (+ address check and unit conversion tools) | no |
 | `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), `/v1/supplier/compliance`, `/v1/supplier/financial-risk` (Batch 3.2), `/v1/supplier/score` (Batch 3.3), `/v1/supplier/monitor` and its status, refresh, feed, renew and delete routes (Batch 3.4), live from public records | `supplier`: a UEI, LEI, CIK, ticker or exact name |
 
@@ -139,6 +140,21 @@ before them; `timeline`, `escalation`, `drivers` (each dated and cited) and `ris
   when the company is its subject or target, so frauds on the company are not read as its own conduct.
 - DOJ and FTC count announced actions only; PACER dockets are not included (paid).
 - The events also feed the company's evidence packet, `/v1/changes` and `/v1/correlate` (domain `legal_enforcement`).
+
+## Energy and grid (Batch 7.1)
+
+Hub source `eiaapi` (EIA API v2, free key `EIA_API_KEY`) adds daily EIA-930 data for 13 grid regions and the Lower 48
+(demand, net generation, demand against the day-ahead forecast, net imports as a share of demand), Lower 48
+generation by fuel, nuclear capacity out of service, monthly retail electricity prices and weekly natural gas storage.
+FRED's index of electric and gas utility output (`fred:IPG2211S`) is a watch item.
+
+- `pmic-macro-signals` gains the `electricity` brief: easy / normal / strained, from Lower 48 demand, nuclear outages,
+  gas storage and retail prices, with generation by fuel and the forecast miss as watch items.
+- `pmic-energy-signals` (new service) sells `grid-stress` for one region (`entity_id` grid-tex, or a state: TX,
+  us-tx, Texas; NE is New England, us-ne Nebraska), `us-electricity`, `power-costs` (retail prices, Henry Hub gas,
+  storage) and `fuel-supply` (crude and gasoline stocks, pump prices). Regions and state aliases come from
+  `config/energy.json`; the bundle's `entity_aliases` must be kept in step with it.
+- EIA-930 days are Eastern-time days and preliminary for a few weeks; each pass re-reads the last 21 days.
 
 ## How a brief is scored (`pmic-vertical/1.0`)
 

@@ -14,6 +14,26 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Energy and grid: macro 0.14.0, new pmic-energy-signals 0.1.0 (Batch 7.1, built 2026-12-12)
+
+- Hub source `eiaapi` (EIA API v2; free key `EIA_API_KEY`, email registration; `required_key`, so missing_key until
+  set): 68 series. EIA-930 daily demand, net generation, demand above the day-ahead forecast (%) and net imports as a
+  share of demand (%) for 13 grid regions and the Lower 48 (`grid-cal` ... `grid-us48`, from `config/energy.json`);
+  Lower 48 generation by fuel (gas, coal, nuclear, wind, solar, hydro); nuclear capacity out of service (MW, %);
+  monthly retail electricity prices (all sectors, residential, industrial); weekly Lower 48 gas storage. About 10
+  requests a pass; later passes re-read the last 21 days (EIA-930 revises). Plus `fred:IPG2211S` (utility output).
+- Checked live 2026-12-12 with EIA's DEMO_KEY: every endpoint and facet answers (US48 demand 11,590,099 MWh on
+  2026-12-11; nuclear outage 6.83%; retail 14.62 c/kWh for 2026-09; storage 3,811 Bcf week of 2026-12-04). DEMO_KEY
+  hit its hourly limit after a few calls, so the full adapter run waits for the owner's key.
+- Macro 0.14.0: `electricity` brief (easy / normal / strained). Card text changed (verticals list): re-register.
+- New service `pmic-energy-signals` 0.1.0 (PMIC Energy and Infrastructure Risk): `grid-stress` per region (also by
+  state: TX, us-tx, Texas; `entity_aliases`, NE = New England, us-ne = Nebraska), `us-electricity`, `power-costs`,
+  `fuel-supply`. Grid regions are `market:eia-930:<code>` subjects in the evidence envelope. Card 2,997 bytes, valid;
+  service ID free on Beta and MainNet. Needs registration, supplier staking and deploy (owner).
+- Skipped: customer power outages (DOE EAGLE-I is annual bulk files only; OE-417 disturbance reports timed out from
+  the PC) and NRC reactor status (HTTP 403 to automated requests). Not paid, so not on the review list; revisit later.
+- Tests: 246/246 (energy.test.js 5, packs.test.js +1 and the energy pack in every generic check).
+
 ## Distress early warning: company 0.19.0, public-sector 0.16.1 (2026-12-11)
 
 Batch 6.2 of the vertical build-out plan (R5). Phase 6 is done when a company returns an escalating distress signal

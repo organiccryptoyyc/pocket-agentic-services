@@ -15,7 +15,7 @@ const { collectOnce } = require("../lib/collect");
 const { makeFetch } = require("./stub-upstream");
 
 const HUB_PORT = 20100 + Math.floor(Math.random() * 300);
-const BUNDLES = ["pmic-macro-signals", "pmic-company-signals", "pmic-pharma-signals", "pmic-public-sector-signals", "pmic-crypto-signals"];
+const BUNDLES = ["pmic-macro-signals", "pmic-company-signals", "pmic-pharma-signals", "pmic-public-sector-signals", "pmic-crypto-signals", "pmic-energy-signals"];
 const PORTS = Object.fromEntries(BUNDLES.map((b, i) => [b, HUB_PORT + 400 + i]));
 const procs = [];
 let HUB_DIR = null;
@@ -76,7 +76,7 @@ before(async () => {
   const catalog = catalogLib.load();
   const db = dbLib.open({ dataDir: dir });
   const now = new Date("2026-10-04T06:00:00Z");
-  await collectOnce(db, catalog, { now, dataDir: dir, env: { BEA_API_KEY: "k", PMIC_SEC_USER_AGENT: "t t@example.com", PMIC_NVD_GAP_MS: "0", CONGRESS_API_KEY: "k", SAM_API_KEY: "k", SAM_DAILY_CALLS: "1000", DOL_API_KEY: "stub-dol-key" }, fetchImpl: makeFetch(catalog, { now, blsMirrorsFred: true }) });
+  await collectOnce(db, catalog, { now, dataDir: dir, env: { BEA_API_KEY: "k", PMIC_SEC_USER_AGENT: "t t@example.com", PMIC_NVD_GAP_MS: "0", CONGRESS_API_KEY: "k", SAM_API_KEY: "k", SAM_DAILY_CALLS: "1000", DOL_API_KEY: "stub-dol-key", EIA_API_KEY: "k" }, fetchImpl: makeFetch(catalog, { now, blsMirrorsFred: true }) });
   db.close();
   geoServer = require("node:http").createServer(geoStub);
   await new Promise((ok) => geoServer.listen(GEO_PORT, "127.0.0.1", ok));
@@ -120,7 +120,7 @@ test("probes: version, health and the PSM healthz path", async () => {
 
 test("macro bundle: every vertical is a scored, cited brief", async () => {
   const list = (await call("pmic-macro-signals", "POST", "/v1/verticals", {})).json;
-  assert.equal(list.count, 27);
+  assert.equal(list.count, 28);
   for (const id of ["housing", "consumer", "country-risk", "health-systems", "education", "yield-curve", "bank-health", "global-rates-fx"]) assert.ok(list.verticals.some((v) => v.id === id), `batch 2 vertical ${id}`);
   for (const v of list.verticals) {
     const r = await call("pmic-macro-signals", "POST", "/v1/brief", { vertical: v.id });
@@ -158,7 +158,7 @@ test("macro bundle: every vertical is a scored, cited brief", async () => {
 
 test("macro overview and inflation calculator", async () => {
   const o = (await call("pmic-macro-signals", "POST", "/v1/overview", {})).json;
-  assert.equal(o.count, 27);
+  assert.equal(o.count, 28);
   assert.ok(o.briefs.every((b) => b.status === "ok"));
   const range = (await call("pmic-macro-signals", "POST", "/v1/inflation/adjust", { amount: 100, from: "1990-01" }));
   assert.equal(range.status, 400);
@@ -692,7 +692,7 @@ test("verified: every brief, overview, events and address answer carries a valid
         assert.equal(x.assessment.native_status, r.json.status);
         assert.equal(x.assessment.score, r.json.score ?? null);
         assert.equal(x.assessment.scale, null, "PMIC scores read against the vertical's labels");
-        if (e) assert.match(x.subject.id, /^(company:(sec-cik:\d{10}|pmic:[a-z0-9]+)|jurisdiction:iso-3166-2:(US|CA)-[A-Z]{2})$/);
+        if (e) assert.match(x.subject.id, /^(company:(sec-cik:\d{10}|pmic:[a-z0-9]+)|jurisdiction:iso-3166-2:(US|CA)-[A-Z]{2}|market:eia-930:[A-Z0-9]+)$/);
         else assert.equal(x.subject.id, `topic:pmic-${b.replace(/^pmic-/, "").replace(/-signals$/, "")}:${v.id}`);
         assert.ok(x.evidence.length > 0 || !(r.json.citations || []).length, `${b} ${v.id}: cited sources become evidence`);
       }
@@ -1317,4 +1317,33 @@ test("exposure: the supplier pack's hazard block reads the public-sector brief f
   assert.ok(tx.region_event_count > 0 && /does not change the supplier score/.test(tx.note));
   assert.equal((await X.forSupplier({ state: null, country: "GBR" }, "365d")).status, "not_covered");
   assert.equal((await X.forSupplier(null, "365d")).status, "not_covered");
+});
+
+test("energy pack (Batch 7.1): grid stress by region or state, US electricity, power costs and fuel supply", async () => {
+  const E = "pmic-energy-signals";
+  const list = (await call(E, "POST", "/v1/verticals", {})).json;
+  assert.deepEqual(list.verticals.map((v) => v.id), ["grid-stress", "us-electricity", "power-costs", "fuel-supply"]);
+  const tex = (await call(E, "POST", "/v1/brief", { vertical: "grid-stress", entity_id: "grid-tex" })).json;
+  assert.equal(tex.status, "ok");
+  assert.equal(tex.entity.entity_id, "grid-tex");
+  assert.ok(Number.isInteger(tex.score));
+  assert.ok(tex.inputs.some((i) => i.series_id === "eiaapi:grid-tex:demand_daily" && i.citation_url));
+  assert.equal(tex.verified.subject.id, "market:eia-930:TEX");
+  // A state, a state name and a region name all reach the grid region; NE is New England (EIA's code), us-ne Nebraska.
+  for (const [input, id] of [["TX", "grid-tex"], ["Texas", "grid-tex"], ["us-oh", "grid-mida"], ["New England", "grid-ne"], ["NE", "grid-ne"], ["us-ne", "grid-cent"], ["Lower 48", "grid-us48"]]) {
+    const r = (await call(E, "POST", "/v1/brief", { vertical: "grid-stress", entity_id: input })).json;
+    assert.equal(r.entity.entity_id, id, input);
+    assert.deepEqual(r.entity_resolution, { input, entity_id: id, matched_on: "alias" }, input);
+  }
+  const bad = await call(E, "POST", "/v1/brief", { vertical: "grid-stress", entity_id: "Atlantis" });
+  assert.equal(bad.status, 400);
+  for (const v of ["us-electricity", "power-costs", "fuel-supply"]) {
+    const b = (await call(E, "POST", "/v1/brief", { vertical: v })).json;
+    assert.equal(b.status, "ok", v);
+    assert.ok(Number.isInteger(b.score), v);
+  }
+  const macro = (await call("pmic-macro-signals", "POST", "/v1/brief", { vertical: "electricity" })).json;
+  assert.equal(macro.status, "ok");
+  assert.ok(macro.inputs.some((i) => i.series_id === "eiaapi:us-power:nuclear_outage_pct_daily"));
+  assert.ok(macro.watch.some((w) => w.series_id === "eiaapi:us-power:gen_solar_daily"));
 });

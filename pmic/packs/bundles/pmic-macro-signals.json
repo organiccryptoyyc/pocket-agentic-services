@@ -2,7 +2,7 @@
   "_comment": "One file per on-chain service. Related verticals are bundled into one service so they share one registration fee and one container. Member scores: when a member's own polarity matches (or no 'direction' is set) the hub's composite_score is used; when 'direction' differs from the hub's polarity (for example a neutral price series read as cost pressure), the pack scores it from the percentile in that direction. Neutral members without a direction are reported under 'watch', not averaged.",
   "service_id": "pmic-macro-signals",
   "display_name": "PMIC Macro and Markets Signals",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "category": "finance",
   "description": "Scored US and global macro briefs from official public data (FRED, BLS, BEA, EIA, Census, TreasuryDirect, ECB, FDIC, CFPB, World Bank, IMF, OECD), an economic release calendar (BLS, BEA), plus Pocket Network health. Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. Includes a CPI inflation calculator. The fed-consensus brief sets Polymarket's odds for the next FOMC meeting beside the bond market (2-year yield vs fed funds) and the inflation and jobs data, and says whether they agree.",
   "default_horizon": "90d",
@@ -17,7 +17,7 @@
     {"source_id": "cfpb"},
     {"source_id": "pinksheet"},
     {"source_id": "treasury"},
-    {"source_id": "eia"},
+    {"source_id": "eia"}, {"source_id": "eiaapi", "entity_id": "us-power"}, {"source_id": "eiaapi", "entity_id": "us-energy"}, {"source_id": "eiaapi", "entity_id": "grid-us48"},
     {"source_id": "census"},
     {"source_id": "pokt"},
     {"source_id": "imf"},
@@ -337,6 +337,7 @@
         {"series_id": "eia:WPULEUS3"}
       ]
     },
+    {"id": "electricity", "title": "US electricity", "question": "Is US power demand straining supply, and are electricity costs rising?", "kind": "composite", "note": "Higher score means easier than usual: Lower 48 electricity demand, nuclear capacity out of service and retail electricity prices at or below their own trailing year, and more natural gas in storage (the main fuel for US power). Daily EIA-930 grid data, EIA nuclear outages, monthly EIA retail prices (about two months behind) and FRED's index of electric and gas utility output. Demand above the day-ahead forecast and generation by fuel (gas, coal, nuclear, wind, solar, hydro) are watch items.", "labels": {"high": "easy", "mid": "normal", "low": "strained"}, "trend_words": {"up": "easing", "down": "tightening"}, "members": [{"series_id": "eiaapi:grid-us48:demand_daily", "weight": 2}, {"series_id": "eiaapi:us-power:nuclear_outage_pct_daily", "weight": 2}, {"series_id": "eiaapi:us-energy:gas_storage_weekly", "weight": 2}, {"series_id": "eiaapi:us-power:retail_price_all_monthly"}, {"series_id": "eiaapi:us-power:retail_price_ind_monthly"}, {"series_id": "fred:IPG2211S"}, {"series_id": "eiaapi:grid-us48:forecast_error_daily"}, {"series_id": "eiaapi:us-power:gen_gas_daily"}, {"series_id": "eiaapi:us-power:gen_coal_daily"}, {"series_id": "eiaapi:us-power:gen_nuclear_daily"}, {"series_id": "eiaapi:us-power:gen_wind_daily"}, {"series_id": "eiaapi:us-power:gen_solar_daily"}, {"series_id": "eiaapi:us-power:gen_hydro_daily"}]},
     {
       "id": "trade-flows",
       "title": "US trade flows",

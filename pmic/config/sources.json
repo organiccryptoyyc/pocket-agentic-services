@@ -308,6 +308,18 @@
       "notes": "Public domain, no key. Reads the dnav history table for each series; FRED no longer serves these weekly stock and refinery series."
     },
     {
+      "source_id": "eiaapi",
+      "name": "U.S. Energy Information Administration API v2: electricity grid, nuclear outages, retail prices, gas storage",
+      "homepage": "https://www.eia.gov/opendata/",
+      "terms_url": "https://www.eia.gov/about/copyrights_reuse.php",
+      "tier": 1,
+      "reliability_score": 95,
+      "cadence_minutes": 720,
+      "key_env": "EIA_API_KEY",
+      "required_key": true,
+      "notes": "Public domain; free key (eia.gov/opendata/register.php, email only). Batch 7.1: EIA-930 daily demand, net generation, day-ahead forecast and interchange for 13 grid regions and the Lower 48, US48 generation by fuel, nuclear capacity outages, monthly retail electricity prices and weekly natural gas storage. One request per feed and type (about 10 a pass); later passes re-read the last 21 days, since EIA-930 revises recent days."
+    },
+    {
       "source_id": "census",
       "name": "U.S. Census Bureau, Business Formation Statistics",
       "homepage": "https://www.census.gov/econ/bfs/index.html",

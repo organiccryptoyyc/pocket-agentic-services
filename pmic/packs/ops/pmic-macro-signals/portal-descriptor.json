@@ -31,6 +31,7 @@
           "global-rates-fx",
           "treasury-demand",
           "energy-supply",
+          "electricity",
           "trade-flows",
           "business-formation",
           "pokt-network-health",

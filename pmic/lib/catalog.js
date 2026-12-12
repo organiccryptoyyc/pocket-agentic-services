@@ -127,6 +127,26 @@ function load() {
     }
   }
 
+  // Electricity (Batch 7.1): one entity per EIA grid region (grid-cal, grid-us48) with a daily series per region
+  // metric, and national series on us-power (config/series.json; gas storage on us-energy) in config/energy.json.
+  const energy = readOptional("energy.json");
+  if (energy) {
+    const base = { source_id: "eiaapi", category: "energy", industry: "electricity", transform: "level" };
+    for (const r of energy.regions) {
+      const entity_id = `grid-${r.code.toLowerCase()}`;
+      entities.push({ entity_id, entity_type: "geography", name: `${r.name} grid region`, geography: "US", industry: "electricity" });
+      for (const m of energy.region_metrics) {
+        series.push({ ...base, series_id: `eiaapi:${entity_id}:${m.key}`, entity_id, metric_name: m.metric_name, label: m.label.replace("{name}", r.name),
+          unit: m.unit, frequency: "daily", polarity: m.polarity, params: { ...m.params, respondent: r.code } });
+      }
+    }
+    for (const m of energy.national) {
+      const entity_id = m.params.feed === "gas_storage" ? "us-energy" : "us-power";
+      series.push({ ...base, series_id: `eiaapi:${entity_id}:${m.key}`, entity_id, metric_name: m.metric_name, label: m.label,
+        unit: m.unit, frequency: m.frequency, polarity: m.polarity, params: { ...m.params } });
+    }
+  }
+
   // Per-company series from a config file of name patterns and metrics: <source>:<entity_id>:<key>, with the
   // company's patterns in params. Batch 6.1: workforce.json (WARN, DOL). Batch 6.2: distress.json (DOJ, FTC, CPSC).
   const perCompany = (file, category) => {
@@ -169,7 +189,7 @@ function load() {
     s.params = s.params || {};
   }
 
-  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, workforce, distress, purged_sources: purged.map((x) => x.source_id) };
+  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, workforce, distress, energy, purged_sources: purged.map((x) => x.source_id) };
 }
 
 module.exports = { load, CONFIG_DIR, ID_RE };

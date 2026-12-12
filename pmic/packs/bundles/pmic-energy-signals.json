@@ -1,0 +1,424 @@
+{
+  "_comment": "Batch 7.1 (2026-12-12, plan R4): PMIC Energy and Infrastructure Risk. Grid stress for each EIA-930 grid region (13 regions and the Lower 48, daily), US electricity, power costs and fuel supply. entity_aliases lets a caller name a state (TX, us-tx, Texas) or a region (TEX, Texas grid); a state split between regions maps to the region config/energy.json lists first. Built from config/energy.json; keep the two in step.",
+  "service_id": "pmic-energy-signals",
+  "display_name": "PMIC Energy and Infrastructure Risk",
+  "version": "0.1.0",
+  "category": "energy",
+  "description": "Electricity grid stress by US region from daily EIA-930 data (demand against its own history, demand above the day-ahead forecast, reliance on imports), US electricity (demand, nuclear outages, gas storage, retail prices, generation by fuel), power costs and fuel supply. Every brief is a 0-100 reading against each input's own history, with drivers, flags, confidence and a citation for every input.",
+  "default_horizon": "30d",
+  "cache_seconds": 300,
+  "entities": [
+    "grid-us48",
+    "grid-cal",
+    "grid-car",
+    "grid-cent",
+    "grid-fla",
+    "grid-mida",
+    "grid-midw",
+    "grid-ne",
+    "grid-nw",
+    "grid-ny",
+    "grid-se",
+    "grid-sw",
+    "grid-ten",
+    "grid-tex"
+  ],
+  "selftest_entities": [
+    "grid-tex",
+    "grid-cal",
+    "grid-us48"
+  ],
+  "entity_aliases": {
+    "us48": "grid-us48",
+    "united states lower 48": "grid-us48",
+    "united states lower 48 grid": "grid-us48",
+    "united states lower 48 grid region": "grid-us48",
+    "cal": "grid-cal",
+    "california": "grid-cal",
+    "california grid": "grid-cal",
+    "california grid region": "grid-cal",
+    "ca": "grid-cal",
+    "us-ca": "grid-cal",
+    "car": "grid-car",
+    "carolinas": "grid-car",
+    "carolinas grid": "grid-car",
+    "carolinas grid region": "grid-car",
+    "nc": "grid-car",
+    "us-nc": "grid-car",
+    "north carolina": "grid-car",
+    "sc": "grid-car",
+    "us-sc": "grid-car",
+    "south carolina": "grid-car",
+    "cent": "grid-cent",
+    "central": "grid-cent",
+    "central grid": "grid-cent",
+    "central grid region": "grid-cent",
+    "ks": "grid-cent",
+    "us-ks": "grid-cent",
+    "kansas": "grid-cent",
+    "ok": "grid-cent",
+    "us-ok": "grid-cent",
+    "oklahoma": "grid-cent",
+    "ne": "grid-ne",
+    "us-ne": "grid-cent",
+    "nebraska": "grid-cent",
+    "sd": "grid-cent",
+    "us-sd": "grid-cent",
+    "south dakota": "grid-cent",
+    "fla": "grid-fla",
+    "florida": "grid-fla",
+    "florida grid": "grid-fla",
+    "florida grid region": "grid-fla",
+    "fl": "grid-fla",
+    "us-fl": "grid-fla",
+    "mida": "grid-mida",
+    "mid-atlantic": "grid-mida",
+    "mid-atlantic grid": "grid-mida",
+    "mid-atlantic grid region": "grid-mida",
+    "pa": "grid-mida",
+    "us-pa": "grid-mida",
+    "pennsylvania": "grid-mida",
+    "nj": "grid-mida",
+    "us-nj": "grid-mida",
+    "new jersey": "grid-mida",
+    "md": "grid-mida",
+    "us-md": "grid-mida",
+    "maryland": "grid-mida",
+    "de": "grid-mida",
+    "us-de": "grid-mida",
+    "delaware": "grid-mida",
+    "dc": "grid-mida",
+    "us-dc": "grid-mida",
+    "district of columbia": "grid-mida",
+    "va": "grid-mida",
+    "us-va": "grid-mida",
+    "virginia": "grid-mida",
+    "wv": "grid-mida",
+    "us-wv": "grid-mida",
+    "west virginia": "grid-mida",
+    "oh": "grid-mida",
+    "us-oh": "grid-mida",
+    "ohio": "grid-mida",
+    "midw": "grid-midw",
+    "midwest": "grid-midw",
+    "midwest grid": "grid-midw",
+    "midwest grid region": "grid-midw",
+    "il": "grid-midw",
+    "us-il": "grid-midw",
+    "illinois": "grid-midw",
+    "in": "grid-midw",
+    "us-in": "grid-midw",
+    "indiana": "grid-midw",
+    "mi": "grid-midw",
+    "us-mi": "grid-midw",
+    "michigan": "grid-midw",
+    "wi": "grid-midw",
+    "us-wi": "grid-midw",
+    "wisconsin": "grid-midw",
+    "mn": "grid-midw",
+    "us-mn": "grid-midw",
+    "minnesota": "grid-midw",
+    "ia": "grid-midw",
+    "us-ia": "grid-midw",
+    "iowa": "grid-midw",
+    "mo": "grid-midw",
+    "us-mo": "grid-midw",
+    "missouri": "grid-midw",
+    "ar": "grid-midw",
+    "us-ar": "grid-midw",
+    "arkansas": "grid-midw",
+    "la": "grid-midw",
+    "us-la": "grid-midw",
+    "louisiana": "grid-midw",
+    "nd": "grid-midw",
+    "us-nd": "grid-midw",
+    "north dakota": "grid-midw",
+    "new england": "grid-ne",
+    "new england grid": "grid-ne",
+    "new england grid region": "grid-ne",
+    "me": "grid-ne",
+    "us-me": "grid-ne",
+    "maine": "grid-ne",
+    "nh": "grid-ne",
+    "us-nh": "grid-ne",
+    "new hampshire": "grid-ne",
+    "vt": "grid-ne",
+    "us-vt": "grid-ne",
+    "vermont": "grid-ne",
+    "ma": "grid-ne",
+    "us-ma": "grid-ne",
+    "massachusetts": "grid-ne",
+    "ct": "grid-ne",
+    "us-ct": "grid-ne",
+    "connecticut": "grid-ne",
+    "ri": "grid-ne",
+    "us-ri": "grid-ne",
+    "rhode island": "grid-ne",
+    "nw": "grid-nw",
+    "northwest": "grid-nw",
+    "northwest grid": "grid-nw",
+    "northwest grid region": "grid-nw",
+    "wa": "grid-nw",
+    "us-wa": "grid-nw",
+    "washington": "grid-nw",
+    "or": "grid-nw",
+    "us-or": "grid-nw",
+    "oregon": "grid-nw",
+    "id": "grid-nw",
+    "us-id": "grid-nw",
+    "idaho": "grid-nw",
+    "mt": "grid-nw",
+    "us-mt": "grid-nw",
+    "montana": "grid-nw",
+    "wy": "grid-nw",
+    "us-wy": "grid-nw",
+    "wyoming": "grid-nw",
+    "ut": "grid-nw",
+    "us-ut": "grid-nw",
+    "utah": "grid-nw",
+    "nv": "grid-nw",
+    "us-nv": "grid-nw",
+    "nevada": "grid-nw",
+    "co": "grid-nw",
+    "us-co": "grid-nw",
+    "colorado": "grid-nw",
+    "ny": "grid-ny",
+    "new york": "grid-ny",
+    "new york grid": "grid-ny",
+    "new york grid region": "grid-ny",
+    "us-ny": "grid-ny",
+    "se": "grid-se",
+    "southeast": "grid-se",
+    "southeast grid": "grid-se",
+    "southeast grid region": "grid-se",
+    "ga": "grid-se",
+    "us-ga": "grid-se",
+    "georgia": "grid-se",
+    "al": "grid-se",
+    "us-al": "grid-se",
+    "alabama": "grid-se",
+    "ms": "grid-se",
+    "us-ms": "grid-se",
+    "mississippi": "grid-se",
+    "sw": "grid-sw",
+    "southwest": "grid-sw",
+    "southwest grid": "grid-sw",
+    "southwest grid region": "grid-sw",
+    "az": "grid-sw",
+    "us-az": "grid-sw",
+    "arizona": "grid-sw",
+    "nm": "grid-sw",
+    "us-nm": "grid-sw",
+    "new mexico": "grid-sw",
+    "ten": "grid-ten",
+    "tennessee": "grid-ten",
+    "tennessee grid": "grid-ten",
+    "tennessee grid region": "grid-ten",
+    "tn": "grid-ten",
+    "us-tn": "grid-ten",
+    "ky": "grid-ten",
+    "us-ky": "grid-ten",
+    "kentucky": "grid-ten",
+    "tex": "grid-tex",
+    "texas": "grid-tex",
+    "texas grid": "grid-tex",
+    "texas grid region": "grid-tex",
+    "tx": "grid-tex",
+    "us-tx": "grid-tex",
+    "us": "grid-us48",
+    "usa": "grid-us48",
+    "united states": "grid-us48",
+    "lower 48": "grid-us48",
+    "l48": "grid-us48",
+    "conus": "grid-us48"
+  },
+  "hub_scope": [
+    {
+      "source_id": "eiaapi"
+    },
+    {
+      "source_id": "eia"
+    },
+    {
+      "source_id": "fred",
+      "entity_id": "us-energy"
+    },
+    {
+      "source_id": "fred",
+      "entity_id": "us-power"
+    },
+    {
+      "source_id": "fred",
+      "entity_id": "commodity-henry-hub"
+    }
+  ],
+  "verticals": [
+    {
+      "id": "grid-stress",
+      "title": "Grid stress by region",
+      "question": "Is this grid region under more strain than usual?",
+      "kind": "entity_composite",
+      "note": "For one EIA-930 grid region (grid-tex, grid-cal ... grid-us48; a state such as TX or Texas also works). Higher score means easier than usual: daily electricity demand and the share of demand met by imports from neighbouring regions at or below their own trailing history, and demand close to the day-ahead forecast (a big miss either way scores low). Net generation is a watch item. Daily values are Eastern-time days; EIA-930 data are preliminary and revised for a few weeks.",
+      "labels": {
+        "high": "easy",
+        "mid": "normal",
+        "low": "strained"
+      },
+      "trend_words": {
+        "up": "easing",
+        "down": "tightening"
+      },
+      "metrics": [
+        {
+          "series": "eiaapi:{ENTITY}:demand_daily",
+          "weight": 2
+        },
+        {
+          "series": "eiaapi:{ENTITY}:net_imports_daily"
+        },
+        {
+          "series": "eiaapi:{ENTITY}:forecast_error_daily",
+          "direction": 0,
+          "score_unusualness": true
+        },
+        {
+          "series": "eiaapi:{ENTITY}:generation_daily"
+        }
+      ]
+    },
+    {
+      "id": "us-electricity",
+      "title": "US electricity",
+      "question": "Is US power demand straining supply, and are electricity costs rising?",
+      "kind": "composite",
+      "note": "Higher score means easier than usual: Lower 48 electricity demand, nuclear capacity out of service and retail electricity prices at or below their own trailing year, and more natural gas in storage (the main fuel for US power). Daily EIA-930 grid data, EIA nuclear outages, monthly EIA retail prices (about two months behind) and FRED's index of electric and gas utility output. Demand above the day-ahead forecast and generation by fuel (gas, coal, nuclear, wind, solar, hydro) are watch items.",
+      "labels": {
+        "high": "easy",
+        "mid": "normal",
+        "low": "strained"
+      },
+      "trend_words": {
+        "up": "easing",
+        "down": "tightening"
+      },
+      "members": [
+        {
+          "series_id": "eiaapi:grid-us48:demand_daily",
+          "weight": 2
+        },
+        {
+          "series_id": "eiaapi:us-power:nuclear_outage_pct_daily",
+          "weight": 2
+        },
+        {
+          "series_id": "eiaapi:us-energy:gas_storage_weekly",
+          "weight": 2
+        },
+        {
+          "series_id": "eiaapi:us-power:retail_price_all_monthly"
+        },
+        {
+          "series_id": "eiaapi:us-power:retail_price_ind_monthly"
+        },
+        {
+          "series_id": "fred:IPG2211S"
+        },
+        {
+          "series_id": "eiaapi:grid-us48:forecast_error_daily"
+        },
+        {
+          "series_id": "eiaapi:us-power:gen_gas_daily"
+        },
+        {
+          "series_id": "eiaapi:us-power:gen_coal_daily"
+        },
+        {
+          "series_id": "eiaapi:us-power:gen_nuclear_daily"
+        },
+        {
+          "series_id": "eiaapi:us-power:gen_wind_daily"
+        },
+        {
+          "series_id": "eiaapi:us-power:gen_solar_daily"
+        },
+        {
+          "series_id": "eiaapi:us-power:gen_hydro_daily"
+        }
+      ]
+    },
+    {
+      "id": "power-costs",
+      "title": "US power costs",
+      "question": "Are electricity and the gas that fuels it getting more expensive?",
+      "kind": "composite",
+      "note": "Higher score means cheaper than usual: US average retail electricity prices (all sectors, residential, industrial; monthly, about two months behind) and the Henry Hub natural gas spot price at or below their own trailing history, and more gas in storage.",
+      "labels": {
+        "high": "favorable",
+        "mid": "normal",
+        "low": "costly"
+      },
+      "trend_words": {
+        "up": "easing",
+        "down": "rising"
+      },
+      "members": [
+        {
+          "series_id": "eiaapi:us-power:retail_price_all_monthly",
+          "weight": 2
+        },
+        {
+          "series_id": "eiaapi:us-power:retail_price_res_monthly"
+        },
+        {
+          "series_id": "eiaapi:us-power:retail_price_ind_monthly"
+        },
+        {
+          "series_id": "fred:DHHNGSP",
+          "direction": -1,
+          "weight": 2
+        },
+        {
+          "series_id": "eiaapi:us-energy:gas_storage_weekly"
+        }
+      ]
+    },
+    {
+      "id": "fuel-supply",
+      "title": "US fuel supply",
+      "question": "Are US fuel supplies tight, and are pump prices rising?",
+      "kind": "composite",
+      "note": "Higher score means better supplied than usual: more commercial crude and gasoline in storage and lower gasoline and diesel prices than their own trailing year (weekly EIA data). Refinery utilization is a watch item.",
+      "labels": {
+        "high": "well supplied",
+        "mid": "balanced",
+        "low": "tight"
+      },
+      "trend_words": {
+        "up": "easing",
+        "down": "tightening"
+      },
+      "members": [
+        {
+          "series_id": "eia:WCESTUS1",
+          "weight": 2
+        },
+        {
+          "series_id": "eia:WGTSTUS1",
+          "weight": 2
+        },
+        {
+          "series_id": "fred:GASREGW",
+          "direction": -1,
+          "weight": 2
+        },
+        {
+          "series_id": "fred:GASDESW",
+          "direction": -1
+        },
+        {
+          "series_id": "eia:WPULEUS3"
+        }
+      ]
+    }
+  ]
+}

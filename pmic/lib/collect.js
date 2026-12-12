@@ -46,6 +46,7 @@ const ADAPTERS = {
   nvd: require("./adapters/nvd"),
   cdc: require("./adapters/cdc"),
   eia: require("./adapters/eia"),
+  eiaapi: require("./adapters/eiaapi"),
   census: require("./adapters/census"),
   pokt: require("./adapters/pokt"),
   nifc: require("./adapters/nifc"),
