@@ -1,0 +1,39 @@
+{
+  "_comment": "Batch 7.1 (2026-12-12, plan R4 + R10): electricity from EIA's API v2 (source eiaapi, free key EIA_API_KEY). lib/catalog.js expands this into one entity per EIA grid region (grid-cal ... grid-us48) and one daily series per (region, metric), plus the national series below. Region codes are EIA-930's daily region respondents; 'states' lists the states each region mainly serves, so a caller can ask by state (a state split between regions maps to the first region that lists it). Daily values use EIA's Eastern-time day for every region, so the regions line up. Derived metrics: forecast_error_pct = (demand - day-ahead forecast) / forecast x 100; net_import_share_pct = -(total interchange) / demand x 100 (EIA counts net exports as positive interchange).",
+  "regions": [
+    { "code": "US48", "name": "United States Lower 48", "states": [] },
+    { "code": "CAL", "name": "California", "states": ["CA"] },
+    { "code": "CAR", "name": "Carolinas", "states": ["NC", "SC"] },
+    { "code": "CENT", "name": "Central", "states": ["KS", "OK", "NE", "SD"] },
+    { "code": "FLA", "name": "Florida", "states": ["FL"] },
+    { "code": "MIDA", "name": "Mid-Atlantic", "states": ["PA", "NJ", "MD", "DE", "DC", "VA", "WV", "OH"] },
+    { "code": "MIDW", "name": "Midwest", "states": ["IL", "IN", "MI", "WI", "MN", "IA", "MO", "AR", "LA", "ND"] },
+    { "code": "NE", "name": "New England", "states": ["ME", "NH", "VT", "MA", "CT", "RI"] },
+    { "code": "NW", "name": "Northwest", "states": ["WA", "OR", "ID", "MT", "WY", "UT", "NV", "CO"] },
+    { "code": "NY", "name": "New York", "states": ["NY"] },
+    { "code": "SE", "name": "Southeast", "states": ["GA", "AL", "MS"] },
+    { "code": "SW", "name": "Southwest", "states": ["AZ", "NM"] },
+    { "code": "TEN", "name": "Tennessee", "states": ["TN", "KY"] },
+    { "code": "TEX", "name": "Texas", "states": ["TX"] }
+  ],
+  "region_metrics": [
+    { "key": "demand_daily", "metric_name": "electricity_demand", "label": "Electricity demand, {name} (EIA-930, daily)", "unit": "megawatthours", "polarity": -1, "params": { "feed": "region", "metric": "demand" } },
+    { "key": "generation_daily", "metric_name": "net_generation", "label": "Net electricity generation, {name} (EIA-930, daily)", "unit": "megawatthours", "polarity": 0, "params": { "feed": "region", "metric": "generation" } },
+    { "key": "forecast_error_daily", "metric_name": "demand_forecast_error_pct", "label": "Demand above the day-ahead forecast, {name} (percent, EIA-930, daily)", "unit": "percent", "polarity": 0, "params": { "feed": "region", "metric": "forecast_error_pct" } },
+    { "key": "net_imports_daily", "metric_name": "net_import_share_pct", "label": "Net imports as a share of demand, {name} (percent, EIA-930, daily)", "unit": "percent", "polarity": -1, "params": { "feed": "region", "metric": "net_import_share_pct" } }
+  ],
+  "national": [
+    { "key": "gen_gas_daily", "metric_name": "generation_natural_gas", "label": "US Lower 48 generation from natural gas (EIA-930, daily)", "unit": "megawatthours", "frequency": "daily", "polarity": 0, "params": { "feed": "fuel", "fueltype": "NG" } },
+    { "key": "gen_coal_daily", "metric_name": "generation_coal", "label": "US Lower 48 generation from coal (EIA-930, daily)", "unit": "megawatthours", "frequency": "daily", "polarity": 0, "params": { "feed": "fuel", "fueltype": "COL" } },
+    { "key": "gen_nuclear_daily", "metric_name": "generation_nuclear", "label": "US Lower 48 generation from nuclear (EIA-930, daily)", "unit": "megawatthours", "frequency": "daily", "polarity": 0, "params": { "feed": "fuel", "fueltype": "NUC" } },
+    { "key": "gen_wind_daily", "metric_name": "generation_wind", "label": "US Lower 48 generation from wind (EIA-930, daily)", "unit": "megawatthours", "frequency": "daily", "polarity": 0, "params": { "feed": "fuel", "fueltype": "WND" } },
+    { "key": "gen_solar_daily", "metric_name": "generation_solar", "label": "US Lower 48 generation from solar (EIA-930, daily)", "unit": "megawatthours", "frequency": "daily", "polarity": 0, "params": { "feed": "fuel", "fueltype": "SUN" } },
+    { "key": "gen_hydro_daily", "metric_name": "generation_hydro", "label": "US Lower 48 generation from hydro (EIA-930, daily)", "unit": "megawatthours", "frequency": "daily", "polarity": 0, "params": { "feed": "fuel", "fueltype": "WAT" } },
+    { "key": "nuclear_outage_pct_daily", "metric_name": "nuclear_outage_pct", "label": "US nuclear capacity out of service (percent, EIA, daily)", "unit": "percent", "frequency": "daily", "polarity": -1, "params": { "feed": "nuclear", "field": "percentOutage" } },
+    { "key": "nuclear_outage_mw_daily", "metric_name": "nuclear_outage_mw", "label": "US nuclear capacity out of service (megawatts, EIA, daily)", "unit": "megawatts", "frequency": "daily", "polarity": -1, "params": { "feed": "nuclear", "field": "outage" } },
+    { "key": "retail_price_all_monthly", "metric_name": "electricity_retail_price", "label": "US average retail electricity price, all sectors (cents per kWh, EIA)", "unit": "cents_per_kwh", "frequency": "monthly", "polarity": -1, "params": { "feed": "retail", "sector": "ALL" } },
+    { "key": "retail_price_res_monthly", "metric_name": "electricity_retail_price_residential", "label": "US average retail electricity price, residential (cents per kWh, EIA)", "unit": "cents_per_kwh", "frequency": "monthly", "polarity": -1, "params": { "feed": "retail", "sector": "RES" } },
+    { "key": "retail_price_ind_monthly", "metric_name": "electricity_retail_price_industrial", "label": "US average retail electricity price, industrial (cents per kWh, EIA)", "unit": "cents_per_kwh", "frequency": "monthly", "polarity": -1, "params": { "feed": "retail", "sector": "IND" } },
+    { "key": "gas_storage_weekly", "metric_name": "natural_gas_working_storage", "label": "US Lower 48 natural gas in underground working storage (billion cubic feet, EIA weekly)", "unit": "bcf", "frequency": "weekly", "polarity": 1, "params": { "feed": "gas_storage", "duoarea": "R48" } }
+  ]
+}

@@ -114,6 +114,9 @@ async function resolveId(value, allowed) {
   if (typeof value !== "string" || !value.trim()) return null;
   const own = value.trim().toLowerCase();
   if (allowed.includes(own)) return { id: own, resolution: null };
+  // bundle.entity_aliases (Batch 7.1): other names this pack answers to, such as a state for its grid region.
+  const alias = PACK.entity_aliases && Object.prototype.hasOwnProperty.call(PACK.entity_aliases, own) ? PACK.entity_aliases[own] : null;
+  if (alias && allowed.includes(alias)) return { id: alias, resolution: { input: value.trim(), entity_id: alias, matched_on: "alias" } };
   let r = null;
   try {
     r = await hub("/v1/resolve", { ids: [value.trim()] });

@@ -53,7 +53,7 @@ const AUTHORITY = {
   noaa: "government", tsa: "government", imf: "aggregator", fedreg: "government", cms: "government", secftd: "regulator",
   releases: "statistical_agency", polymarket: "market_venue", oecd: "aggregator", fdawl: "regulator", congress: "legislature",
   echo: "regulator", irs990: "statistical_agency", sec13f: "regulator", chainrpc: "onchain_record", cftc: "regulator",
-  nfip: "government", stormev: "government", warn: "government", dolwhd: "regulator", dolosha: "regulator", doj: "government", ftc: "regulator", eqcanada: "government", eccc: "government", cwfis: "government",
+  nfip: "government", stormev: "government", warn: "government", dolwhd: "regulator", dolosha: "regulator", doj: "government", ftc: "regulator", eiaapi: "statistical_agency", eqcanada: "government", eccc: "government", cwfis: "government",
 };
 // Sources whose event date is the day the record was published (a filing, a rule, a warning letter, a bill, a
 // release); for the others (a recall's start, a disaster declaration) the date is when it happened, not when it
@@ -73,6 +73,11 @@ function companySubject(entity, cik) {
   if (e.entity_type === "geography" && /^[a-z]{2}-[a-z]{2}$/.test(String(e.entity_id))) {
     const iso = String(e.entity_id).toUpperCase();
     return { kind: "jurisdiction", id: C.id("jurisdiction", "iso-3166-2", iso), name: e.name || null, identifiers: { pmic_entity_id: e.entity_id, iso_3166_2: iso } };
+  }
+  // An EIA-930 grid region (grid-tex, Batch 7.1): an electricity market area, eia-930:<region code>.
+  if (e.entity_type === "geography" && /^grid-[a-z0-9]+$/.test(String(e.entity_id))) {
+    const code = String(e.entity_id).slice(5).toUpperCase();
+    return { kind: "market", id: C.id("market", "eia-930", code), name: e.name || null, identifiers: { pmic_entity_id: e.entity_id, eia_930_region: code } };
   }
   return {
     kind: "company",
