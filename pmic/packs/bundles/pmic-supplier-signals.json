@@ -1,10 +1,10 @@
 {
-  "_comment": "Supplier Intelligence (Batch 3.1, plan R1; Batch 3.2 added compliance and financial-risk). No verticals: the pack sells POST /v1/supplier/profile, /contracts and /relationships (lib/supplier.js) and /compliance and /financial-risk (lib/supplier-risk.js), answered live from public sources with the hub registry for identifiers. Batch 3.3 added /score and Batch 3.4 the supplier monitor (/monitor and its status, refresh, feed, renew and delete routes; lib/supplier-monitor.js). Answers about a company the registry knows are recorded in the hub's snapshot history.",
+  "_comment": "Supplier Intelligence (Batch 3.1, plan R1; Batch 3.2 added compliance and financial-risk). No verticals: the pack sells POST /v1/supplier/profile, /contracts and /relationships (lib/supplier.js) and /compliance and /financial-risk (lib/supplier-risk.js), answered live from public sources with the hub registry for identifiers. Batch 3.3 added /score and Batch 3.4 the supplier monitor (/monitor and its status, refresh, feed, renew and delete routes; lib/supplier-monitor.js). Answers about a company the registry knows are recorded in the hub's snapshot history. Batch 7.3 (R3) added POST /v1/supplier/supply-chain (lib/supply-chain.js: GLEIF ownership graph, screening-list and UFLPA screening, subsidiary country exposure) and two market verticals on hub source supplychain; the selftest proves a supplier profile and both verticals.",
   "service_id": "pmic-supplier-signals",
   "display_name": "PMIC Supplier Intelligence",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "category": "business",
-  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them.",
+  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Supply chain (any company with an LEI): GLEIF parents and subsidiaries screened against those lists and the UFLPA forced-labor list, where subsidiaries are registered, and a rule-based level. Briefs: US import dependence and trade restrictions. Sources: USAspending.gov, GLEIF, trade.gov, DHS, Census, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them.",
   "default_horizon": "365d",
   "cache_seconds": 300,
   "supplier_cache_seconds": 3600,
@@ -12,9 +12,97 @@
   "extra_routes": [
     "supplier"
   ],
-  "hub_scope": [],
+  "hub_scope": [{"source_id": "supplychain"}],
   "exposure": {"vertical": "hazard-exposure", "vertical_from": "pmic-public-sector-signals", "horizon": "365d"},
-  "verticals": [],
+  "verticals": [
+    {
+      "id": "trade-dependency",
+      "title": "US import dependence",
+      "question": "Is the US relying more on a few countries, China above all, for imported goods?",
+      "kind": "composite",
+      "note": "Higher score means more diversified than usual: a smaller share of US goods imports from China, lower concentration across the eight largest partners (HHI) and a larger share from Mexico and Canada, each over the trailing 12 months against its own history (Census Bureau goods imports by partner, customs basis, via FRED; about two months behind). The share from Japan, Taiwan, Vietnam and India is a watch item.",
+      "labels": {
+        "high": "diversified",
+        "mid": "normal",
+        "low": "concentrated"
+      },
+      "trend_words": {
+        "up": "diversifying",
+        "down": "concentrating"
+      },
+      "members": [
+        {
+          "series_id": "supplychain:us-supply-chain:imports_china_share_monthly",
+          "weight": 2
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:imports_partner_hhi_monthly"
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:imports_nearshore_share_monthly"
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:imports_asia_ex_china_share_monthly"
+        }
+      ]
+    },
+    {
+      "id": "trade-restrictions",
+      "title": "US trade restrictions",
+      "question": "Is the US adding companies to its export-control and forced-labor lists faster than usual?",
+      "kind": "composite",
+      "note": "Higher score means calmer than usual: fewer entities added each month to the UFLPA Entity List (goods from them are presumed made with forced labor and barred from US import; DHS) and to the Commerce Entity List (exports need a license; from the start dates in trade.gov's Consolidated Screening List, whose newest Entity List date may lag the Federal Register), and fewer entities on both lists. List totals are weekly snapshots, listed under pending_inputs until four weeks are stored; the China and Hong Kong share of the Entity List, Treasury SDN entities, Chinese Military-Industrial Complex companies and Military End Users are watch items. Additions count today's lists by date (entities removed since are not in them). New UFLPA and Entity List entries are listed under recent_events.",
+      "labels": {
+        "high": "calm",
+        "mid": "normal",
+        "low": "tightening"
+      },
+      "trend_words": {
+        "up": "easing",
+        "down": "tightening"
+      },
+      "events_entities": [
+        "us-supply-chain"
+      ],
+      "event_types": [
+        "uflpa_listing",
+        "entity_list"
+      ],
+      "members": [
+        {
+          "series_id": "supplychain:us-supply-chain:uflpa_added_monthly",
+          "weight": 2
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:entity_list_added_monthly"
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:uflpa_entities_weekly",
+          "pending_until_scored": true
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:entity_list_entries_weekly",
+          "pending_until_scored": true
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:entity_list_china_pct_weekly",
+          "pending_until_scored": true
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:sdn_entities_weekly",
+          "pending_until_scored": true
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:cmic_entities_weekly",
+          "pending_until_scored": true
+        },
+        {
+          "series_id": "supplychain:us-supply-chain:meu_entities_weekly",
+          "pending_until_scored": true
+        }
+      ]
+    }
+  ],
   "correlate": {
     "_comment": "POST /v1/correlate (Batch 4.1): the same correlation as the company pack, taking supplier (a registry company's ticker, LEI, CIK, UEI or name).",
     "input": "supplier"

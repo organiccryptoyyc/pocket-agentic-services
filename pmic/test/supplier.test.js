@@ -194,7 +194,7 @@ test("relationships: family, legal parents, customers, primes it supplies, subco
   noDuns(out);
 });
 
-test("the supplier pack: only its own routes, unknown fields refused, a 400 for every upstream failure", async () => {
+test("the supplier pack: its own routes plus the supply chain briefs (Batch 7.3), unknown fields refused, a 400 for every upstream failure", async () => {
   const path = require("node:path");
   process.env.PACK_FILE = path.join(__dirname, "..", "packs", "bundles", "pmic-supplier-signals.json");
   process.env.PMIC_SNAPSHOTS = "0";
@@ -203,8 +203,11 @@ test("the supplier pack: only its own routes, unknown fields refused, a 400 for 
   const { routes, PACK, routeExamples } = require("../packs/server");
   delete process.env.PACK_FILE;
   assert.equal(PACK.service_id, "pmic-supplier-signals");
-  for (const r of ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships", "POST /v1/supplier/compliance", "POST /v1/supplier/financial-risk", "POST /v1/supplier/score", "GET /v1/selftest"]) assert.ok(routes.has(r), r);
-  for (const r of ["POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/catalog", "POST /v1/verticals"]) assert.ok(!routes.has(r), `${r} is not sold here`);
+  for (const r of ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships", "POST /v1/supplier/compliance", "POST /v1/supplier/financial-risk", "POST /v1/supplier/score", "POST /v1/supplier/supply-chain", "GET /v1/selftest"]) assert.ok(routes.has(r), r);
+  // Batch 7.3: the pack now also sells two market briefs on hub source supplychain.
+  for (const r of ["POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/catalog", "POST /v1/verticals"]) assert.ok(routes.has(r), r);
+  assert.deepEqual(PACK.verticals.map((v) => v.id), ["trade-dependency", "trade-restrictions"]);
+  await assert.rejects(routes.get("POST /v1/supplier/supply-chain")({ supplier: "lmt", depth: 2 }, {}), (e) => e.status === 400 && /unknown field/.test(e.message));
   assert.deepEqual(routeExamples()["POST /v1/supplier/profile"], { supplier: "lmt" });
   await assert.rejects(routes.get("POST /v1/supplier/profile")({ supplier: "lmt", entity: "x" }, {}), (e) => e.status === 400 && /unknown field/.test(e.message));
   const realFetch = global.fetch;

@@ -14,6 +14,49 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Supply chain: supplier 0.7.0 (Batch 7.3, built 2026-12-12)
+
+R3 (supply chain dependency graph). Branch `pmic/supply-chain`.
+
+- Hub source `supplychain` (public domain, no key, cadence daily), 12 series on the new sector entity
+  `us-supply-chain`:
+  - Census goods imports via FRED (IMP0004 world; IMPCH, IMPMX, IMPCA, IMPJP, IMPGE, IMP5330 India, IMP5520
+    Vietnam, IMP5830 Taiwan): trailing-12-month China share, nearshore (Mexico + Canada) share, Asia ex-China share
+    and partner HHI. Live run: China 7.83%, nearshore 27.99%, Asia ex-China 22.14%, HHI 1637 (to 2026-10).
+  - trade.gov Consolidated Screening List CSV (daily): Entity List additions per month by start date, weekly
+    totals of Entity List entries (3,426 live, 34.59% China + Hong Kong), OFAC SDN entities (10,146), CMIC (68) and
+    MEU (70). New Entity List entries are `entity_list` events.
+  - DHS UFLPA Entity List page: 189 entities after de-duplication (aliases merged), monthly additions and a weekly
+    total; each listing is a `uflpa_listing` event (48 in the live window; newest BGI Genomics, MGI Tech and
+    Shenzhen BGI, 2026-10-29).
+  - Live collection from this PC: 152 rows, 0 rejected, about 108 s.
+- Supplier pack 0.7.0:
+  - New route `POST /v1/supplier/supply-chain`: GLEIF parents and ultimate children as a graph, each node screened
+    against the CSL and the UFLPA list (legal names and GLEIF other names), subsidiary country exposure and a
+    rule-based level (high, elevated, low) with reasons; `market_context` and `fda_manufacturing` (pfe, lly, jnj).
+    Live checks: Pfizer low (148 subsidiaries, 26 countries, HHI 1150); Apple low (20 subsidiaries, 15 countries);
+    Zijin Mining high (exact UFLPA match); Hangzhou Hikvision high (exact CMIC and Entity List matches, found via its
+    English name in GLEIF other names) and an undisclosed parent.
+  - Two briefs: `trade-dependency` and `trade-restrictions` (see packs/README.md). The supplier pack now has
+    `/v1/brief`, `/v1/overview`, `/v1/verticals`, `/v1/signals`, `/v1/signal`, `/v1/explain`, `/v1/catalog` and
+    `/v1/watch`; no `/v1/events`.
+  - Selftest runs the supplier profile and both briefs.
+  - The UFLPA list is loaded daily by the pack (`packs/lib/uflpa.js`, same parser as the hub), keeping the last
+    good copy on failure.
+- Listings: the supplier listing builder now carries the brief and watch routes; the card is stored minified
+  (4,094 bytes, description 1,953 characters). The card changed, so it needs re-registering.
+- Caveat: the CSL start date is when a party was listed; a few Entity List rows have none and are not counted in
+  monthly additions.
+- Skipped:
+  - IMF PortWatch (port calls and chokepoint transits): IMF terms need written permission for commercial reuse and
+    bar automated bulk download. Licence: added to the review list.
+  - OpenSanctions: CC BY-NC; commercial use needs a paid licence. Added to the review list.
+  - CBP Withhold Release Orders and Findings: now only a dashboard, no file or table (not paid).
+  - Port TEU datasets (BTS / data.gov): last updated 2016-2022 (not paid).
+  - Korea imports: not on FRED.
+- Flag: the hub's existing `imf` source (WEO in Macro) falls under the same IMF terms; to be reviewed by the owner.
+- Tests: 266, all pass (11 in `test/supplychain.test.js`).
+
 ## Drug manufacturing: pharma 0.15.0 (Batch 7.2, built 2026-12-12)
 
 R9 (manufacturing dependencies, ingredients, facility concentration). Branch `pmic/pharma-mfg`.

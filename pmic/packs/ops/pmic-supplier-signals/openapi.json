@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Supplier Intelligence",
-    "version": "0.6.1",
-    "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them."
+    "version": "0.7.0",
+    "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Supply chain (any company with an LEI): GLEIF parents and subsidiaries screened against those lists and the UFLPA forced-labor list, where subsidiaries are registered, and a rule-based level. Briefs: US import dependence and trade restrictions. Sources: USAspending.gov, GLEIF, trade.gov, DHS, Census, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them."
   },
   "servers": [
     {
@@ -260,6 +260,58 @@
                   "verify": {
                     "type": "boolean",
                     "description": "Default false: check up to 3 cited pages with SourceProof."
+                  }
+                },
+                "required": [
+                  "supplier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Supplier"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input or an upstream that did not answer: JSON object with error {code, message}, plus field, candidates (on supplier_not_found) and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/supplier/supply-chain": {
+      "post": {
+        "summary": "Supply chain dependency graph for any company with an LEI (federal contractor or not; the supplier field also takes an exact legal name GLEIF holds): its GLEIF record, direct and ultimate parents and ultimately consolidated subsidiaries as nodes and edges; every node's legal name screened against the Consolidated Screening List (11 U.S. lists) and the UFLPA Entity List (forced labor) (the company and its parents also by similar name, subsidiaries by exact name); where its subsidiaries are registered (countries, HHI, share abroad, share in China or Hong Kong, any in sanctioned countries); and a rule-based level (low, elevated, high) with its reasons. Carries market_context (the pack's import-dependence and trade-restriction briefs) and, for Pfizer, Lilly and J&J, fda_manufacturing (FDA-registered sites and ingredient supplier depth). Name screening is not a clearance.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supplier": {
+                    "type": "string",
+                    "description": "A SAM.gov UEI (12 characters), or an LEI, SEC CIK, ticker or entity_id the PMIC registry knows, or a company's exact name (legal suffixes such as Corp or Inc ignored). A name with no exact USAspending match is a 400 supplier_not_found with candidates and their UEIs."
+                  },
+                  "max_subsidiaries": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "Subsidiaries read from GLEIF; default 500. 300 are listed as nodes, flagged ones first."
                   }
                 },
                 "required": [
@@ -808,10 +860,1024 @@
           }
         }
       }
+    },
+    "/v1/verticals": {
+      "post": {
+        "summary": "List the verticals this service sells.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/brief": {
+      "post": {
+        "summary": "One scored brief.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "vertical": {
+                    "type": "string",
+                    "enum": [
+                      "trade-dependency",
+                      "trade-restrictions"
+                    ]
+                  },
+                  "horizon": {
+                    "type": "string",
+                    "enum": [
+                      "7d",
+                      "30d",
+                      "90d",
+                      "365d"
+                    ]
+                  }
+                },
+                "required": [
+                  "vertical"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brief"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/overview": {
+      "post": {
+        "summary": "Every brief at once, compact.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "horizon": {
+                    "type": "string",
+                    "enum": [
+                      "7d",
+                      "30d",
+                      "90d",
+                      "365d"
+                    ]
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/signals": {
+      "post": {
+        "summary": "Ranked scored series inside this service's scope.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "enum": [
+                      "supplychain"
+                    ]
+                  },
+                  "horizon": {
+                    "type": "string",
+                    "enum": [
+                      "7d",
+                      "30d",
+                      "90d",
+                      "365d"
+                    ]
+                  },
+                  "sort": {
+                    "type": "string",
+                    "enum": [
+                      "composite",
+                      "change",
+                      "abs_change",
+                      "confidence",
+                      "deviation"
+                    ]
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  },
+                  "min_confidence": {
+                    "type": "integer"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/signal": {
+      "post": {
+        "summary": "One scored series.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "series_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "series_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/explain": {
+      "post": {
+        "summary": "Why a series moved over the horizon.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "series_id": {
+                    "type": "string"
+                  },
+                  "horizon": {
+                    "type": "string",
+                    "enum": [
+                      "7d",
+                      "30d",
+                      "90d",
+                      "365d"
+                    ]
+                  }
+                },
+                "required": [
+                  "series_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/catalog": {
+      "post": {
+        "summary": "Series this service covers.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity_id": {
+                    "type": "string"
+                  },
+                  "q": {
+                    "type": "string"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch": {
+      "post": {
+        "summary": "Watch up to 25 targets for 30 days: each is re-checked every 6 hours, and a change is recorded in the watch's feed and POSTed to webhook_url, signed with HMAC-SHA256. A brief alerts when its score moves by alert_on.score_move points (up or down), its label changes, or a risk flag is raised or cleared (a brief whose status is not ok reports only new flags). Returns watch_id, manage_token and webhook_secret once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "targets": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 25,
+                    "items": {
+                      "type": "object",
+                      "description": "{vertical}: a brief.",
+                      "properties": {
+                        "vertical": {
+                          "type": "string",
+                          "enum": [
+                            "trade-dependency",
+                            "trade-restrictions"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "webhook_url": {
+                    "type": "string",
+                    "description": "Optional https URL on port 443 of a public host; deliveries carry X-PMIC-Signature: t=<unix>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">."
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "alert_on": {
+                    "type": "object",
+                    "properties": {
+                      "score_move": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "Default 10 points."
+                      },
+                      "label_change": {
+                        "type": "boolean",
+                        "description": "Default true."
+                      },
+                      "flags": {
+                        "type": "boolean",
+                        "description": "Default true."
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "targets"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefWatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/status": {
+      "post": {
+        "summary": "The watch: expiry, webhook delivery state, and each target's last check (a brief's score, label, status and risk flags; an events target's count), checked_at, age_hours and next_check_at.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefWatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/refresh": {
+      "post": {
+        "summary": "Re-check up to 5 of the watch's targets now instead of waiting for the next 6-hour check (a target checked in the last 10 minutes is not re-read). Changes found are alerted as usual.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  },
+                  "targets": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "object",
+                      "description": "{vertical}: a brief.",
+                      "properties": {
+                        "vertical": {
+                          "type": "string",
+                          "enum": [
+                            "trade-dependency",
+                            "trade-restrictions"
+                          ]
+                        }
+                      }
+                    },
+                    "description": "Which of the watch's targets; required when it has more than 5."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefWatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/feed": {
+      "post": {
+        "summary": "The watch's events in order (watch.created, target.baseline, watch.ready, target.changed, watch.expiring), for callers without a webhook. The newest 200 are kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  },
+                  "after_seq": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefWatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/renew": {
+      "post": {
+        "summary": "Keep the watch for another 30 days from now; optionally set, change or (null) remove webhook_url.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  },
+                  "webhook_url": {
+                    "description": "A new https URL, or null to stop deliveries (the feed keeps working)."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefWatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watch/delete": {
+      "post": {
+        "summary": "Delete the watch and its feed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watch_id": {
+                    "type": "string",
+                    "description": "From POST /v1/watch."
+                  },
+                  "manage_token": {
+                    "type": "string",
+                    "description": "From POST /v1/watch; shown once."
+                  }
+                },
+                "required": [
+                  "watch_id",
+                  "manage_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefWatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "BriefWatch": {
+        "type": "object",
+        "description": "A watch: watch_id, service, label, created_at, expires_at, active, webhook ({url, pending, last_at, last_status, last_ok, delivered, dropped} or null), alert_on, check_every_hours, latest_seq and targets ([{target, kind: brief|events, name, state: pending|checked|error, checked_at, age_hours, next_check_at, current (a brief: title, score, label, status, trend, confidence, risk_flags, summary, as_of) or events_seen}]). Create adds manage_token and webhook_secret (once); refresh adds refreshed and alerts; feed returns {events, latest_seq, more}; delete returns {deleted: true}.",
+        "properties": {
+          "watch_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "Brief": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "pack_version": {
+            "type": "string"
+          },
+          "vertical": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "entity": {
+            "description": "The company ({entity_id, name, ticker, industry, identifiers {lei, cik, isin}}) on company briefs; absent otherwise."
+          },
+          "entity_resolution": {
+            "type": "object",
+            "description": "Present when entity_id was sent as another identifier: {input, entity_id, matched_on} (matched_on: lei, cik, cusip, isin, registration, name, name_prefix, ...)."
+          },
+          "horizon": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "insufficient_data"
+            ]
+          },
+          "score": {
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Integer 0-100, or null when status is insufficient_data."
+          },
+          "label": {
+            "description": "The vertical's label for the score, or null with no score."
+          },
+          "trend": {
+            "type": "string"
+          },
+          "trend_basis": {
+            "description": "score_history, input_trends, or null when there is no trend."
+          },
+          "summary": {
+            "type": "string"
+          },
+          "drivers": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "risk_flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confidence": {
+            "type": "object",
+            "properties": {
+              "score": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "watch": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "recent_events": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "attestation": {
+            "$ref": "#/components/schemas/Attestation"
+          },
+          "verified": {
+            "type": "object",
+            "description": "The shared pocket-agentic-envelope/3 block: who the answer is about (a company by SEC CIK, else the pack's topic), when it was true (as_of), what was concluded (assessment, copied from status/score/label/confidence), how fresh it is (freshness), how much was covered (coverage), the sources behind it (evidence, at most 50: publisher, authority type, observation, publish and retrieval times, SHA-256 of the raw payload, signed cross-check status), the material findings (findings: the headline and each input, with materiality, confidence, coverage, verification status and the evidence each cites), what is missing or unverified (gaps), what it does not establish (limitations), and a request_id. Never an authorization to act. Full schema: https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/docs/envelope/pocket-agentic-envelope-v3.schema.json. Also on /v1/overview, /v1/events and /v1/tools/address.",
+            "properties": {
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "pocket-agentic-envelope/3"
+                ]
+              },
+              "request_id": {
+                "type": "string"
+              },
+              "service": {
+                "type": "string"
+              },
+              "service_version": {
+                "type": "string"
+              },
+              "route": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "object"
+              },
+              "as_of": {
+                "type": "string"
+              },
+              "generated_at": {
+                "type": "string"
+              },
+              "assessment": {
+                "type": "object"
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "gaps": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "method": {
+                "type": "object"
+              },
+              "freshness": {
+                "type": "object"
+              },
+              "coverage": {
+                "type": "object"
+              },
+              "limitations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "recommended_action": {}
+            }
+          }
+        },
+        "required": [
+          "service",
+          "vertical",
+          "status",
+          "summary"
+        ]
+      },
+      "Attestation": {
+        "type": "object",
+        "description": "Signed input attestations for the series this answer cites (Verified layer). Each series has a verification status (valid, stale, invalid, or missing when no cross-check is run for it) and, unless invalid, the envelope exactly as the collector signed it: Ed25519 over an RFC 8785 payload, public key in config/attestation_keys.json. Attestation only: it never changes a score, label or value.",
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "example": "pmic-attestation/1.1"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "series": {
+                "type": "integer"
+              },
+              "valid": {
+                "type": "integer"
+              },
+              "stale": {
+                "type": "integer"
+              },
+              "invalid": {
+                "type": "integer"
+              },
+              "missing": {
+                "type": "integer"
+              }
+            }
+          },
+          "statement": {
+            "type": "string"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "series_id": {
+                  "type": "string"
+                },
+                "verification_status": {
+                  "type": "string",
+                  "enum": [
+                    "valid",
+                    "stale",
+                    "invalid",
+                    "missing"
+                  ]
+                },
+                "verification_detail": {
+                  "type": "string"
+                },
+                "envelope": {
+                  "description": "{payload, payload_hash, signature}: the signed attestation, unchanged; null when missing or invalid"
+                }
+              }
+            }
+          }
+        }
+      },
       "Object": {
         "type": "object"
       },

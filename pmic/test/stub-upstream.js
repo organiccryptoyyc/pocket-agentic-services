@@ -13,6 +13,7 @@ const { batch6 } = require("./stub-batch6");
 const { batch62 } = require("./stub-batch62");
 const { batch7 } = require("./stub-batch7");
 const { batch72 } = require("./stub-batch72");
+const { batch73 } = require("./stub-batch73");
 const { batch21 } = require("./stub-batch21");
 const { crypto } = require("./stub-crypto");
 
@@ -96,6 +97,8 @@ function makeFetch(catalog, opts = {}) {
     // Batch 7.2 first: its openFDA NDC ingredient counts share api.fda.gov with the drug endpoints below.
     const b72 = batch72(u, init, now, json);
     if (b72) return b72;
+    const b73 = batch73(u, init, now, json);
+    if (b73) return b73;
 
     if (u.host === "fred.stlouisfed.org") {
       const id = u.searchParams.get("id");
