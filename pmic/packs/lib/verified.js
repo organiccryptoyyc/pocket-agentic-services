@@ -54,11 +54,12 @@ const AUTHORITY = {
   releases: "statistical_agency", polymarket: "market_venue", oecd: "aggregator", fdawl: "regulator", fdamfg: "regulator", supplychain: "regulator", congress: "legislature",
   echo: "regulator", irs990: "statistical_agency", sec13f: "regulator", chainrpc: "onchain_record", cftc: "regulator",
   nfip: "government", stormev: "government", warn: "government", dolwhd: "regulator", dolosha: "regulator", doj: "government", ftc: "regulator", eiaapi: "statistical_agency", eqcanada: "government", eccc: "government", cwfis: "government",
+  ukgov: "government", ted: "government", austender: "government", eurostat: "statistical_agency", asic: "regulator",
 };
 // Sources whose event date is the day the record was published (a filing, a rule, a warning letter, a bill, a
 // release); for the others (a recall's start, a disaster declaration) the date is when it happened, not when it
 // was published, so published_at stays null.
-const PUBLISHED_ON_EVENT_DATE = new Set(["sec", "fedreg", "fdawl", "congress", "releases", "sec13f", "sam", "canadabuys", "doj", "ftc"]);
+const PUBLISHED_ON_EVENT_DATE = new Set(["sec", "fedreg", "fdawl", "congress", "releases", "sec13f", "sam", "canadabuys", "doj", "ftc", "ukgov", "ted", "austender"]);
 // A finding's materiality from an input's share of the brief's weight: a quarter or more is high, a tenth medium.
 const materialityOf = (share) => (share >= 0.25 ? "high" : share >= 0.1 ? "medium" : "low");
 const SEVERITY_MATERIALITY = { high: "high", medium: "medium" };

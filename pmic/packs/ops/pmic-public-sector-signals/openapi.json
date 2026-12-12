@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Public Sector Signals",
-    "version": "0.16.1",
-    "description": "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS) and nonprofit finances (IRS Form 990). Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input."
+    "version": "0.17.0",
+    "description": "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS), nonprofit finances (IRS Form 990), and UK, EU and Australian procurement and business health (Contracts Finder, TED, AusTender, Insolvency Service, Companies House, Eurostat, ASIC). Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input."
   },
   "servers": [
     {
@@ -78,7 +78,9 @@
                       "legislation",
                       "environmental-compliance",
                       "nonprofit-finance",
-                      "public-procurement"
+                      "public-procurement",
+                      "international-procurement",
+                      "international-business-health"
                     ]
                   },
                   "entity_id": {
@@ -215,6 +217,11 @@
                       "irs990",
                       "sam",
                       "canadabuys",
+                      "ukgov",
+                      "ted",
+                      "austender",
+                      "eurostat",
+                      "asic",
                       "nfip",
                       "stormev",
                       "eqcanada",
@@ -479,7 +486,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "description": "A topic (us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement), or a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched."
+                    "description": "A topic (us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement, uk-procurement, eu-procurement, au-procurement), or a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched."
                   },
                   "from": {
                     "type": "string",
@@ -557,7 +564,7 @@
                 "properties": {
                   "entity_id": {
                     "type": "string",
-                    "description": "A topic (us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement), or a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched. Or any company the registry knows (LEI, CIK, ticker or name): its federal awards."
+                    "description": "A topic (us-congress, us-federal, us-consumer-products, us-vehicles, us-hazards, us-cyber, us-procurement, ca-procurement, uk-procurement, eu-procurement, au-procurement), or a US state or territory as us-<postal code> (us-tx, us-pr, us-dc) or a Canadian province or territory as ca-<code> (ca-bc, ca-yt), or its name (Texas, British Columbia). The answer's entity_resolution says what matched. Or any company the registry knows (LEI, CIK, ticker or name): its federal awards."
                   },
                   "since": {
                     "type": "string",
@@ -783,7 +790,9 @@
                             "legislation",
                             "environmental-compliance",
                             "nonprofit-finance",
-                            "public-procurement"
+                            "public-procurement",
+                            "international-procurement",
+                            "international-business-health"
                           ]
                         },
                         "entity_id": {
@@ -954,7 +963,9 @@
                             "legislation",
                             "environmental-compliance",
                             "nonprofit-finance",
-                            "public-procurement"
+                            "public-procurement",
+                            "international-procurement",
+                            "international-business-health"
                           ]
                         },
                         "entity_id": {

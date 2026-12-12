@@ -14,6 +14,61 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## UK, EU and Australia: public-sector 0.17.0 (Batch 8.1, built 2026-12-12)
+
+R19 (international coverage after Canada). Branch `pmic/international`.
+
+- Five hub sources, no keys, 31 series on six new sector entities (`uk-procurement`, `eu-procurement`,
+  `au-procurement`, `uk-business`, `eu-business`, `au-business`):
+  - `ukgov` (Open Government Licence v3.0, daily): Contracts Finder award and opportunity notices per month (one
+    count search each, at most `CF_SEARCHES`, default 40, a run, newest months first; the service takes about
+    6 s a search), award notices of GBP 50M or more as events; Insolvency Service company insolvencies for England
+    and Wales (seasonally adjusted: all, CVL, compulsory liquidations, administrations) from the newest release's
+    long-run CSV; Companies House incorporations, companies struck off and register size per month (monthly
+    releases from April 2026; the older quarterly layout is skipped). Releases are found through the GOV.UK search
+    and content APIs. Live: award notices 2,198 and opportunities 194 (2026-11), insolvencies 1,757 (2026-10),
+    incorporations 67,933 and register 5,485,994 (2026-09), 43 award events (newest: London Borough of Merton to
+    Commensura, GBP 95M).
+  - `ted` (EU free reuse, daily): TED Search API counts per month: award notices EU-wide (29,937 in 2026-11) and for
+    Germany, France, Italy, Spain and Poland, contract notices (36,365) and EUR awards of EUR 100M or more (111); EUR
+    awards of EUR 250M or more as events, newest first (249 in the live window; DSB to Siemens Mobility, EUR 3.70B).
+  - `austender` (CC BY 3.0 AU, every 6 h): Commonwealth contract notices and AUD value per month from per-day OCDS
+    summaries, at most `AUSTENDER_PAGES` (default 250) pages a run, so the backfill takes a few runs on the Pi;
+    contracts of AUD 50M or more as events. Live: 4,208 contracts, AUD 5.83B in 2026-11 (Department of Defence
+    missiles, AUD 293M). A day with nothing published answers HTTP 400 errorCode 100 and counts as zero.
+  - `eurostat` (free reuse, weekly): `sts_rb_q` business registrations and declarations of bankruptcy, index
+    2021=100, seasonally adjusted, for the EU, Germany, France and Italy, quarterly from 2017 (EU bankruptcies 193.7,
+    registrations 114.1 in 2026-Q3).
+  - `asic` (CC BY, weekly check): the ASIC company register file on data.gov.au (80 MB zip) read when a new month's
+    file is listed: monthly registrations and deregistrations, and snapshot counts of companies in external
+    administration (32,684) or with strike-off in progress (41,530). Only the current-name row of each company is
+    read; no names are stored.
+- Public-sector pack 0.17.0: briefs `international-procurement` and `international-business-health` (see
+  packs/README.md); `uk-procurement`, `eu-procurement` and `au-procurement` added to `/v1/evidence-packet` and
+  `/v1/changes`. `public-procurement` is now on the card too (it was served but `card_pending`).
+- Card: the lead is shorter (sources named by country instead of by agency) to stay under 2,048 characters with the
+  three procurement briefs and the business-health brief: 1,920 characters, 3,776 bytes. The card changed, so it
+  needs re-registering.
+- Caveats:
+  - UK opportunity notices step down in February 2025 (Procurement Act 2023 moved most above-threshold tenders to
+    Find a Tender), so they are a watch item.
+  - Australian monthly registrations are rebuilt from one register file, so a company that left the register since
+    no longer counts in its registration month.
+  - UK incorporations start in April 2026 (earlier releases are quarterly); the brief scores them once four months
+    are stored.
+- Skipped:
+  - ASIC insolvency statistics (series 1 and 2 workbook): ASIC's copyright page grants CC BY 4.0 for listed document
+    classes that do not clearly include statistics. Licence unclear: added to the review list. The ASIC register on
+    data.gov.au (CC BY) is used instead.
+  - UK Find a Tender (OCDS): open (OGL) but has no count endpoint, about 490 releases a day; a backfill would need
+    tens of thousands of pages (not paid). Contracts Finder and TED cover the counts.
+  - Companies House API (company profiles and officers): free, but needs an API key. Not built in this batch; the
+    published Companies House statistics are used. Available as a follow-up once a key is registered.
+- Tests: 280, all pass (12 in `test/international.test.js`, one more in `test/packs.test.js`).
+- Local brief check on live data (all five sources collected from this PC): `international-procurement` 22 quiet
+  (UK award notices 2,198 in 2026-11, the lowest in the series; AusTender pending its backfill);
+  `international-business-health` 57 normal (14 of 14 inputs; the two ASIC snapshots pending).
+
 ## Supply chain: supplier 0.7.0 (Batch 7.3, built 2026-12-12)
 
 R3 (supply chain dependency graph). Branch `pmic/supply-chain`.

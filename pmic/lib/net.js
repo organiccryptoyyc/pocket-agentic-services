@@ -13,6 +13,7 @@ const MIN_SPACING_MS = {
   "echodata.epa.gov": 5000, "sdmx.oecd.org": 3000, "api.congress.gov": 750,
   "api.sam.gov": 1000, "canadabuys.canada.ca": 2000, "apiprod.dol.gov": 1000,
   "www.justice.gov": 1000, "www.federalregister.gov": 300,
+  "www.contractsfinder.service.gov.uk": 1000, "api.ted.europa.eu": 1000, "api.tenders.gov.au": 500, "ec.europa.eu": 500,
 };
 const SECRET_PARAMS = ["api_key", "UserID", "registrationkey", "registrationKey", "X-API-KEY"];
 
