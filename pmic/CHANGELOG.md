@@ -50,7 +50,8 @@ California and Texas first; DOL wage-and-hour and OSHA with the existing DOL key
   0.18.0, public-sector 0.16.0 and supplier 0.6.1, all healthy. The company card changed (it lists `workforce`) and
   needs re-registration; the public-sector card is unchanged. Company card re-registered on MainNet 2026-12-11: tx
   666B0FCD1FC8E220FCFA8CD0EAFC416E8F2D4ED4BB7DA81040CCA1B023C0AD08, block 1,047,623 (3,542 bytes on chain, the file's
-  exact content). Pi updated the same day (DOL_API_KEY added, rebuilt; collector loop started with 1,978 series).
+  exact content). Pi updated the same day (DOL_API_KEY added, rebuilt; collector loop started with 1,978 series). MainNet relay (company, 03:17Z): Walmart's workforce brief 57/100,
+  normal, 5 of 5 inputs, 12 cited OSHA and wage events from the Pi's first pass.
 
 ## Exposure for locations, portfolios and suppliers: public-sector 0.15.0, supplier 0.6.0 (2026-12-11)
 
