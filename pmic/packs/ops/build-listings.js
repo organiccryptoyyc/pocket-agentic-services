@@ -74,6 +74,8 @@ const CARD_TEXT = {
   // the watch sentence.
   "pmic-crypto-signals": { attestation_note: ATTEST_SHORT, minified: true },
   "pmic-macro-signals": { attestation_note: ATTEST_LONG },
+  // Batch 7.3: the supplier card is stored minified too (its own builder; only the minified flag is read).
+  "pmic-supplier-signals": { minified: true },
   "pmic-pharma-signals": { attestation_note: ATTEST_SHORT, minified: true, lead: "Scored drug-market and company safety briefs from openFDA, FDA, NLM DailyMed and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, drug price inflation (CPI and PPI), and drug manufacturing (FDA establishment registrations, import alert 66-40, Drug Master Files): where active-ingredient plants are, and each company's sites and ingredient supplier depth. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations." },
   "pmic-energy-signals": { attestation_note: ATTEST_SHORT, minified: true, lead: "Scored US energy and grid briefs from EIA and FRED: grid stress for 13 EIA-930 regions and the Lower 48 (daily demand, demand against the day-ahead forecast, reliance on imports; ask by region or state), US electricity (demand, nuclear outages, gas storage, retail prices, generation by fuel), power costs and fuel supply. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and a citation for every input." },
   "pmic-public-sector-signals": { attestation_note: ATTEST_SHORT, compact: true, minified: true, questions: { "medicare-providers": "Is Medicare enrollment growing and shifting to Medicare Advantage?" }, lead: "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), hazard and loss exposure by US state, Canadian province, address or portfolio (FEMA, NFIP flood claims, NOAA Storm Events, NIFC, USGS, Earthquakes Canada, Environment Canada, CWFIS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS) and nonprofit finances (IRS Form 990). Each brief is a 0-100 score with label, trend over the horizon, its driving inputs, risk flags, confidence and a citation for every input." },
@@ -148,10 +150,13 @@ function briefFor(b) {
 
 const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "entity_distress" || v.kind === "peer_table";
 
-// Batch 3.1 (2026-12-08): the supplier pack has no verticals and sells routes of its own (lib/supplier.js);
-// Batch 3.2 added compliance and financial-risk (lib/supplier-risk.js).
-const isSupplier = (b) => !b.verticals.length && (b.extra_routes || []).includes("supplier");
+// Batch 3.1 (2026-12-08): the supplier pack sells routes of its own (lib/supplier.js); Batch 3.2 added compliance and
+// financial-risk (lib/supplier-risk.js). Batch 7.3 (2026-12-12) added /supply-chain (lib/supply-chain.js) and two
+// market briefs, so the supplier listing now also carries the brief and watch routes (supplierBriefRoutes).
+const isSupplier = (b) => (b.extra_routes || []).includes("supplier");
 const SUPPLIER_ROUTES = ["POST /v1/supplier/profile", "POST /v1/supplier/contracts", "POST /v1/supplier/relationships", "POST /v1/supplier/compliance", "POST /v1/supplier/financial-risk", "POST /v1/supplier/score",
+  // Batch 7.3 (2026-12-12): the supply chain graph.
+  "POST /v1/supplier/supply-chain",
   // Batch 3.4 (2026-12-09): the supplier monitor (lib/supplier-monitor.js).
   "POST /v1/supplier/monitor", "POST /v1/supplier/monitor/status", "POST /v1/supplier/monitor/refresh", "POST /v1/supplier/monitor/feed", "POST /v1/supplier/monitor/renew", "POST /v1/supplier/monitor/delete",
   // Batch 4.1 (2026-12-09)
@@ -203,6 +208,7 @@ const SUPPLIER_BODIES = {
   "/v1/supplier/relationships": { summary: "Who a supplier is tied to in federal records: parent and child recipients (SAM.gov hierarchy via USAspending), GLEIF direct and ultimate accounting parents, customer agencies by obligations in the window, the primes it subcontracts to (FFATA reports naming it), and the subcontractors under its five largest prime contracts in the window (its own family listed apart).", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } } },
   "/v1/supplier/compliance": { summary: "Compliance records over a window (default five years): the supplier's names screened against the Consolidated Screening List (12 U.S. sanctions and export lists, among them OFAC SDN, the BIS Entity List and Denied Persons), EPA ECHO facilities named for it with significant violators, violations, formal actions and penalties, and OSHA inspections with serious, willful and repeat violations when the server has a Department of Labor key. Flags say what the records show; not a legal opinion.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } } },
   "/v1/supplier/score": { summary: "One supplier risk score (0-100, higher is less risk found) from the compliance and financial-risk flags: 100 minus severe 40, warn 15, watch 5 per flag, each side capped at 50, an exact screening-list match capping it at 20. Band, decision, confidence and coverage; no score without the screening list. The answer carries an evidence packet (envelope v3) whose findings cite every record behind each flag. With verify: true, up to 3 cited pages are checked by SourceProof. Batch 5.2: carries hazard_exposure, the hazard-exposure brief of the supplier's state from its USAspending address (score, label, trend, drivers, dated loss events), which never changes the supplier score.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" }, verify: { type: "boolean", description: "Default false: check up to 3 cited pages with SourceProof." } } },
+  "/v1/supplier/supply-chain": { summary: "Supply chain dependency graph for any company with an LEI (federal contractor or not; the supplier field also takes an exact legal name GLEIF holds): its GLEIF record, direct and ultimate parents and ultimately consolidated subsidiaries as nodes and edges; every node's legal name screened against the Consolidated Screening List (11 U.S. lists) and the UFLPA Entity List (forced labor) (the company and its parents also by similar name, subsidiaries by exact name); where its subsidiaries are registered (countries, HHI, share abroad, share in China or Hong Kong, any in sanctioned countries); and a rule-based level (low, elevated, high) with its reasons. Carries market_context (the pack's import-dependence and trade-restriction briefs) and, for Pfizer, Lilly and J&J, fda_manufacturing (FDA-registered sites and ingredient supplier depth). Name screening is not a clearance.", props: { max_subsidiaries: { type: "integer", minimum: 1, maximum: 1000, description: "Subsidiaries read from GLEIF; default 500. 300 are listed as nodes, flagged ones first." } } },
   "/v1/supplier/financial-risk": { summary: "Financial distress signals for SEC filers over a window (default three years): indicators from the latest annual XBRL filings (revenue change, margins, current ratio, leverage, interest coverage, loss years), 8-K bankruptcy, debt-acceleration, delisting, restatement and auditor-change items, late-filing notices, going-concern mentions, and federal obligations as a share of revenue. Private companies get the federal figures only. Not a credit opinion.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } } },
 };
 
@@ -235,14 +241,14 @@ const MONITOR_BODIES = {
 function supplierCard(b, updated) {
   return {
     schema: "pocket-service-card/v1",
-    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}; POST /v1/supplier/compliance {supplier, from?, to?}; POST /v1/supplier/financial-risk {supplier, from?, to?}; POST /v1/supplier/score {supplier, from?, to?, verify?}; POST /v1/supplier/monitor {suppliers, webhook_url?, alert_on?}: watch up to 25 for 30 days, re-scored every 12 h, signed webhook on a change; /monitor/status|refresh|feed|renew|delete {watch_id, manage_token}; POST /v1/correlate {supplier}: records from several sources close in time; correlation, not causation. Every response is one JSON object. Not a credit, legal or investment opinion.`,
-    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: "POST /v1/supplier/{profile,contracts,relationships,compliance,financial-risk,score,monitor}, POST /v1/supplier/monitor/{status,refresh,feed,renew,delete}, POST /v1/correlate; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON." }],
+    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}; POST /v1/supplier/compliance {supplier, from?, to?}; POST /v1/supplier/financial-risk {supplier, from?, to?}; POST /v1/supplier/score {supplier, from?, to?, verify?}; POST /v1/supplier/supply-chain {supplier, max_subsidiaries?}; POST /v1/supplier/monitor {suppliers, webhook_url?, alert_on?}: watch up to 25 for 30 days, re-scored every 12 h, signed webhook on a change; /monitor/status|refresh|feed|renew|delete {watch_id, manage_token}; POST /v1/correlate {supplier}: records from several sources close in time; correlation, not causation.${b.verticals.length ? ` POST /v1/brief {vertical}: ${b.verticals.map((v) => v.id).join(", ")}; also /v1/overview, /v1/verticals, /v1/signals, /v1/watch.` : ""} Every response is one JSON object. Not a credit, legal or investment opinion.`,
+    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `POST /v1/supplier/{profile,contracts,relationships,compliance,financial-risk,score,supply-chain,monitor}, POST /v1/supplier/monitor/{status,refresh,feed,renew,delete}, POST /v1/correlate${b.verticals.length ? ", POST /v1/{verticals,brief,overview,signals,signal,explain,catalog}, POST /v1/watch{,/status,/refresh,/feed,/renew,/delete}" : ""}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
     apis: [`${b.service_id}-supplier`],
     specs: [{ kind: "openapi", api: `${b.service_id}-supplier`, url: `${RAW}/ops/${b.service_id}/openapi.json` }],
     access: "public",
     results: "variable",
     serving: {
-      backend: "Node.js HTTP server behind a RelayMiner at http://<container>:8080. No caller auth. Reads USAspending, GLEIF, EPA ECHO, trade.gov, the DOL API and SEC EDGAR live (1-hour cache) and a private PMIC hub for identifiers, so it needs outbound HTTPS. Monitor webhooks: HTTPS, public hosts only.",
+      backend: "Node.js HTTP server behind a RelayMiner at http://<container>:8080. No caller auth. Reads USAspending, GLEIF, EPA ECHO, trade.gov, DHS, the DOL API and SEC EDGAR live (1-hour cache) and a private PMIC hub for identifiers and briefs, so it needs outbound HTTPS. Webhooks: HTTPS, public hosts only.",
       implementations: [`${b.service_id} >= 0.1`],
       min_disk_gb: 1,
       min_ram_gb: 1,
@@ -260,7 +266,7 @@ function supplierCard(b, updated) {
 
 function supplierPortal(b) {
   const methods = { "GET /v1/health": "read", "GET /v1/version": "read" };
-  for (const r of SUPPLIER_ROUTES) methods[r] = "read";
+  for (const r of routesOf(b)) methods[r] = "read";
   return {
     serviceId: b.service_id,
     displayName: b.display_name,
@@ -304,6 +310,17 @@ function supplierOpenapi(b) {
   }
   paths["/v1/version"] = { get: { summary: "Service identity.", responses: { 200: { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } } } } };
   paths["/v1/health"] = { get: { summary: "Readiness.", responses: { 200: { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } } } } };
+  // Batch 7.3: the pack's briefs and brief watches, from the brief-pack spec (its Watch schema renamed BriefWatch,
+  // since the supplier monitor's is Watch).
+  const extra = {};
+  if (b.verticals.length) {
+    const br = briefOpenapi(b);
+    for (const [p, op] of Object.entries(br.paths)) {
+      if (paths[p]) continue;
+      paths[p] = JSON.parse(JSON.stringify(op).replace(/#\/components\/schemas\/Watch"/g, '#/components/schemas/BriefWatch"'));
+    }
+    Object.assign(extra, { BriefWatch: br.components.schemas.Watch, Brief: br.components.schemas.Brief, Attestation: br.components.schemas.Attestation });
+  }
   return {
     openapi: "3.0.3",
     info: { title: b.display_name, version: b.version, description: b.description },
@@ -311,6 +328,7 @@ function supplierOpenapi(b) {
     paths,
     components: {
       schemas: {
+        ...extra,
         Object: { type: "object" },
         Error: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string", description: "invalid_input, supplier_not_found, upstream_unavailable, request_not_served, not_covered (correlate), or for the monitor watch_not_found, watch_expired, monitor_full or monitor_unavailable" }, message: { type: "string" }, field: { type: "string" }, candidates: { type: "array", items: { type: "object", properties: { name: { type: "string" }, uei: { type: "string" }, level: { type: "string" }, obligations_12m_usd: { type: "number" } } } }, example: { type: "object" }, routes: { type: "array", items: { type: "string" } } } } } },
         Supplier: oas30(SUPPLIER_OUTPUT),
@@ -358,7 +376,7 @@ const hasExposure = (b) => !!(b.exposure && !b.exposure.vertical_from && b.verti
 
 function routesOf(b, { card = false } = {}) {
   if (card) return routesOf(b).filter((r) => !(CARD_PENDING_ROUTES[b.service_id] || new Set()).has(r));
-  if (isSupplier(b)) return SUPPLIER_ROUTES.slice();
+  if (isSupplier(b)) return [...SUPPLIER_ROUTES, ...(b.verticals.length ? ["POST /v1/verticals", "POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/signal", "POST /v1/explain", "POST /v1/catalog", ...WATCH_ROUTES] : [])];
   const r = ["POST /v1/verticals", "POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/signal", "POST /v1/explain", "POST /v1/catalog"];
   if (b.events_scope) r.push("POST /v1/events");
   if (b.evidence_packet) r.push("POST /v1/evidence-packet");
@@ -556,7 +574,10 @@ function oas30(schema) {
 }
 
 function openapi(b) {
-  if (isSupplier(b)) return supplierOpenapi(b);
+  return isSupplier(b) ? supplierOpenapi(b) : briefOpenapi(b);
+}
+
+function briefOpenapi(b) {
   const err = { description: "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };
   const ok = (ref) => ({ description: "OK", content: { "application/json": { schema: { $ref: `#/components/schemas/${ref}` } } } });
   const body = (props, required = []) => ({ required: true, content: { "application/json": { schema: { type: "object", properties: props, required } } } });

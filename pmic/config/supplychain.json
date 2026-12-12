@@ -1,0 +1,149 @@
+{
+  "_comment": "Batch 7.3 (R3): supply chain dependencies and trade restrictions, source supplychain (lib/adapters/supplychain.js). Series on us-supply-chain (supplychain:us-supply-chain:<key>). Import shares are of the trailing 12 months of Census goods imports by partner (FRED copies); screening-list and UFLPA counts are weekly snapshots, additions per month are counted from today's lists by date.",
+  "market": [
+    {
+      "key": "imports_china_share_monthly",
+      "metric_name": "imports_china_share",
+      "label": "Share of US goods imports from China (trailing 12 months, percent; Census via FRED)",
+      "unit": "percent",
+      "frequency": "monthly",
+      "polarity": -1,
+      "params": {
+        "feed": "imports",
+        "metric": "imports_china_share"
+      }
+    },
+    {
+      "key": "imports_partner_hhi_monthly",
+      "metric_name": "imports_partner_concentration",
+      "label": "Concentration of US goods imports across the eight largest partners (HHI 0-10,000, trailing 12 months)",
+      "unit": "index",
+      "frequency": "monthly",
+      "polarity": -1,
+      "params": {
+        "feed": "imports",
+        "metric": "imports_partner_hhi"
+      }
+    },
+    {
+      "key": "imports_nearshore_share_monthly",
+      "metric_name": "imports_nearshore_share",
+      "label": "Share of US goods imports from Mexico and Canada (trailing 12 months, percent)",
+      "unit": "percent",
+      "frequency": "monthly",
+      "polarity": 1,
+      "params": {
+        "feed": "imports",
+        "metric": "imports_nearshore_share"
+      }
+    },
+    {
+      "key": "imports_asia_ex_china_share_monthly",
+      "metric_name": "imports_asia_ex_china_share",
+      "label": "Share of US goods imports from Japan, Taiwan, Vietnam and India (trailing 12 months, percent)",
+      "unit": "percent",
+      "frequency": "monthly",
+      "polarity": 0,
+      "params": {
+        "feed": "imports",
+        "metric": "imports_asia_ex_china_share"
+      }
+    },
+    {
+      "key": "entity_list_added_monthly",
+      "metric_name": "entity_list_additions",
+      "label": "Entries added to the Commerce Entity List per month (by start date in today's Consolidated Screening List)",
+      "unit": "count",
+      "frequency": "monthly",
+      "polarity": -1,
+      "params": {
+        "feed": "csl",
+        "metric": "entity_list_added"
+      }
+    },
+    {
+      "key": "entity_list_entries_weekly",
+      "metric_name": "entity_list_entries",
+      "label": "Entries on the Commerce Entity List (weekly snapshot)",
+      "unit": "count",
+      "frequency": "weekly",
+      "polarity": -1,
+      "params": {
+        "feed": "csl",
+        "metric": "entity_list_entries"
+      }
+    },
+    {
+      "key": "entity_list_china_pct_weekly",
+      "metric_name": "entity_list_china_pct",
+      "label": "Share of Entity List entries addressed in China or Hong Kong (percent, weekly snapshot)",
+      "unit": "percent",
+      "frequency": "weekly",
+      "polarity": 0,
+      "params": {
+        "feed": "csl",
+        "metric": "entity_list_china_pct"
+      }
+    },
+    {
+      "key": "sdn_entities_weekly",
+      "metric_name": "sdn_entities",
+      "label": "Entities (not people or vessels) on Treasury's SDN list (weekly snapshot)",
+      "unit": "count",
+      "frequency": "weekly",
+      "polarity": 0,
+      "params": {
+        "feed": "csl",
+        "metric": "sdn_entities"
+      }
+    },
+    {
+      "key": "cmic_entities_weekly",
+      "metric_name": "cmic_entities",
+      "label": "Companies on Treasury's Chinese Military-Industrial Complex list (weekly snapshot)",
+      "unit": "count",
+      "frequency": "weekly",
+      "polarity": 0,
+      "params": {
+        "feed": "csl",
+        "metric": "cmic_entities"
+      }
+    },
+    {
+      "key": "meu_entities_weekly",
+      "metric_name": "meu_entities",
+      "label": "Entries on the Commerce Military End User list (weekly snapshot)",
+      "unit": "count",
+      "frequency": "weekly",
+      "polarity": 0,
+      "params": {
+        "feed": "csl",
+        "metric": "meu_entities"
+      }
+    },
+    {
+      "key": "uflpa_added_monthly",
+      "metric_name": "uflpa_additions",
+      "label": "Entities added to the UFLPA Entity List per month (forced labor; by effective date)",
+      "unit": "count",
+      "frequency": "monthly",
+      "polarity": -1,
+      "params": {
+        "feed": "uflpa",
+        "metric": "uflpa_added"
+      }
+    },
+    {
+      "key": "uflpa_entities_weekly",
+      "metric_name": "uflpa_entities",
+      "label": "Entities on the UFLPA Entity List (weekly snapshot)",
+      "unit": "count",
+      "frequency": "weekly",
+      "polarity": -1,
+      "params": {
+        "feed": "uflpa",
+        "metric": "uflpa_entities"
+      }
+    }
+  ]
+}

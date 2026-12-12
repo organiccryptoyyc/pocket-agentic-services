@@ -13,7 +13,7 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 | `pmic-public-sector-signals` | product-recalls, political-money, federal-spending, natural-hazards, cyber-threat, disease-activity, hazard-exposure (per state or province: `entity_id` us-tx, ca-bc or a name), wildfire-activity, climate-anomaly, travel-demand, rulemaking, medicare-providers, legislation, environmental-compliance, nonprofit-finance | no |
 | `pmic-energy-signals` (Batch 7.1) | grid-stress (per EIA-930 grid region: `entity_id` grid-tex ... grid-us48, or a state such as TX or Texas), us-electricity, power-costs, fuel-supply | grid-stress only |
 | `pmic-crypto-signals` | stablecoin-supply, crypto-liquidity, futures-positioning, crypto-prices, network-fees, pokt-network-health, pokt-staking (+ address check and unit conversion tools) | no |
-| `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), `/v1/supplier/compliance`, `/v1/supplier/financial-risk` (Batch 3.2), `/v1/supplier/score` (Batch 3.3), `/v1/supplier/monitor` and its status, refresh, feed, renew and delete routes (Batch 3.4), live from public records | `supplier`: a UEI, LEI, CIK, ticker or exact name |
+| `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), `/v1/supplier/compliance`, `/v1/supplier/financial-risk` (Batch 3.2), `/v1/supplier/score` (Batch 3.3), `/v1/supplier/monitor` and its status, refresh, feed, renew and delete routes (Batch 3.4), `/v1/supplier/supply-chain` (Batch 7.3), live from public records; briefs `trade-dependency` and `trade-restrictions` (Batch 7.3) | `supplier`: a UEI, LEI, CIK, ticker or exact name |
 
 All data is free and public (FRED, BLS, BEA, SEC EDGAR, openFDA, World Bank, ECB, FDIC, CFPB, Wikimedia,
 ClinicalTrials.gov, CPSC, NHTSA, FEC, Senate LDA, USAspending, Treasury, FEMA, USGS, NWS, CISA, NVD, CDC,
@@ -176,6 +176,30 @@ list, plus openFDA NDC ingredient counts per company. Company patterns live in `
   `pending_until_scored`: until the hub has the four readings a percentile needs, they are listed under
   `pending_inputs` and left out of coverage, so the brief scores on the inputs that have history.
 - The DMF workbook (about 500 MB of sheet XML) is streamed (`lib/xlsx.js` `eachSheetRow`) and read once per quarter.
+
+## Supply chain (Batch 7.3)
+
+Hub source `supplychain` (public domain, no key) feeds two market briefs on `pmic-supplier-signals`; the pack's new
+route `POST /v1/supplier/supply-chain` builds a dependency graph live.
+
+- `trade-dependency`: diversified / normal / concentrated, from Census goods imports (FRED copies: world and eight
+  named partners, trailing 12 months): China's share (weight 2), the partner concentration (HHI across the eight)
+  and the Mexico + Canada share; the share from Japan, Taiwan, Vietnam and India is a watch item.
+- `trade-restrictions`: calm / normal / tightening, from monthly additions to the UFLPA Entity List (DHS, forced
+  labor; weight 2) and the BIS Entity List (trade.gov Consolidated Screening List, by start date), plus weekly
+  totals of those lists, the Entity List's China + Hong Kong share, OFAC SDN entities, CMIC and MEU. The weekly
+  totals carry `pending_until_scored` (no history before the first pass). New UFLPA and Entity List entries are
+  `uflpa_listing` and `entity_list` events on `us-supply-chain`.
+- `POST /v1/supplier/supply-chain {supplier, max_subsidiaries?}`: any company with an LEI (registry id, LEI or an
+  exact GLEIF legal name). GLEIF Level 2 parents and ultimate children (up to 1000 read, 300 listed as nodes,
+  flagged first) as nodes and edges; every node's legal name and GLEIF other names screened against the
+  Consolidated Screening List and the UFLPA Entity List (company and parents exact and partial, subsidiaries exact);
+  subsidiary countries, HHI, share abroad and in China or Hong Kong; and a level: high (an exact match, or a
+  subsidiary in Cuba, Iran, North Korea or Syria), elevated (similar names, a subsidiary in Russia, Belarus,
+  Venezuela or Myanmar, 25% or more of subsidiaries in China or Hong Kong, HHI 5000+ with 5+ subsidiaries, or an
+  undisclosed parent) or low. Adds `market_context` (both briefs) and, for pfe, lly and jnj, `fda_manufacturing`
+  (Batch 7.2 site and ingredient figures). Name screening is not a clearance.
+- The pack's selftest runs the supplier profile and the two briefs.
 
 ## How a brief is scored (`pmic-vertical/1.0`)
 

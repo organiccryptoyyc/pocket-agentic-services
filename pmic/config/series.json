@@ -53,6 +53,7 @@
     { "entity_id": "us-va", "entity_type": "geography", "name": "Virginia", "geography": "US", "industry": null },
     { "entity_id": "us-drug-market", "entity_type": "sector", "name": "U.S. drug market (FDA-regulated)", "geography": "US", "industry": "pharma" },
     { "entity_id": "us-drug-supply", "entity_type": "sector", "name": "U.S. drug manufacturing supply (FDA-registered sites and ingredients)", "geography": "GLOBAL", "industry": "pharma" },
+    {"entity_id": "us-supply-chain", "entity_type": "sector", "name": "U.S. supply chain (import dependence and trade restrictions)", "geography": "US", "industry": null},
     { "entity_id": "commodity-wti", "entity_type": "commodity", "name": "WTI crude oil", "geography": "US", "industry": "energy" },
     { "entity_id": "commodity-henry-hub", "entity_type": "commodity", "name": "Henry Hub natural gas", "geography": "US", "industry": "energy" },
     { "entity_id": "commodity-copper", "entity_type": "commodity", "name": "Copper (global benchmark)", "geography": "GLOBAL", "industry": "metals" },

@@ -1,7 +1,7 @@
 {
   "serviceId": "pmic-supplier-signals",
   "displayName": "PMIC Supplier Intelligence",
-  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Sources: USAspending.gov, GLEIF, trade.gov, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them. Results vary as public records update (1-hour cache). Not a credit, legal or investment opinion. Pay per request in USDC; no account, no API key.",
+  "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Supply chain (any company with an LEI): GLEIF parents and subsidiaries screened against those lists and the UFLPA forced-labor list, where subsidiaries are registered, and a rule-based level. Briefs: US import dependence and trade restrictions. Sources: USAspending.gov, GLEIF, trade.gov, DHS, Census, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them. Results vary as public records update (1-hour cache). Not a credit, legal or investment opinion. Pay per request in USDC; no account, no API key.",
   "category": "business",
   "protocols": [
     "rest"
@@ -218,13 +218,27 @@
     "POST /v1/supplier/compliance": "read",
     "POST /v1/supplier/financial-risk": "read",
     "POST /v1/supplier/score": "read",
+    "POST /v1/supplier/supply-chain": "read",
     "POST /v1/supplier/monitor": "read",
     "POST /v1/supplier/monitor/status": "read",
     "POST /v1/supplier/monitor/refresh": "read",
     "POST /v1/supplier/monitor/feed": "read",
     "POST /v1/supplier/monitor/renew": "read",
     "POST /v1/supplier/monitor/delete": "read",
-    "POST /v1/correlate": "read"
+    "POST /v1/correlate": "read",
+    "POST /v1/verticals": "read",
+    "POST /v1/brief": "read",
+    "POST /v1/overview": "read",
+    "POST /v1/signals": "read",
+    "POST /v1/signal": "read",
+    "POST /v1/explain": "read",
+    "POST /v1/catalog": "read",
+    "POST /v1/watch": "read",
+    "POST /v1/watch/status": "read",
+    "POST /v1/watch/refresh": "read",
+    "POST /v1/watch/feed": "read",
+    "POST /v1/watch/renew": "read",
+    "POST /v1/watch/delete": "read"
   },
   "example": {
     "method": "POST",

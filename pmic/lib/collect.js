@@ -48,6 +48,7 @@ const ADAPTERS = {
   eia: require("./adapters/eia"),
   eiaapi: require("./adapters/eiaapi"),
   fdamfg: require("./adapters/fdamfg"),
+  supplychain: require("./adapters/supplychain"),
   census: require("./adapters/census"),
   pokt: require("./adapters/pokt"),
   nifc: require("./adapters/nifc"),

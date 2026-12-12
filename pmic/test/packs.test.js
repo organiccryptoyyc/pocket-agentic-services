@@ -1375,3 +1375,32 @@ test("pharma manufacturing (Batch 7.2): concentration, API supply and company fo
   const self = await call(P, "GET", "/v1/selftest");
   assert.equal(self.status, 200);
 });
+
+test("supply chain briefs (Batch 7.3): import dependence scores from history; trade restrictions waits on new snapshots", async () => {
+  // In-process, like the exposure test above: a supplier pack process would preload the live screening list.
+  process.env.PACK_FILE = path.join(__dirname, "..", "packs", "bundles", "pmic-supplier-signals.json");
+  process.env.PMIC_HUB_URL = `http://127.0.0.1:${HUB_PORT}`;
+  process.env.PMIC_API_TOKEN = "hub-token";
+  process.env.PMIC_SNAPSHOTS = "0";
+  process.env.CSL_PRELOAD = "0";
+  delete require.cache[require.resolve("../packs/server")];
+  const srv = require("../packs/server");
+  for (const k of ["PACK_FILE", "PMIC_HUB_URL", "PMIC_API_TOKEN"]) delete process.env[k];
+  const call2 = async (route, body) => ({ json: await srv.routes.get(route)(body, {}) });
+  const list = (await call2("POST /v1/verticals", {})).json;
+  assert.deepEqual(list.verticals.map((v) => v.id), ["trade-dependency", "trade-restrictions"]);
+  const dep = (await call2("POST /v1/brief", { vertical: "trade-dependency" })).json;
+  assert.equal(dep.status, "ok", JSON.stringify(dep).slice(0, 400));
+  assert.ok(Number.isInteger(dep.score));
+  assert.ok(["diversified", "normal", "concentrated"].includes(dep.label));
+  assert.ok(dep.inputs.some((i) => i.series_id === "supplychain:us-supply-chain:imports_china_share_monthly" && i.citation_url));
+  assert.ok(dep.watch.some((w) => w.series_id === "supplychain:us-supply-chain:imports_asia_ex_china_share_monthly"));
+  const res = (await call2("POST /v1/brief", { vertical: "trade-restrictions" })).json;
+  assert.equal(res.status, "ok");
+  assert.ok(res.risk_flags.includes("inputs_pending"));
+  assert.ok(res.pending_inputs.some((p) => p.series_id === "supplychain:us-supply-chain:uflpa_entities_weekly" && /history still building/.test(p.note)));
+  assert.ok(res.inputs.some((i) => i.series_id === "supplychain:us-supply-chain:uflpa_added_monthly"));
+  // The supplier pack sells no /v1/events; UFLPA and Entity List additions come as the brief's recent_events.
+  assert.ok(!srv.routes.has("POST /v1/events"));
+  assert.ok(srv.routes.has("POST /v1/supplier/supply-chain"));
+});

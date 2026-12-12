@@ -865,6 +865,30 @@ if ((PACK.extra_routes || []).includes("supplier")) {
     }
   };
   if (process.env.CSL_PRELOAD !== "0") csl().catch(() => {}); // warm it at start, so the first answer does not wait
+  // Batch 7.3: the UFLPA Entity List (DHS page, about 140 KB), read once a day; the last good copy is kept on failure.
+  const UFLPA_URL = process.env.UFLPA_URL || "https://www.dhs.gov/uflpa-entity-list";
+  const U = require("./lib/uflpa");
+  let uflpaState = null;
+  const uflpa = async () => {
+    if (uflpaState && Date.now() - uflpaState.fetched < 24 * 3600000) return uflpaState;
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), SUP_TIMEOUT);
+      let html;
+      try {
+        const res = await fetch(UFLPA_URL, { headers: { "User-Agent": "PMIC-supplier/0.7 (public data research)" }, signal: ctl.signal });
+        if (!res.ok) throw new Error(`uflpa ${res.status}`);
+        html = await res.text();
+      } finally {
+        clearTimeout(t);
+      }
+      uflpaState = { list: U.parseUflpa(html), loaded_at: new Date().toISOString(), fetched: Date.now() };
+      return uflpaState;
+    } catch (e) {
+      if (uflpaState) return uflpaState;
+      throw e;
+    }
+  };
   const deps = () => ({ usa, gleif, hubResolve, echo, dol, sec, secText, secTickers, csl, sourceproof, service: PACK.service_id, version: PACK.version, now: Date.now() });
   const FIELDS = { profile: ["supplier"], contracts: ["supplier", "from", "to", "sort", "limit", "family"], relationships: ["supplier", "from", "to"], compliance: ["supplier", "from", "to"], "financial-risk": ["supplier", "from", "to"], score: ["supplier", "from", "to", "verify"] };
   const FN = { profile: S.profile, contracts: S.contracts, relationships: S.relationships, compliance: R.compliance, "financial-risk": R.financialRisk, score: Sc.score };
@@ -892,6 +916,40 @@ if ((PACK.extra_routes || []).includes("supplier")) {
     return out;
   };
   for (const name of Object.keys(FIELDS)) routes.set(`POST /v1/supplier/${name}`, run(name));
+  // Batch 7.3 (R3): the supply chain graph (lib/supply-chain.js). Any company with an LEI, not only federal
+  // contractors; the pack's trade briefs and, for drug makers, their FDA manufacturing footprint ride along.
+  const SC = require("./lib/supply-chain");
+  const SC_FIELDS = ["supplier", "max_subsidiaries"];
+  routes.set("POST /v1/supplier/supply-chain", async (raw, req) => {
+    const b = obj(raw);
+    const unknown = Object.keys(b).filter((k) => !SC_FIELDS.includes(k));
+    if (unknown.length) throw new ClientError(400, "invalid_input", `unknown field(s): ${unknown.join(", ")}; /v1/supplier/supply-chain takes ${SC_FIELDS.join(", ")}`);
+    let r;
+    try {
+      r = await SC.supplyChain(b, { gleif, hubResolve, csl, uflpa, now: Date.now() });
+    } catch (e) {
+      if (e instanceof SC.ChainError) throw new ClientError(e.status, e.code, e.message, e.details);
+      throw e;
+    }
+    req.usageTag = `supplier=${r.out.supplier.lei}`;
+    const out = wrap(r.out);
+    if (r.entityId) snapshot("supplier:supply-chain", r.entityId, out);
+    // Context, added after the snapshot so moving market readings never make a new history row.
+    out.market_context = await Promise.all(PACK.verticals.filter((v) => !needsEntity(v)).map(async (v) => {
+      try {
+        const x = await brief(v, { horizon: PACK.default_horizon, entity: null, countries: null });
+        return { vertical: v.id, title: v.title, status: x.status, score: x.score ?? null, label: x.label ?? null, summary: x.summary || null };
+      } catch (e) {
+        return { vertical: v.id, title: v.title, status: "unavailable" };
+      }
+    }));
+    if (r.entityId) {
+      const ids = ["sites_weekly", "site_countries_weekly", "site_country_hhi_weekly", "foreign_sites_pct_weekly", "ingredients_thin_supply_pct_quarterly"].map((k) => `fdamfg:${r.entityId}:${k}`);
+      const rows = (await Promise.all(ids.map((id) => hub("/v1/signal", { series_id: id }).then((x) => x && x.status === "ok" && x.value ? { series_id: id, label: (x.metric && x.metric.label) || null, value: x.value.current, unit: x.value.unit, as_of: x.value.as_of } : null).catch(() => null)))).filter(Boolean);
+      if (rows.length) out.fda_manufacturing = { note: "FDA-registered drug establishments and ingredient supplier depth for this company (pmic-pharma-signals company-manufacturing)", series: rows };
+    }
+    return out;
+  });
   SUPPLIER = { profile: (b) => S.profile(b, deps()) };
 
   // Batch 3.4 (R18, R21): the supplier monitor (lib/supplier-monitor.js). Watches live in one JSON file on the
@@ -938,8 +996,9 @@ if ((PACK.extra_routes || []).includes("crypto_tools")) {
 // income), so an entity vertical passes when any of up to three companies scores, tried in order:
 // the bundle's selftest_entities, then the rest.
 async function selftest() {
-  // A pack with no verticals proves its supplier routes instead: one live profile of the bundle's selftest supplier.
-  if (!PACK.verticals.length && SUPPLIER) {
+  // A pack with supplier routes proves them with one live profile of the bundle's selftest supplier, then its verticals (if any).
+  let supplierResult = null;
+  if (SUPPLIER) {
     const who = PACK.selftest_supplier || "lmt";
     let r;
     try {
@@ -949,7 +1008,8 @@ async function selftest() {
       r = { route: "supplier/profile", supplier: who, status: "error", code: e && e.code ? e.code : "unavailable", pass: false };
     }
     if (!r.pass) throw new ClientError(400, "selftest_failed", `supplier/profile: ${r.code || "no UEI or totals"}`);
-    return { service: PACK.service_id, pack_version: PACK.version, pass: true, results: [r] };
+    if (!PACK.verticals.length) return { service: PACK.service_id, pack_version: PACK.version, pass: true, results: [r] };
+    supplierResult = r;
   }
   const preferred = PACK.selftest_entities || ((PACK.entities || []).includes("pfe") ? ["pfe"] : []);
   const order = [...new Set([...preferred, ...(PACK.entities || [])])].slice(0, 3);
@@ -972,6 +1032,7 @@ async function selftest() {
     }
     return r;
   }));
+  if (supplierResult) results.unshift(supplierResult);
   const out = { service: PACK.service_id, pack_version: PACK.version, pass: results.every((r) => r.pass), results };
   if (!out.pass) throw new ClientError(400, "selftest_failed", results.filter((r) => !r.pass).map((r) => `${r.vertical}: ${r.code || r.status}`).join("; "));
   return out;

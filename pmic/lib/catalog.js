@@ -173,6 +173,14 @@ function load() {
         unit: m.unit, frequency: m.frequency, category: "manufacturing", industry: "pharma", polarity: m.polarity, transform: "level", params: { ...m.params } });
     }
   }
+  // Supply chain (Batch 7.3): market series on us-supply-chain, in supplychain.json.
+  const scFile = readOptional("supplychain.json");
+  if (scFile) {
+    for (const m of scFile.market) {
+      series.push({ series_id: `supplychain:us-supply-chain:${m.key}`, source_id: "supplychain", entity_id: "us-supply-chain", metric_name: m.metric_name, label: m.label,
+        unit: m.unit, frequency: m.frequency, category: "supply_chain", industry: null, polarity: m.polarity, transform: "level", params: { ...m.params } });
+    }
+  }
   const manufacturing = perCompany("manufacturing.json", "manufacturing");
   const workforce = perCompany("workforce.json", "workforce");
   const distress = perCompany("distress.json", "distress");
