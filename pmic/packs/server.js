@@ -162,7 +162,7 @@ function snapshot(kind, entityId, out) {
   });
 }
 
-const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "peer_table";
+const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "entity_distress" || v.kind === "peer_table";
 const sinceFor = (horizon) => new Date(Date.now() - Number(horizon.replace("d", "")) * DAY).toISOString().slice(0, 10);
 
 let entityCache = { at: 0, map: null };
@@ -314,6 +314,15 @@ async function brief(v, { horizon, entity, countries }) {
     const events = (await hub("/v1/events", { entity_id: entity, since: sinceFor(horizon), limit: 500 })).events;
     const w = await member({ series_id: `sec:${entity.toUpperCase()}:${v.watch_metric}`, direction: 0 }, horizon);
     return V.filingRisk(v, events, { horizon, entity: await entityInfo(entity), watch: w ? [w] : [] });
+  }
+  if (v.kind === "entity_distress") {
+    // The previous score (recent_days ago) needs the events of a horizon before it as well.
+    const days = (Number(String(horizon).replace("d", "")) || 365) + v.recent_days;
+    // One query per counted type, so busy types the score ignores (Form 4s) cannot crowd them out of the hub's 500 cap.
+    const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    const events = [];
+    for (const t of Object.keys(v.type_weights)) events.push(...(await hub("/v1/events", { entity_id: entity, event_type: t, since, limit: 500 })).events);
+    return V.distress(v, events, { horizon, entity: await entityInfo(entity) });
   }
   if (v.kind === "country_table") {
     const byMetric = new Map();

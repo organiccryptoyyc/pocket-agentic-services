@@ -10,6 +10,7 @@ const { batch3 } = require("./stub-batch3");
 const { batch4 } = require("./stub-batch4");
 const { batch5 } = require("./stub-batch5");
 const { batch6 } = require("./stub-batch6");
+const { batch62 } = require("./stub-batch62");
 const { batch21 } = require("./stub-batch21");
 const { crypto } = require("./stub-crypto");
 
@@ -313,6 +314,9 @@ function makeFetch(catalog, opts = {}) {
     if (b5) return b5;
     const b6 = batch6(u, init, now, json);
     if (b6) return b6;
+    // Batch 6.2 before batch 4: FTC documents share www.federalregister.gov with the rule counts.
+    const b62 = batch62(u, init, now, json);
+    if (b62) return b62;
     const b21 = batch21(u, init, now, json);
     if (b21) return b21;
     const b2 = batch2(u, init, now, json);

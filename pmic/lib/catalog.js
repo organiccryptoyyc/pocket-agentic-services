@@ -127,21 +127,26 @@ function load() {
     }
   }
 
-  // Batch 6.1: workforce series per registry company (config/workforce.json): <source>:<entity_id>:<key>.
-  const workforce = readOptional("workforce.json");
-  if (workforce) {
-    for (const [entity_id, co] of Object.entries(workforce.companies)) {
+  // Per-company series from a config file of name patterns and metrics: <source>:<entity_id>:<key>, with the
+  // company's patterns in params. Batch 6.1: workforce.json (WARN, DOL). Batch 6.2: distress.json (DOJ, FTC, CPSC).
+  const perCompany = (file, category) => {
+    const cfgFile = readOptional(file);
+    if (!cfgFile) return null;
+    for (const [entity_id, co] of Object.entries(cfgFile.companies)) {
       const e = entities.find((x) => x.entity_id === entity_id);
-      if (!e) throw new Error(`workforce.json: unknown company '${entity_id}'`);
-      for (const m of workforce.metrics) {
+      if (!e) throw new Error(`${file}: unknown company '${entity_id}'`);
+      for (const m of cfgFile.metrics) {
         series.push({
           series_id: `${m.source_id}:${entity_id}:${m.key}`, source_id: m.source_id, entity_id, metric_name: m.metric_name,
-          label: m.label.replace("{name}", e.name), unit: m.unit, frequency: "monthly", category: "workforce", industry: e.industry || null,
-          polarity: m.polarity, transform: "level", params: { ...m.params, company: entity_id, warn: co.warn, whd: co.whd, osha: co.osha },
+          label: m.label.replace("{name}", e.name), unit: m.unit, frequency: "monthly", category, industry: e.industry || null,
+          polarity: m.polarity, transform: "level", params: { ...m.params, company: entity_id, ...co },
         });
       }
     }
-  }
+    return cfgFile;
+  };
+  const workforce = perCompany("workforce.json", "workforce");
+  const distress = perCompany("distress.json", "distress");
 
   const entityIds = new Set();
   for (const e of entities) {
@@ -164,7 +169,7 @@ function load() {
     s.params = s.params || {};
   }
 
-  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, workforce, purged_sources: purged.map((x) => x.source_id) };
+  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, workforce, distress, purged_sources: purged.map((x) => x.source_id) };
 }
 
 module.exports = { load, CONFIG_DIR, ID_RE };

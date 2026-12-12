@@ -1,0 +1,326 @@
+{
+ "_comment": "Batch 6.2 (plan R5): distress events per registry company. doj: title search terms for the Justice Department press release API; a release counts only when the company is its subject (the title starts with the name and an action such as 'agrees to pay', 'pleads guilty' or 'abandons') or its target ('sues', 'lawsuit against', 'challenge to', 'settlement with'), so crimes against the company (thefts, frauds on it) are left out. ftc: Federal Register search terms for Federal Trade Commission documents; a document counts when its title starts with the company name (consent orders and merger agreements). name: a case-insensitive regex of the company's names, used for both checks. cpsc: a case-insensitive regex on the recalling firm (manufacturer, importer or distributor, not retailer) in CPSC recalls. Series per company: metrics below, as <source>:<entity_id>:<key>.",
+ "companies": {
+  "aapl": {
+   "doj": [
+    "Apple"
+   ],
+   "ftc": [
+    "Apple"
+   ],
+   "name": "apple(?!ton|bee|\\s+valley)(?:,? inc\\.?)?",
+   "cpsc": "^apple,? inc\\b"
+  },
+  "msft": {
+   "doj": [
+    "Microsoft"
+   ],
+   "ftc": [
+    "Microsoft"
+   ],
+   "name": "microsoft(?: corporation| corp\\.?)?",
+   "cpsc": "^microsoft\\b"
+  },
+  "nvda": {
+   "doj": [
+    "Nvidia"
+   ],
+   "ftc": [
+    "Nvidia"
+   ],
+   "name": "nvidia(?: corporation| corp\\.?)?",
+   "cpsc": "^nvidia\\b"
+  },
+  "amzn": {
+   "doj": [
+    "Amazon"
+   ],
+   "ftc": [
+    "Amazon"
+   ],
+   "name": "amazon(?:\\.com)?(?:,? inc\\.?| services llc)?(?!\\s+(?:lily|hills|rainforest|river|basin))",
+   "cpsc": "^amazon(\\.com)?\\b(?!\\s+(lily|hills))"
+  },
+  "wmt": {
+   "doj": [
+    "Walmart",
+    "Wal-Mart",
+    "Sam's Club"
+   ],
+   "ftc": [
+    "Walmart"
+   ],
+   "name": "wal-?mart(?:,? inc\\.?| stores)?|sam'?s club",
+   "cpsc": "\\bwal-?mart\\b|^sam'?s club\\b"
+  },
+  "jpm": {
+   "doj": [
+    "JPMorgan",
+    "JP Morgan",
+    "J.P. Morgan"
+   ],
+   "ftc": [
+    "JPMorgan"
+   ],
+   "name": "j\\.?\\s?p\\.?\\s?morgan(?: chase)?(?: (?:bank|& co\\.?|securities))?|jpmorgan(?: chase)?(?: (?:bank|& co\\.?|securities))?|chase bank",
+   "cpsc": "^j\\.?p\\.? ?morgan|^jpmorgan|^chase bank\\b"
+  },
+  "bac": {
+   "doj": [
+    "Bank of America",
+    "Merrill Lynch"
+   ],
+   "ftc": [
+    "Bank of America"
+   ],
+   "name": "bank of america(?: corporation| corp\\.?|, n\\.a\\.)?|merrill lynch",
+   "cpsc": "^bank of america\\b"
+  },
+  "xom": {
+   "doj": [
+    "Exxon"
+   ],
+   "ftc": [
+    "Exxon"
+   ],
+   "name": "exxon ?mobil(?: corporation| corp\\.?)?|exxon",
+   "cpsc": "^exxon"
+  },
+  "pfe": {
+   "doj": [
+    "Pfizer"
+   ],
+   "ftc": [
+    "Pfizer"
+   ],
+   "name": "pfizer(?:,? inc\\.?)?",
+   "cpsc": "^pfizer\\b"
+  },
+  "lly": {
+   "doj": [
+    "Lilly"
+   ],
+   "ftc": [
+    "Lilly"
+   ],
+   "name": "eli lilly(?: and company| & co\\.?)?|lilly usa",
+   "cpsc": "^eli lilly\\b|^lilly (usa|research)\\b"
+  },
+  "jnj": {
+   "doj": [
+    "Johnson & Johnson",
+    "Janssen"
+   ],
+   "ftc": [
+    "Johnson & Johnson"
+   ],
+   "name": "johnson ?(?:&|and) ?johnson|janssen(?: pharmaceuticals?)?",
+   "cpsc": "^johnson ?(&|and) ?johnson\\b|^janssen\\b"
+  },
+  "unh": {
+   "doj": [
+    "UnitedHealth",
+    "Optum"
+   ],
+   "ftc": [
+    "UnitedHealth"
+   ],
+   "name": "unitedhealth(?:care)?(?: group)?|united ?healthcare|optum(?: rx)?",
+   "cpsc": "^unitedhealth|^united ?healthcare\\b|^optum\\b"
+  },
+  "nflx": {
+   "doj": [
+    "Netflix"
+   ],
+   "ftc": [
+    "Netflix"
+   ],
+   "name": "netflix(?:,? inc\\.?)?",
+   "cpsc": "^netflix\\b"
+  },
+  "dis": {
+   "doj": [
+    "Disney"
+   ],
+   "ftc": [
+    "Disney"
+   ],
+   "name": "(?:the )?walt disney(?: company| co\\.?)?|disney",
+   "cpsc": "^(the )?walt disney\\b|^disney\\b"
+  },
+  "lmt": {
+   "doj": [
+    "Lockheed"
+   ],
+   "ftc": [
+    "Lockheed"
+   ],
+   "name": "lockheed martin(?: corporation| corp\\.?)?|lockheed",
+   "cpsc": "^lockheed martin\\b"
+  },
+  "rtx": {
+   "doj": [
+    "Raytheon",
+    "RTX",
+    "Pratt & Whitney",
+    "Collins Aerospace"
+   ],
+   "ftc": [
+    "Raytheon"
+   ],
+   "name": "rtx(?: corporation| corp\\.?)?|raytheon(?: company| technologies| companies)?|pratt ?(?:&|and) ?whitney|collins aerospace",
+   "cpsc": "^rtx\\b|^raytheon\\b|^pratt ?(&|and) ?whitney\\b|^collins aerospace\\b"
+  },
+  "gd": {
+   "doj": [
+    "General Dynamics",
+    "Gulfstream",
+    "Electric Boat"
+   ],
+   "ftc": [
+    "General Dynamics"
+   ],
+   "name": "general dynamics|gulfstream aerospace|gulfstream|electric boat",
+   "cpsc": "^general dynamics\\b|^gulfstream aerospace\\b|^electric boat\\b"
+  },
+  "ba": {
+   "doj": [
+    "Boeing"
+   ],
+   "ftc": [
+    "Boeing"
+   ],
+   "name": "(?:the )?boeing(?: company| co\\.?)?",
+   "cpsc": "^(the )?boeing (company|co\\b)|^boeing\\b(?!\\s+employees)"
+  },
+  "noc": {
+   "doj": [
+    "Northrop"
+   ],
+   "ftc": [
+    "Northrop"
+   ],
+   "name": "northrop grumman(?: corporation| corp\\.?)?|northrop",
+   "cpsc": "^northrop grumman\\b"
+  },
+  "hii": {
+   "doj": [
+    "Huntington Ingalls",
+    "Newport News Shipbuilding"
+   ],
+   "ftc": [
+    "Huntington Ingalls"
+   ],
+   "name": "huntington ingalls(?: industries)?|newport news shipbuilding|ingalls shipbuilding",
+   "cpsc": "^huntington ingalls\\b|^newport news shipbuilding\\b|^ingalls shipbuilding\\b"
+  },
+  "mck": {
+   "doj": [
+    "McKesson"
+   ],
+   "ftc": [
+    "McKesson"
+   ],
+   "name": "mckesson(?: corporation| corp\\.?)?",
+   "cpsc": "^mckesson\\b"
+  },
+  "cor": {
+   "doj": [
+    "Cencora",
+    "AmerisourceBergen"
+   ],
+   "ftc": [
+    "Cencora"
+   ],
+   "name": "cencora|amerisource ?bergen(?: corporation| corp\\.?)?",
+   "cpsc": "^cencora\\b|^amerisource ?bergen\\b"
+  },
+  "hum": {
+   "doj": [
+    "Humana"
+   ],
+   "ftc": [
+    "Humana"
+   ],
+   "name": "humana(?:,? inc\\.?)?",
+   "cpsc": "^humana\\b"
+  },
+  "bah": {
+   "doj": [
+    "Booz Allen"
+   ],
+   "ftc": [
+    "Booz Allen"
+   ],
+   "name": "booz allen(?: hamilton)?",
+   "cpsc": "^booz allen\\b"
+  },
+  "saic": {
+   "doj": [
+    "Science Applications",
+    "SAIC"
+   ],
+   "ftc": [
+    "Science Applications"
+   ],
+   "name": "science applications international(?: corporation| corp\\.?)?|saic",
+   "cpsc": "^science applications international\\b|^saic\\b"
+  },
+  "caci": {
+   "doj": [
+    "CACI"
+   ],
+   "ftc": [
+    "CACI"
+   ],
+   "name": "caci(?: international)?(?:,? inc\\.?)?",
+   "cpsc": "^caci\\b"
+  }
+ },
+ "metrics": [
+  {
+   "source_id": "doj",
+   "key": "actions_monthly",
+   "metric_name": "doj_actions",
+   "label": "Justice Department actions naming {name} as subject or target (settlements, charges, lawsuits), monthly",
+   "unit": "count",
+   "polarity": -1,
+   "params": {
+    "feed": "actions"
+   }
+  },
+  {
+   "source_id": "doj",
+   "key": "amounts_monthly",
+   "metric_name": "doj_amounts",
+   "label": "Amounts {name} agreed or was ordered to pay in Justice Department actions, monthly (USD)",
+   "unit": "usd",
+   "polarity": -1,
+   "params": {
+    "feed": "amounts"
+   }
+  },
+  {
+   "source_id": "ftc",
+   "key": "actions_monthly",
+   "metric_name": "ftc_actions",
+   "label": "FTC consent orders and agreements naming {name} in the Federal Register, monthly",
+   "unit": "count",
+   "polarity": -1,
+   "params": {
+    "feed": "actions"
+   }
+  },
+  {
+   "source_id": "cpsc",
+   "key": "recalls_monthly",
+   "metric_name": "cpsc_company_recalls",
+   "label": "CPSC product recalls with {name} as recalling firm, monthly",
+   "unit": "count",
+   "polarity": -1,
+   "params": {
+    "feed": "company_recalls"
+   }
+  }
+ ]
+}

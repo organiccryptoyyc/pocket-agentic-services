@@ -56,6 +56,7 @@ const DOMAINS = {
   public_attention: "spike in Wikipedia pageviews",
   layoff: "WARN layoff or closure notice",
   labor_enforcement: "wage and hour case or OSHA accident inspection",
+  legal_enforcement: "Justice Department or FTC action",
 };
 const EVENT_DOMAIN = {
   filing_8k: "material_filing",
@@ -72,6 +73,8 @@ const EVENT_DOMAIN = {
   layoff_notice: "layoff",
   wage_violation: "labor_enforcement",
   workplace_accident: "labor_enforcement",
+  doj_action: "legal_enforcement",
+  ftc_action: "legal_enforcement",
 };
 const SEV = { low: 1, medium: 2, high: 3 };
 const RARITY = { rare: 3, uncommon: 2, common: 0 };

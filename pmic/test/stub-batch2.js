@@ -153,7 +153,10 @@ function batch2(u, init, now, json) {
     const out = [];
     for (let k = 0; k < 250; k++) {
       const d = ymd(now.getTime() - (2 + k * 1.6) * DAY);
-      out.push({ RecallID: 9000 + k, RecallNumber: `26${String(k).padStart(3, "0")}`, RecallDate: `${d}T00:00:00`, Title: `Test product ${k} recalled due to fall hazard`, URL: `https://www.cpsc.gov/Recalls/2026/test-${k}`, Products: [{ Name: `Product ${k}`, NumberOfUnits: k % 10 === 0 ? "About 1.2 million" : `About ${(k + 1) * 100} (in addition, about 50 in Canada)` }], Hazards: [{ Name: "Fall hazard" }], Injuries: k === 3 ? [{ Name: "One death reported" }] : [] });
+      out.push({ RecallID: 9000 + k, RecallNumber: `26${String(k).padStart(3, "0")}`, RecallDate: `${d}T00:00:00`, Title: `Test product ${k} recalled due to fall hazard`, URL: `https://www.cpsc.gov/Recalls/2026/test-${k}`, Products: [{ Name: `Product ${k}`, NumberOfUnits: k % 10 === 0 ? "About 1.2 million" : `About ${(k + 1) * 100} (in addition, about 50 in Canada)` }], Hazards: [{ Name: "Fall hazard" }], Injuries: k === 3 ? [{ Name: "One death reported" }] : [],
+        // Batch 6.2: recalling firms (Walmart as importer, Amazon as manufacturer); a retailer listing does not count.
+        Manufacturers: k === 3 ? [{ Name: "Amazon.com Services LLC, of Seattle, Washington" }] : [], Importers: k === 5 ? [{ Name: "Walmart Inc., of Bentonville, Arkansas" }] : [], Distributors: [],
+        Retailers: k === 6 ? [{ Name: "Sold at Walmart and Target stores nationwide" }] : [] });
     }
     return json(out);
   }

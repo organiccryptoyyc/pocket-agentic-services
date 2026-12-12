@@ -12,6 +12,7 @@ const MIN_SPACING_MS = {
   "wikimedia.org": 100, "data.transportation.gov": 500, "api.usaspending.gov": 300, "www.saferproducts.gov": 500,
   "echodata.epa.gov": 5000, "sdmx.oecd.org": 3000, "api.congress.gov": 750,
   "api.sam.gov": 1000, "canadabuys.canada.ca": 2000, "apiprod.dol.gov": 1000,
+  "www.justice.gov": 1000, "www.federalregister.gov": 300,
 };
 const SECRET_PARAMS = ["api_key", "UserID", "registrationkey", "registrationKey", "X-API-KEY"];
 
