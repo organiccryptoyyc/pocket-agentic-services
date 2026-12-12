@@ -204,6 +204,37 @@ route `POST /v1/supplier/supply-chain` builds a dependency graph live.
   {name: "uflpa"}` on the hub) and the pack screens against that copy (DHS directly when the hub has none). A list
   that could not be read makes the level `incomplete`, never `low`.
 
+## UK, EU and Australia (Batch 8.1)
+
+Five hub sources, no keys, feed two briefs on `pmic-public-sector-signals` (0.17.0):
+
+- `international-procurement`: busy / normal / quiet. EU contract award notices on TED (weight 2), TED contract
+  notices and EUR awards of EUR 100M or more, UK award notices on Contracts Finder (weight 2) and Australian
+  Government contract notices on AusTender (weight 2), each month against its own history. Watch items: UK
+  opportunity notices (they step down in February 2025, when most above-threshold UK tenders moved to Find a Tender
+  under the Procurement Act 2023), Australian contract value and TED award notices by buyer country (Germany, France,
+  Italy, Spain, Poland). Awards of GBP 50M, EUR 250M or AUD 50M or more are `contract_award` events on
+  `uk-procurement`, `eu-procurement` and `au-procurement`, and the three entities are in `/v1/evidence-packet` and
+  `/v1/changes`.
+- `international-business-health`: healthy / normal / stressed. Company insolvencies in England and Wales (Insolvency
+  Service, seasonally adjusted: all (weight 2), creditors' voluntary liquidations, compulsory liquidations,
+  administrations), EU, German, French and Italian declarations of bankruptcy (EU weight 2) and business
+  registrations (Eurostat `sts_rb_q`, quarterly), UK incorporations (Companies House) and Australian company
+  registrations (ASIC register). Australian companies in external administration or with strike-off in progress are
+  register snapshots (`pending_until_scored`). Watch items: UK companies struck off, UK register size, Australian
+  deregistrations.
+- Source notes:
+  - `ukgov`: Contracts Finder counts are one search each, at most `CF_SEARCHES` (default 40) a run, newest months
+    first; a month is final 60 days after it ends. The insolvency CSV and the Companies House CSVs are found through
+    the GOV.UK search and content APIs, so a new release is picked up without a code change. Companies House releases
+    before mid-2026 are quarterly and are skipped, so UK incorporations start in April 2026.
+  - `ted`: one count search per series and month; eForms notices start in late 2023.
+  - `austender`: per-day summaries from the OCDS API (100 releases a page), at most `AUSTENDER_PAGES` (default 250)
+    pages a run, every 6 hours until the backfill is done; a day with nothing published answers HTTP 400 (errorCode
+    100) and counts as zero.
+  - `asic`: the monthly register file (80 MB zip) is read only when data.gov.au lists a new one; monthly registrations
+    and deregistrations come from that one file, so a company that left the register since no longer counts.
+
 ## How a brief is scored (`pmic-vertical/1.0`)
 
 1. **Inputs.** Each input is a hub series with its own 0-100 composite (see `pmic/docs/SCORING.md`).

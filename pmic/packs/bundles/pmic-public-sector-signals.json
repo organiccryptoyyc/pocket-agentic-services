@@ -2,12 +2,12 @@
   "_comment": "Public sector verticals: product safety recalls, political money and federal spending, from free US government APIs (CPSC, NHTSA, FDA, FEC, Senate LDA, USAspending, Treasury). Batch 2's one new service.",
   "service_id": "pmic-public-sector-signals",
   "display_name": "PMIC Public Sector Signals",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi", "ca-ab", "ca-bc", "ca-mb", "ca-nb", "ca-nl", "ca-ns", "ca-nt", "ca-nu", "ca-on", "ca-pe", "ca-qc", "ca-sk", "ca-yt"],
   "selftest_entities": ["us-tx", "us-fl", "us-ca"],
   "evidence_packet": {
-    "_comment": "POST /v1/evidence-packet (0.6.0): dated public laws, significant federal rules, product and vehicle recalls, disaster declarations and earthquakes, exploited vulnerabilities, and large federal contract and grant awards (USAspending, SAM.gov) and Government of Canada contract awards (CanadaBuys, 0.11.0), each from its official source.",
-    "entities": ["us-congress", "us-federal", "us-consumer-products", "us-vehicles", "us-hazards", "us-cyber", "us-procurement", "ca-procurement", "us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi", "ca-ab", "ca-bc", "ca-mb", "ca-nb", "ca-nl", "ca-ns", "ca-nt", "ca-nu", "ca-on", "ca-pe", "ca-qc", "ca-sk", "ca-yt"],
+    "_comment": "POST /v1/evidence-packet (0.6.0): dated public laws, significant federal rules, product and vehicle recalls, disaster declarations and earthquakes, exploited vulnerabilities, and large federal contract and grant awards (USAspending, SAM.gov) and Government of Canada contract awards (CanadaBuys, 0.11.0) and UK, EU and Australian contract awards (Contracts Finder, TED, AusTender, 0.17.0), each from its official source.",
+    "entities": ["us-congress", "us-federal", "us-consumer-products", "us-vehicles", "us-hazards", "us-cyber", "us-procurement", "ca-procurement", "uk-procurement", "eu-procurement", "au-procurement", "us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi", "ca-ab", "ca-bc", "ca-mb", "ca-nb", "ca-nl", "ca-ns", "ca-nt", "ca-nu", "ca-on", "ca-pe", "ca-qc", "ca-sk", "ca-yt"],
     "sources": [
       {"source_id": "congress", "entities": ["us-congress"]},
       {"source_id": "fedreg", "entities": ["us-federal"]},
@@ -19,6 +19,9 @@
       {"source_id": "usaspending", "entities": ["us-procurement"]},
       {"source_id": "sam", "entities": ["us-procurement"]},
       {"source_id": "canadabuys", "entities": ["ca-procurement"]},
+      {"source_id": "ukgov", "entities": ["uk-procurement"]},
+      {"source_id": "ted", "entities": ["eu-procurement"]},
+      {"source_id": "austender", "entities": ["au-procurement"]},
       {"source_id": "fema", "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi"]},
       {"source_id": "nfip", "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi"]},
       {"source_id": "stormev", "entities": ["us-al", "us-ak", "us-az", "us-ar", "us-ca", "us-co", "us-ct", "us-de", "us-dc", "us-fl", "us-ga", "us-hi", "us-id", "us-il", "us-in", "us-ia", "us-ks", "us-ky", "us-la", "us-me", "us-md", "us-ma", "us-mi", "us-mn", "us-ms", "us-mo", "us-mt", "us-ne", "us-nv", "us-nh", "us-nj", "us-nm", "us-ny", "us-nc", "us-nd", "us-oh", "us-ok", "us-or", "us-pa", "us-ri", "us-sc", "us-sd", "us-tn", "us-tx", "us-ut", "us-vt", "us-va", "us-wa", "us-wv", "us-wi", "us-wy", "us-as", "us-gu", "us-mp", "us-pr", "us-vi"]},
@@ -30,7 +33,7 @@
     ]
   },
   "category": "government",
-  "description": "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS) and nonprofit finances (IRS Form 990). Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input.",
+  "description": "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS), nonprofit finances (IRS Form 990), and UK, EU and Australian procurement and business health (Contracts Finder, TED, AusTender, Insolvency Service, Companies House, Eurostat, ASIC). Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input.",
   "default_horizon": "90d",
   "cache_seconds": 300,
   "hub_scope": [
@@ -57,6 +60,11 @@
     {"source_id": "irs990"},
     {"source_id": "sam"},
     {"source_id": "canadabuys"},
+    {"source_id": "ukgov"},
+    {"source_id": "ted"},
+    {"source_id": "austender"},
+    {"source_id": "eurostat"},
+    {"source_id": "asic"},
     {"source_id": "nfip"},
     {"source_id": "stormev"},
     {"source_id": "eqcanada"},
@@ -300,7 +308,6 @@
     },
     {
       "id": "public-procurement",
-      "card_pending": true,
       "title": "Public procurement activity",
       "question": "Are governments awarding more large contracts and grants than usual?",
       "kind": "composite",
@@ -319,11 +326,65 @@
         {"series_id": "canadabuys:award_notices_monthly", "direction": 1},
         {"series_id": "canadabuys:award_value_monthly", "direction": 0}
       ]
+    },
+    {
+      "id": "international-procurement",
+      "title": "UK, EU and Australian public procurement",
+      "question": "Are the UK, the EU and Australia awarding more public contracts than usual?",
+      "kind": "composite",
+      "note": "Higher score means more public contract awards than usual: UK award notices on Contracts Finder, EU contract award notices, calls for tender and awards of EUR 100M or more on TED, and Australian Government contract notices on AusTender, each month against its own trailing history. More is neither good nor bad; it measures procurement activity. UK opportunity notices are a watch item: most above-threshold UK tenders moved to Find a Tender under the Procurement Act 2023 in February 2025, so the series steps down then. Award notices by buyer country (Germany, France, Italy, Spain, Poland) and Australian contract value are watch items. The largest recent awards (GBP 50M, EUR 250M, AUD 50M or more), with buyer, supplier and a link to the notice, are listed under recent_events. Contains public sector information licensed under the Open Government Licence v3.0; TED data from the Publications Office of the EU; AusTender data under CC BY 3.0 AU.",
+      "labels": {"high": "busy", "mid": "normal", "low": "quiet"},
+      "trend_words": {"up": "accelerating", "down": "slowing"},
+      "events_entities": ["uk-procurement", "eu-procurement", "au-procurement"],
+      "members": [
+        {"series_id": "ted:award_notices_monthly", "direction": 1, "weight": 2},
+        {"series_id": "ted:contract_notices_monthly", "direction": 1},
+        {"series_id": "ted:large_awards_monthly", "direction": 1},
+        {"series_id": "ukgov:cf_award_notices_monthly", "direction": 1, "weight": 2},
+        {"series_id": "austender:contract_notices_monthly", "direction": 1, "weight": 2},
+        {"series_id": "ukgov:cf_opportunity_notices_monthly", "direction": 0},
+        {"series_id": "austender:contract_value_monthly", "direction": 0},
+        {"series_id": "ted:award_notices_deu_monthly", "direction": 0},
+        {"series_id": "ted:award_notices_fra_monthly", "direction": 0},
+        {"series_id": "ted:award_notices_ita_monthly", "direction": 0},
+        {"series_id": "ted:award_notices_esp_monthly", "direction": 0},
+        {"series_id": "ted:award_notices_pol_monthly", "direction": 0}
+      ]
+    },
+    {
+      "id": "international-business-health",
+      "title": "UK, EU and Australian business health",
+      "question": "Are businesses failing faster, or forming slower, than usual in the UK, the EU and Australia?",
+      "kind": "composite",
+      "note": "Higher score means healthier than usual: fewer company insolvencies in England and Wales (Insolvency Service, seasonally adjusted, in all and by type), fewer declarations of bankruptcy and more business registrations in the EU, Germany, France and Italy (Eurostat, quarterly, index 2021=100), more UK incorporations (Companies House) and more Australian company registrations (ASIC register), each against its own trailing history. UK companies struck off, Australian deregistrations and the UK register size are watch items. Australian companies in external administration or with strike-off in progress are monthly register snapshots, listed under pending_inputs until four are stored. Australian monthly registrations come from the current register file, so a company that has since left it no longer counts. Contains public sector information licensed under the Open Government Licence v3.0; Source: Eurostat; ASIC data under CC BY.",
+      "labels": {"high": "healthy", "mid": "normal", "low": "stressed"},
+      "trend_words": {"up": "improving", "down": "worsening"},
+      "members": [
+        {"series_id": "ukgov:company_insolvencies_ew_monthly", "direction": -1, "weight": 2},
+        {"series_id": "ukgov:cvl_ew_monthly", "direction": -1},
+        {"series_id": "ukgov:compulsory_liquidations_ew_monthly", "direction": -1},
+        {"series_id": "ukgov:administrations_ew_monthly", "direction": -1},
+        {"series_id": "ukgov:incorporations_monthly", "direction": 1},
+        {"series_id": "eurostat:bankruptcies_eu27_quarterly", "direction": -1, "weight": 2},
+        {"series_id": "eurostat:registrations_eu27_quarterly", "direction": 1},
+        {"series_id": "eurostat:bankruptcies_de_quarterly", "direction": -1},
+        {"series_id": "eurostat:bankruptcies_fr_quarterly", "direction": -1},
+        {"series_id": "eurostat:bankruptcies_it_quarterly", "direction": -1},
+        {"series_id": "eurostat:registrations_de_quarterly", "direction": 1},
+        {"series_id": "eurostat:registrations_fr_quarterly", "direction": 1},
+        {"series_id": "eurostat:registrations_it_quarterly", "direction": 1},
+        {"series_id": "asic:registrations_monthly", "direction": 1},
+        {"series_id": "asic:external_administration", "direction": -1, "pending_until_scored": true},
+        {"series_id": "asic:strike_off_in_progress", "direction": -1, "pending_until_scored": true},
+        {"series_id": "ukgov:struck_off_monthly", "direction": 0},
+        {"series_id": "asic:deregistrations_monthly", "direction": 0},
+        {"series_id": "ukgov:register_size_monthly", "direction": 0}
+      ]
     }
   ],
   "changes": {
     "_comment": "POST /v1/changes (Batch 2.4, 0.12.0): for one of this pack's public-sector topics, new data and events from its sources since a date; for any company the registry knows, the federal contract awards and award notices naming it.",
-    "entities": ["us-congress", "us-federal", "us-consumer-products", "us-vehicles", "us-hazards", "us-cyber", "us-procurement", "ca-procurement"],
+    "entities": ["us-congress", "us-federal", "us-consumer-products", "us-vehicles", "us-hazards", "us-cyber", "us-procurement", "ca-procurement", "uk-procurement", "eu-procurement", "au-procurement"],
     "answers": false,
     "registry_companies": {"source_ids": ["usaspending", "sam"], "awards": true, "answers": false}
   }

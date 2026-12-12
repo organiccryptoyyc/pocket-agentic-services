@@ -346,7 +346,7 @@ test("company and pharma batch 2: insider dollar values, public attention, clini
 test("public sector bundle: recalls, political money and federal spending", async () => {
   const b = "pmic-public-sector-signals";
   const list = (await call(b, "POST", "/v1/verticals", {})).json;
-  assert.deepEqual(list.verticals.map((v) => v.id), ["product-recalls", "political-money", "federal-spending", "natural-hazards", "cyber-threat", "disease-activity", "hazard-exposure", "wildfire-activity", "climate-anomaly", "travel-demand", "rulemaking", "medicare-providers", "legislation", "environmental-compliance", "nonprofit-finance", "public-procurement"]);
+  assert.deepEqual(list.verticals.map((v) => v.id), ["product-recalls", "political-money", "federal-spending", "natural-hazards", "cyber-threat", "disease-activity", "hazard-exposure", "wildfire-activity", "climate-anomaly", "travel-demand", "rulemaking", "medicare-providers", "legislation", "environmental-compliance", "nonprofit-finance", "public-procurement", "international-procurement", "international-business-health"]);
   for (const v of list.verticals) checkBrief((await call(b, "POST", "/v1/brief", { vertical: v.id, ...(v.id === "hazard-exposure" ? { entity_id: "us-tx" } : {}) })).json, b);
   const rec = (await call(b, "POST", "/v1/brief", { vertical: "product-recalls" })).json;
   assert.equal(rec.inputs.length, 6);
@@ -355,9 +355,9 @@ test("public sector bundle: recalls, political money and federal spending", asyn
   assert.ok(fed.watch.some((m) => m.series_id === "usaspending:obligations_dod_monthly"), "agencies are watch items");
   assert.ok(fed.watch.some((m) => m.series_id === "fred:MTSR133FMS"), "receipts are a watch item");
   const o = (await call(b, "POST", "/v1/overview", {})).json;
-  assert.equal(o.count, 15);
+  assert.equal(o.count, 17);
   const sig = (await call(b, "POST", "/v1/signals", { limit: 200 })).json;
-  assert.ok(sig.signals.every((x) => /^(cpsc|nhtsa|openfda:food|fec|lda|usaspending|fred:MTS|fema|usgs|nws|cisa|nvd|cdc|nifc|noaa|tsa|fedreg|cms|congress|echo|irs990|sam|canadabuys|nfip|stormev|eqcanada|eccc|cwfis)/.test(x.series_id)), "only public sector series");
+  assert.ok(sig.signals.every((x) => /^(cpsc|nhtsa|openfda:food|fec|lda|usaspending|fred:MTS|fema|usgs|nws|cisa|nvd|cdc|nifc|noaa|tsa|fedreg|cms|congress|echo|irs990|sam|canadabuys|nfip|stormev|eqcanada|eccc|cwfis|ukgov|ted|austender|eurostat|asic)/.test(x.series_id)), "only public sector series");
   assert.equal((await call(b, "POST", "/v1/signal", { series_id: "fred:UNRATE" })).json.error.code, "unknown_series");
   assert.equal((await call(b, "POST", "/v1/events", {})).status, 404, "no raw events route");
 });
@@ -1413,4 +1413,21 @@ test("supply chain briefs (Batch 7.3): import dependence scores from history; tr
   // The supplier pack sells no /v1/events; UFLPA and Entity List additions come as the brief's recent_events.
   assert.ok(!srv.routes.has("POST /v1/events"));
   assert.ok(srv.routes.has("POST /v1/supplier/supply-chain"));
+});
+
+test("public sector 0.17.0: UK, EU and Australian procurement and business health (Batch 8.1)", async () => {
+  const b = "pmic-public-sector-signals";
+  const proc = (await call(b, "POST", "/v1/brief", { vertical: "international-procurement" })).json;
+  checkBrief(proc, b);
+  assert.ok(proc.inputs.some((m) => m.series_id === "ted:award_notices_monthly"));
+  assert.ok(proc.watch.some((m) => m.series_id === "ukgov:cf_opportunity_notices_monthly"), "UK opportunities are a watch item");
+  const ents = new Set(proc.recent_events.map((e) => e.entity_id));
+  for (const e of ["uk-procurement", "eu-procurement", "au-procurement"]) assert.ok(ents.has(e), `${e} events`);
+  const bh = (await call(b, "POST", "/v1/brief", { vertical: "international-business-health" })).json;
+  checkBrief(bh, b);
+  assert.equal(bh.label === "healthy" || bh.label === "normal" || bh.label === "stressed", true);
+  assert.ok(bh.pending_inputs.some((p) => p.series_id === "asic:external_administration" && /history still building/.test(p.note)), "register snapshots wait for history");
+  assert.ok(bh.inputs.some((m) => m.series_id === "eurostat:bankruptcies_eu27_quarterly"));
+  const pk = (await call(b, "POST", "/v1/evidence-packet", { entity_id: "eu-procurement" })).json;
+  assert.ok(pk.items.length > 0 && pk.items.every((i) => i.source_id === "ted"));
 });
