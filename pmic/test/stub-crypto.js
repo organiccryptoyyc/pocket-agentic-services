@@ -47,7 +47,17 @@ function crypto(u, init, now, json) {
       if (data === "0x18160ddd") {
         const base = { eth: 50e9, base: 4e9, "arb-one": 3e9, poly: 1e9, avax: 1.5e9, op: 0.5e9, tron: 9e10 }[chain] || 1e9;
         const v = base * (1 + days / 4000 + 0.02 * Math.sin(days / 30)) * (to.toLowerCase().startsWith("0xdac") ? 1.7 : 1);
-        return ok(`0x${word(BigInt(Math.round(v)) * 1000000n)}`);
+        // 18-decimal tokens the tests read in whole units (Aave WETH market, stETH): scale to 18 decimals
+        const e18 = ["0x4d5f", "0xea51", "0xae7a"].some((p) => to.toLowerCase().startsWith(p)) ? 10n ** 12n : 1n;
+        return ok(`0x${word(BigInt(Math.round(v)) * 1000000n * e18)}`);
+      }
+      if (data.startsWith("0x70a08231")) {
+        // balanceOf: a balance drifting with time; the Uniswap timelock (holder 0x1a9c...) pays out
+        // 10% in one week of 2026-08 (a treasury outflow event)
+        const holder = data.slice(-40);
+        let v = 2e8 * (1 + 0.05 * Math.sin(days / 40));
+        if (holder.startsWith("1a9c8182") && tsOf(n) >= Date.parse("2026-08-10T00:00:00Z") / 1000) v *= 0.9;
+        return ok(`0x${word(BigInt(Math.round(v)) * (to.toLowerCase().startsWith("0xa0b8") || to.toLowerCase().startsWith("0xdac") ? 1000000n : 10n ** 18n))}`);
       }
       if (data === "0x3850c7bd") {
         // sqrtPriceX96 for ETH ~ 2600 (USDC/WETH pool) or BTC ~ 85000 (WBTC/USDC pool), drifting
@@ -64,6 +74,10 @@ function crypto(u, init, now, json) {
         return ok(`0x${word(1)}${word(Math.round(usd * 1e8))}${word(tsOf(n) - 600)}${word(tsOf(n) - 600)}${word(1)}`);
       }
       return json({ jsonrpc: "2.0", id: req.id, error: { code: -32000, message: "execution reverted" } });
+    }
+    if (req.method === "eth_getBalance") {
+      const days = (tsOf(blockOf(req.params[1])) - GENESIS) / 86400;
+      return ok(`0x${(BigInt(Math.round(500000 * (1 + days / 5000))) * 10n ** 18n).toString(16)}`);
     }
     if (req.method === "eth_blockNumber") return ok(hex(latest));
     return json({ jsonrpc: "2.0", id: req.id, error: { code: -32601, message: "Method not found" } });

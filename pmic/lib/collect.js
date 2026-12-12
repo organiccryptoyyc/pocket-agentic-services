@@ -71,6 +71,7 @@ const ADAPTERS = {
   irs990: require("./adapters/irs990"),
   sec13f: require("./adapters/sec13f"),
   chainrpc: require("./adapters/chainrpc"),
+  sectreasury: require("./adapters/sectreasury"),
   cftc: require("./adapters/cftc"),
   polymarket: require("./adapters/polymarket"),
   sam: require("./adapters/sam"),

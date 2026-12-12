@@ -1,13 +1,13 @@
 {
-  "_comment": "Crypto verticals from public chain state read through Pocket Network's own public RPC endpoints (token supply, Uniswap pool prices, fee history), the Pocket chain indexer, and CFTC Commitments of Traders (public domain). No exchange, aggregator or price-vendor data: their terms do not allow resale (DefiLlama was removed on 2026-10-06 for that reason).",
+  "_comment": "Crypto verticals from public chain state read through Pocket Network's own public RPC endpoints (token supply, Uniswap pool prices, fee history), the Pocket chain indexer, CFTC Commitments of Traders and SEC XBRL company facts (public domain). No exchange, aggregator or price-vendor data: their terms do not allow resale (DefiLlama was removed on 2026-10-06 for that reason).",
   "service_id": "pmic-crypto-signals",
   "display_name": "PMIC Crypto Signals",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "category": "crypto",
-  "description": "Scored crypto briefs from public chain state read through Pocket Network's own RPC endpoints, the Pocket chain and CFTC data: USDT and USDC supply by chain, crypto liquidity, CME bitcoin and ether futures positioning, on-chain ETH and BTC prices, Ethereum and L2 fees, Pocket Network health and staking. Plus address checks and unit conversion. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and a citation for every input. Not investment advice.",
+  "description": "Scored crypto briefs from public chain state read through Pocket Network's own RPC endpoints, the Pocket chain, CFTC and SEC data: USDT and USDC supply by chain, crypto liquidity, cross-chain bridge flows, DeFi lending leverage, DAO treasury outflows, corporate crypto treasuries, CME bitcoin and ether futures positioning, on-chain ETH and BTC prices, Ethereum and L2 fees, Pocket Network health and staking. Plus address checks and unit conversion. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and a citation for every input. Not investment advice.",
   "default_horizon": "30d",
   "cache_seconds": 300,
-  "hub_scope": [{"source_id": "chainrpc"}, {"source_id": "cftc"}, {"source_id": "pokt"}],
+  "hub_scope": [{"source_id": "chainrpc"}, {"source_id": "cftc"}, {"source_id": "pokt"}, {"source_id": "sectreasury"}],
   "extra_routes": ["crypto_tools", "token_risk"],
   "verticals": [
     {
@@ -117,6 +117,87 @@
         {"series_id": "pokt:validator_stake", "weight": 2},
         {"series_id": "pokt:validators"},
         {"series_id": "pokt:gateways"}
+      ]
+    },
+    {
+      "id": "bridge-flows",
+      "title": "Cross-chain bridge flows",
+      "question": "Is money moving from Ethereum onto L2s and sidechains, or back, and is more bitcoin being bridged onto Ethereum?",
+      "kind": "composite",
+      "note": "Higher score means more locked in bridges than usual: ETH held on Ethereum by the Arbitrum, Base, OP Mainnet and Polygon PoS bridge contracts, USDC and USDT held by the OP Mainnet, Base and Polygon bridges, and bitcoin bridged to Ethereum as WBTC and cbBTC, each read from the contracts at the start of each week against the trailing year. Per-bridge ETH balances are watch items. Assets locked on Ethereum back the bridged copies on the other chain, so a rising balance means net flow onto that chain. Arbitrum's and Base's USDC is issued natively there (counted under stablecoin-supply), so it does not pass through these bridges. Not investment advice.",
+      "labels": {"high": "inflows", "mid": "steady", "low": "outflows"},
+      "trend_words": {"up": "bridging in", "down": "bridging out"},
+      "members": [
+        {"series_id": "chainrpc:eth_locked_total", "weight": 2},
+        {"series_id": "chainrpc:stables_locked_total"},
+        {"series_id": "chainrpc:btc_on_eth_total", "weight": 2},
+        {"series_id": "chainrpc:eth_locked:arbitrum", "direction": 0},
+        {"series_id": "chainrpc:eth_locked:base", "direction": 0},
+        {"series_id": "chainrpc:eth_locked:op", "direction": 0},
+        {"series_id": "chainrpc:eth_locked:polygon", "direction": 0},
+        {"series_id": "chainrpc:wbtc_supply:eth", "direction": 0},
+        {"series_id": "chainrpc:cbbtc_supply:eth", "direction": 0}
+      ]
+    },
+    {
+      "id": "defi-leverage",
+      "title": "DeFi lending and leverage",
+      "question": "Are DeFi borrowers using more leverage than usual on Ethereum?",
+      "kind": "composite",
+      "note": "Higher score means more leverage than usual: utilization (borrowed / supplied) of USDC, USDT and WETH in the Aave v3 Ethereum market, the largest DeFi lending market, and the amounts borrowed, read from the aToken and variable debt token contracts at the start of each week against the trailing year. High utilization means borrowing demand is high and lenders may find it harder to withdraw. Amounts supplied and Lido staked ETH (stETH supply) are watch items. Not investment advice.",
+      "labels": {"high": "elevated", "mid": "normal", "low": "low"},
+      "trend_words": {"up": "levering up", "down": "deleveraging"},
+      "members": [
+        {"series_id": "chainrpc:aave_utilization:usdc", "weight": 2},
+        {"series_id": "chainrpc:aave_utilization:usdt", "weight": 2},
+        {"series_id": "chainrpc:aave_utilization:weth"},
+        {"series_id": "chainrpc:aave_borrowed:usdc"},
+        {"series_id": "chainrpc:aave_borrowed:usdt"},
+        {"series_id": "chainrpc:aave_borrowed:weth"},
+        {"series_id": "chainrpc:aave_supplied:usdc", "direction": 0},
+        {"series_id": "chainrpc:aave_supplied:usdt", "direction": 0},
+        {"series_id": "chainrpc:aave_supplied:weth", "direction": 0},
+        {"series_id": "chainrpc:steth_supply:eth", "direction": 0}
+      ]
+    },
+    {
+      "id": "dao-treasuries",
+      "title": "DAO treasuries and token outflows",
+      "question": "Are the large DAO treasuries drawing down their token holdings?",
+      "kind": "composite",
+      "note": "Higher score means treasuries hold more than usual: governance token balances of the Uniswap, Arbitrum, Lido and ENS DAO treasuries, read from the token contracts at the start of each week against the trailing year. A week where a treasury's balance falls by 5% or more (grants, unlocks, sales or transfers to other DAO wallets) is listed under recent_events with the size of the move and a link to the treasury address. Token units, not dollars. Scheduled vesting unlocks need a paid calendar and are not included. Not investment advice.",
+      "labels": {"high": "holding", "mid": "normal", "low": "drawing down"},
+      "trend_words": {"up": "growing", "down": "spending"},
+      "events_entities": ["crypto-dao-treasuries"],
+      "members": [
+        {"series_id": "chainrpc:treasury:uniswap"},
+        {"series_id": "chainrpc:treasury:arbitrum"},
+        {"series_id": "chainrpc:treasury:lido"},
+        {"series_id": "chainrpc:treasury:ens"}
+      ]
+    },
+    {
+      "id": "corporate-treasuries",
+      "title": "Corporate crypto treasuries",
+      "question": "Are US-listed companies holding more or less crypto than usual?",
+      "kind": "composite",
+      "note": "Higher score means more crypto on corporate balance sheets than usual: crypto assets at fair value reported in 10-Q and 10-K filings (SEC XBRL, ASU 2023-08 tags) at each quarter end. The total for Strategy, Coinbase, MARA, Riot, Tesla and Block counts quarters all six reported; GameStop, CleanSpark, Trump Media, SharpLink, BitMine and Hut 8 are watch items. Fair value moves with prices as well as purchases and sales. Quarterly, so it lags by up to about four months. Not investment advice.",
+      "labels": {"high": "accumulating", "mid": "steady", "low": "reducing"},
+      "trend_words": {"up": "adding", "down": "reducing"},
+      "members": [
+        {"series_id": "sectreasury:core_total", "weight": 3},
+        {"series_id": "sectreasury:mstr:crypto_fair_value", "weight": 2},
+        {"series_id": "sectreasury:coin:crypto_fair_value"},
+        {"series_id": "sectreasury:mara:crypto_fair_value"},
+        {"series_id": "sectreasury:riot:crypto_fair_value"},
+        {"series_id": "sectreasury:tsla:crypto_fair_value"},
+        {"series_id": "sectreasury:xyz:crypto_fair_value"},
+        {"series_id": "sectreasury:gme:crypto_fair_value", "direction": 0},
+        {"series_id": "sectreasury:clsk:crypto_fair_value", "direction": 0},
+        {"series_id": "sectreasury:djt:crypto_fair_value", "direction": 0},
+        {"series_id": "sectreasury:sbet:crypto_fair_value", "direction": 0},
+        {"series_id": "sectreasury:bmnr:crypto_fair_value", "direction": 0},
+        {"series_id": "sectreasury:hut:crypto_fair_value", "direction": 0}
       ]
     }
   ]

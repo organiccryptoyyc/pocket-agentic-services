@@ -14,6 +14,40 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Crypto depth: crypto 0.11.0 (Batch 8.2, built 2026-12-12)
+
+- Plan R11 (cross-chain flows, DeFi exposure, bridges, unlocks, treasuries), with no aggregator or exchange data:
+  public chain state through Pocket's own RPC endpoints, and SEC filings.
+- `chainrpc` (41 new series, 4 new entities):
+  - `crypto-bridges`: ETH held on Ethereum by the Arbitrum bridge, Base's OptimismPortal, the OP Mainnet ETH lockbox
+    and Polygon's Ether predicate (`native_balance`); USDC and USDT held by the OP Mainnet, Base and Polygon bridges
+    (`erc20_balance`); WBTC and cbBTC supply; totals for ETH, stablecoins and BTC.
+  - `crypto-defi`: Aave v3 Ethereum USDC, USDT and WETH supplied (aToken supply) and borrowed (variable debt token
+    supply), utilization (`ratio`), Lido stETH supply.
+  - `crypto-dao-treasuries`: UNI, ARB, LDO and ENS balances of the Uniswap, Arbitrum, Lido and ENS DAO treasuries. A
+    week where a balance falls 5% or more is a `treasury_outflow` event (high at 15%).
+  - New kinds: `native_balance`, `erc20_balance` (with `outflow_event_pct`), `ratio`.
+- New source `sectreasury`: crypto at fair value at quarter end (ASU 2023-08 XBRL tags; the larger of the total tag
+  and the current + noncurrent split) for Strategy, Coinbase, MARA, Riot, Tesla, Block, GameStop, CleanSpark, Trump
+  Media, SharpLink, BitMine and Hut 8, plus a six-company core total. Public domain; uses PMIC_SEC_USER_AGENT.
+- Crypto pack 0.11.0: briefs `bridge-flows`, `defi-leverage`, `dao-treasuries` (lists treasury outflow events) and
+  `corporate-treasuries`. Card changed (3,298 bytes): re-register.
+- Rate limit: Pocket's public RPC answers `x-ratelimit-limit: 60` (a minute) and returns HTTP 429 above it; a PC
+  backfill without spacing failed on most series. Each `<chain>.api.pocket.network` host is now spaced 1.1 s
+  (lib/net.js), and the Pi's collector caps a chainrpc pass at `CHAINRPC_MAX_CALLS` = 1500 calls (docker-compose.yaml;
+  unset means no cap). Values read are kept, so the first backfill of the new series (about 2,500 calls) finishes over
+  two or three passes; stopping at the cap is a note, not a failure.
+- Live check from the PC (2026-12-12, scratch DB):
+  - sectreasury: 13 series, 129 values, 0 failed. Strategy USD 70.8B at 2026-09-30; six-company total USD 77.8B
+    (6 quarters all six reported); BitMine USD 14.6B (2026-08-31); GameStop reports USD 0 since 2026-01-31.
+  - chainrpc paced run: 28 series, 657 values, 0 failed. ETH locked in the four bridges 2.08M ETH (2026-12-07):
+    Base 1.05M, Arbitrum 0.78M, OP Mainnet 0.17M, Polygon 0.08M.
+  - Second paced run (9 series, 401 values, 0 failed): Aave v3 Ethereum utilization USDC 85.3% (USD 2.63B borrowed
+    of 3.08B), WETH 90.1%; WBTC supply 117,481 BTC; 57 weeks of history each.
+- Skipped (paid, on the review list): scheduled unlock calendars (Tokenomist, formerly TokenUnlocks; Messari) and
+  wallet labels (Arkham, Nansen). Unlocks are covered only as on-chain treasury outflows.
+- Tests: 282 pass (new: Batch 8.2 collection with an outflow event and the split-tag rule; the call budget resumes).
+
 ## UK, EU and Australia: public-sector 0.17.0 (Batch 8.1, built 2026-12-12)
 
 R19 (international coverage after Canada). Branch `pmic/international`.
