@@ -42,7 +42,11 @@
   AFE0DCF61FA22F66CA380A5349A3CE12AED95F583EA8862B97CA0D0379244867, block 1,048,390, 100,000 CU per relay (card
   byte-identical, 2,997 bytes). Supplier re-staked with it (60,000 POKT): tx
   9999104C21D8130929D7876EB98D555D603362409A9915B5899AB6E13BFF3F37, block 1,048,393, active from block 1,048,401.
-  Relayer route added (pmic-energy-signals-backend:8080). A relay check needs an app staked for the service (owner).
+  Relayer route added (pmic-energy-signals-backend:8080).
+- Test app `pmic-energy-app` (pokt1lyq2p95h5y6vehrlv7zmeejas64rw65xd6f5pn) funded 1,105 POKT (tx 74F5D6C7...AC90B) and
+  staked 1,100 POKT for pmic-energy-signals (tx 1AC44411...AA96A), 100 above the minimum. MainNet relay
+  POST /v1/overview {"entity_id":"TX"}: resolved by alias to grid-tex (subject market:eia-930:TEX), grid-stress 75 easy,
+  steady, 3 of 3 inputs, confidence 98. Batch 7.1 done.
 
 ## Distress early warning: company 0.19.0, public-sector 0.16.1 (2026-12-11)
 
