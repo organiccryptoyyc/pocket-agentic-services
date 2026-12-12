@@ -1,7 +1,7 @@
 {
   "serviceId": "pmic-pharma-signals",
   "displayName": "PMIC Pharma Safety and Approval Signals",
-  "description": "Scored drug-market and company safety briefs from openFDA, FDA and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, and drug price inflation (CPI and PPI). Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.",
+  "description": "Scored drug-market and company safety briefs from openFDA, FDA and BLS: drug recalls, adverse event reports, label changes and approvals for the US drug market and for Pfizer, Eli Lilly and Johnson & Johnson, clinical-trial pipelines (ClinicalTrials.gov), drug shortages, medical device recalls and adverse events, FDA warning letters, drug price inflation (CPI and PPI), and drug manufacturing: where active-ingredient plants are, firms on FDA import alert 66-40, Drug Master File supply, and each company's registered sites and ingredient supplier depth. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and citations. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.",
   "category": "health",
   "protocols": [
     "rest"
@@ -19,13 +19,16 @@
           "drug-shortages",
           "device-safety",
           "drug-prices",
-          "fda-enforcement"
+          "fda-enforcement",
+          "manufacturing-concentration",
+          "api-supply",
+          "company-manufacturing"
         ],
         "description": "Which brief. POST /v1/verticals describes each."
       },
       "entity_id": {
         "type": "string",
-        "description": "One of pfe, lly, jnj (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered. Required for company-safety, clinical-pipeline."
+        "description": "One of pfe, lly, jnj (lower-case ticker), or any LEI, SEC CIK, CUSIP, US ISIN, company-register number (registration:<GLEIF RA code>:<number>) or company name of one of them; a prefix such as lei: pins the scheme. The answer's entity_resolution says what matched; an identifier of a company this service does not cover is a 400 entity_not_covered. Required for company-safety, clinical-pipeline, company-manufacturing."
       },
       "horizon": {
         "type": "string",

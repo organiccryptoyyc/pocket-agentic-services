@@ -243,7 +243,7 @@ test("company bundle: fundamentals and filing risk need a covered entity", async
   assert.equal(typo.status, 400);
   assert.match(typo.json.error.message, /unknown field\(s\): entity/);
   const pfe = (await call("pmic-pharma-signals", "POST", "/v1/events", { entity_id: "pfe" })).json;
-  assert.deepEqual(pfe.searched.sources.map((s) => s.source_id).sort(), ["ctgov", "fdawl", "openfda"]);
+  assert.deepEqual(pfe.searched.sources.map((s) => s.source_id).sort(), ["ctgov", "fdamfg", "fdawl", "openfda"]);
   assert.equal((await call("pmic-pharma-signals", "POST", "/v1/events", { entity: "pfe" })).status, 400, "pharma refuses the typo too");
 });
 
@@ -462,7 +462,7 @@ test("entity registry: company and pharma packs resolve any identifier of Pfizer
 
 test("raw routes stay inside each bundle's scope; bad input is a 400", async () => {
   const s = (await call("pmic-pharma-signals", "POST", "/v1/signals", { limit: 50 })).json;
-  assert.ok(s.count > 0 && s.signals.every((x) => /^(openfda|ctgov|bls|fdawl):/.test(x.series_id)));
+  assert.ok(s.count > 0 && s.signals.every((x) => /^(openfda|ctgov|bls|fdawl|fdamfg):/.test(x.series_id)));
   assert.ok(s.signals.every((x) => !x.series_id.startsWith("openfda:food:")), "food recalls belong to the public sector bundle");
   assert.equal((await call("pmic-pharma-signals", "POST", "/v1/signal", { series_id: "fred:UNRATE" })).json.error.code, "unknown_series");
   assert.equal((await call("pmic-macro-signals", "POST", "/v1/signal", { series_id: "fred:UNRATE" })).status, 200);
@@ -1346,4 +1346,29 @@ test("energy pack (Batch 7.1): grid stress by region or state, US electricity, p
   assert.equal(macro.status, "ok");
   assert.ok(macro.inputs.some((i) => i.series_id === "eiaapi:us-power:nuclear_outage_pct_daily"));
   assert.ok(macro.watch.some((w) => w.series_id === "eiaapi:us-power:gen_solar_daily"));
+});
+
+test("pharma manufacturing (Batch 7.2): concentration, API supply and company footprint; new snapshots wait as pending", async () => {
+  const P = "pmic-pharma-signals";
+  const conc = (await call(P, "POST", "/v1/brief", { vertical: "manufacturing-concentration" })).json;
+  // Snapshot inputs have one weekly reading so far: listed as pending, the score rests on monthly red-list additions.
+  assert.equal(conc.status, "ok");
+  assert.ok(Number.isInteger(conc.score));
+  assert.ok(conc.risk_flags.includes("inputs_pending"));
+  assert.ok(conc.pending_inputs.some((p) => p.series_id === "fdamfg:us-drug-supply:api_sites_china_india_pct_weekly" && /history still building/.test(p.note)));
+  assert.ok(conc.inputs.some((i) => i.series_id === "fdamfg:us-drug-supply:redlist_added_monthly"));
+  // recent_events follows the real clock's horizon; this hub's clock is fixed, so read the red-list events directly.
+  const ev = (await call(P, "POST", "/v1/events", { event_type: "import_alert" })).json;
+  assert.ok(ev.count > 0 && ev.events.every((e) => e.event_type === "import_alert"));
+  const api = (await call(P, "POST", "/v1/brief", { vertical: "api-supply" })).json;
+  assert.equal(api.status, "ok");
+  assert.ok(api.inputs.some((i) => i.series_id === "fdamfg:us-drug-supply:type2_dmfs_new_quarterly"));
+  assert.ok(api.watch.some((w) => w.series_id === "fdamfg:us-drug-supply:type2_dmfs_active_quarterly"));
+  for (const id of ["pfe", "lly", "jnj"]) {
+    const b = (await call(P, "POST", "/v1/brief", { vertical: "company-manufacturing", entity_id: id })).json;
+    assert.equal(b.status, "ok", id);
+    assert.ok(b.inputs.some((i) => i.series_id === `fdamfg:${id}:ingredients_thin_supply_pct_quarterly`), id);
+  }
+  const self = await call(P, "GET", "/v1/selftest");
+  assert.equal(self.status, 200);
 });

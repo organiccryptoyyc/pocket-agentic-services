@@ -9,7 +9,7 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 |---|---|---|
 | `pmic-macro-signals` | macro-regime, inflation, labor, rates, credit-stress, commodities, global-compare, housing, consumer, country-risk, health-systems, education, yield-curve, bank-health, global-rates-fx, treasury-demand, energy-supply, electricity (Batch 7.1), trade-flows, business-formation, pokt-network-health, supply-chain-pressure, food-inflation, state-labor, imf-outlook, economic-calendar, leading-indicators (+ CPI inflation calculator) | no |
 | `pmic-company-signals` | fundamentals, filing-risk, insider-activity, balance-sheet, peer-ranking, public-attention, earnings-quality, shareholder-returns, interest-coverage, investment-cycle, settlement-fails, institutional-ownership | yes: aapl, msft, nvda, amzn, wmt, jpm, bac, xom, pfe, lly, jnj, unh, nflx, dis |
-| `pmic-pharma-signals` | drug-market, company-safety, clinical-pipeline, drug-shortages, device-safety, drug-prices, fda-enforcement | company-safety and clinical-pipeline: pfe, lly, jnj |
+| `pmic-pharma-signals` | drug-market, company-safety, clinical-pipeline, drug-shortages, device-safety, drug-prices, fda-enforcement, manufacturing-concentration, api-supply, company-manufacturing | company-safety, clinical-pipeline and company-manufacturing: pfe, lly, jnj |
 | `pmic-public-sector-signals` | product-recalls, political-money, federal-spending, natural-hazards, cyber-threat, disease-activity, hazard-exposure (per state or province: `entity_id` us-tx, ca-bc or a name), wildfire-activity, climate-anomaly, travel-demand, rulemaking, medicare-providers, legislation, environmental-compliance, nonprofit-finance | no |
 | `pmic-energy-signals` (Batch 7.1) | grid-stress (per EIA-930 grid region: `entity_id` grid-tex ... grid-us48, or a state such as TX or Texas), us-electricity, power-costs, fuel-supply | grid-stress only |
 | `pmic-crypto-signals` | stablecoin-supply, crypto-liquidity, futures-positioning, crypto-prices, network-fees, pokt-network-health, pokt-staking (+ address check and unit conversion tools) | no |
@@ -155,6 +155,27 @@ FRED's index of electric and gas utility output (`fred:IPG2211S`) is a watch ite
   storage) and `fuel-supply` (crude and gasoline stocks, pump prices). Regions and state aliases come from
   `config/energy.json`; the bundle's `entity_aliases` must be kept in step with it.
 - EIA-930 days are Eastern-time days and preliminary for a few weeks; each pass re-reads the last 21 days.
+
+## Drug manufacturing (Batch 7.2)
+
+Hub source `fdamfg` (no key) reads three FDA files: the Drug Establishments Current Registration Site (DECRS, every
+registered drug establishment with its FEI, country and operations; contact fields are never read), the import alert
+66-40 red list (firms whose drugs are held at the border for drug GMP failures) and the quarterly Drug Master File
+list, plus openFDA NDC ingredient counts per company. Company patterns live in `config/manufacturing.json`.
+
+- `manufacturing-concentration`: diversified / normal / concentrated, from the share of registered active-ingredient
+  (API) sites in China and India, their country concentration (HHI), API site count and the red list (in all, China
+  and India, monthly additions). Red-list firms are events.
+- `api-supply`: deep / normal / thin, from Type II DMFs filed per quarter (full history: the list keeps closed DMFs)
+  and API site count; active Type II DMFs by submission quarter are a watch item (closed ones drop out).
+- `company-manufacturing` (pfe, lly, jnj): resilient / normal / exposed, from the share of the company's active
+  ingredients with only 1-2 outside suppliers (other holders of an active Type II DMF), the median outside suppliers
+  per ingredient, and the countries and country concentration of its registered sites (matched on firm or registrant,
+  so subsidiaries count). A site added or no longer registered is an event.
+- DECRS and red-list totals are weekly snapshots with no history before the first pass. Their members carry
+  `pending_until_scored`: until the hub has the four readings a percentile needs, they are listed under
+  `pending_inputs` and left out of coverage, so the brief scores on the inputs that have history.
+- The DMF workbook (about 500 MB of sheet XML) is streamed (`lib/xlsx.js` `eachSheetRow`) and read once per quarter.
 
 ## How a brief is scored (`pmic-vertical/1.0`)
 

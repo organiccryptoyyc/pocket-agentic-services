@@ -158,13 +158,22 @@ function load() {
       for (const m of cfgFile.metrics) {
         series.push({
           series_id: `${m.source_id}:${entity_id}:${m.key}`, source_id: m.source_id, entity_id, metric_name: m.metric_name,
-          label: m.label.replace("{name}", e.name), unit: m.unit, frequency: "monthly", category, industry: e.industry || null,
+          label: m.label.replace("{name}", e.name), unit: m.unit, frequency: m.frequency || "monthly", category, industry: e.industry || null,
           polarity: m.polarity, transform: "level", params: { ...m.params, company: entity_id, ...co },
         });
       }
     }
     return cfgFile;
   };
+  // Drug manufacturing (Batch 7.2): market series on us-drug-supply plus per-company series, in manufacturing.json.
+  const mfgFile = readOptional("manufacturing.json");
+  if (mfgFile) {
+    for (const m of mfgFile.market) {
+      series.push({ series_id: `fdamfg:us-drug-supply:${m.key}`, source_id: "fdamfg", entity_id: "us-drug-supply", metric_name: m.metric_name, label: m.label,
+        unit: m.unit, frequency: m.frequency, category: "manufacturing", industry: "pharma", polarity: m.polarity, transform: "level", params: { ...m.params } });
+    }
+  }
+  const manufacturing = perCompany("manufacturing.json", "manufacturing");
   const workforce = perCompany("workforce.json", "workforce");
   const distress = perCompany("distress.json", "distress");
 
@@ -189,7 +198,7 @@ function load() {
     s.params = s.params || {};
   }
 
-  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, workforce, distress, energy, purged_sources: purged.map((x) => x.source_id) };
+  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, workforce, distress, energy, manufacturing, purged_sources: purged.map((x) => x.source_id) };
 }
 
 module.exports = { load, CONFIG_DIR, ID_RE };

@@ -51,7 +51,7 @@ const AUTHORITY = {
   treasury: "government", fema: "government", usgs: "government", nws: "government", cisa: "government", nvd: "government",
   cdc: "government", eia: "statistical_agency", census: "statistical_agency", pokt: "onchain_record", nifc: "government",
   noaa: "government", tsa: "government", imf: "aggregator", fedreg: "government", cms: "government", secftd: "regulator",
-  releases: "statistical_agency", polymarket: "market_venue", oecd: "aggregator", fdawl: "regulator", congress: "legislature",
+  releases: "statistical_agency", polymarket: "market_venue", oecd: "aggregator", fdawl: "regulator", fdamfg: "regulator", congress: "legislature",
   echo: "regulator", irs990: "statistical_agency", sec13f: "regulator", chainrpc: "onchain_record", cftc: "regulator",
   nfip: "government", stormev: "government", warn: "government", dolwhd: "regulator", dolosha: "regulator", doj: "government", ftc: "regulator", eiaapi: "statistical_agency", eqcanada: "government", eccc: "government", cwfis: "government",
 };

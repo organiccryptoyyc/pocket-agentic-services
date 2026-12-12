@@ -53,7 +53,13 @@ function scoreMember(cfg, current, previous) {
     source: current.provenance && current.provenance.source ? current.provenance.source.id : null,
   };
   // no_data: the hub knows the series but has never collected it (a new input not yet backfilled).
-  if (current.status !== "ok") return { ...base, role: dir === 0 && !cfg.score_unusualness ? "watch" : "input", scoring: null, score: null, previous_score: null, ...(current.status === "no_data" ? { pending: true } : {}) };
+  if (current.status !== "ok") return { ...base, role: dir === 0 && !cfg.score_unusualness ? "watch" : "input", scoring: null, score: null, previous_score: null, ...(current.status === "no_data" ? { pending: true, pending_note: "not collected yet; excluded from the score" } : {}) };
+  // pending_until_scored (a member option, for snapshot series that start with no history, Batch 7.2): while the hub
+  // has fewer readings than a percentile needs (insufficient_history, no composite) the input is pending the same way,
+  // so it doesn't blank the brief while its history builds.
+  if (cfg.pending_until_scored && current.composite_score === null && (current.risk_flags || []).includes("insufficient_history")) {
+    return { ...base, role: dir === 0 && !cfg.score_unusualness ? "watch" : "input", scoring: null, score: null, previous_score: null, pending: true, pending_note: "history still building (fewer readings than a score needs); excluded from the score" };
+  }
   // score_unusualness: a neutral series (a departure from normal) counted as an input, scored
   // 100 - the hub's unusualness, so "near normal" reads high and "extreme either way" low.
   if (dir === 0 && cfg.score_unusualness) {
@@ -191,7 +197,7 @@ function combine(vertical, members, { horizon, entity = null } = {}) {
     coverage: { scored: scored.length, inputs: inputs.length, weight_share: Math.round(coverage * 100) / 100 },
     inputs,
     watch,
-    ...(pending.length ? { pending_inputs: pending.map((m) => ({ series_id: m.series_id, label: m.label, note: "not collected yet; excluded from the score" })) } : {}),
+    ...(pending.length ? { pending_inputs: pending.map((m) => ({ series_id: m.series_id, label: m.label, note: m.pending_note || "not collected yet; excluded from the score" })) } : {}),
     citations: members.filter((m) => m.citation_url).map((m) => ({ series_id: m.series_id, label: m.label, as_of: m.value ? m.value.as_of : null, url: m.citation_url, source: m.source })),
     method: { version: VERSION, docs: "https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md" },
   };

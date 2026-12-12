@@ -40,6 +40,21 @@ function unzip(buf) {
       if (f.method === 8) return zlib.inflateRawSync(data).toString("utf8");
       throw new Error(`xlsx: unsupported compression ${f.method} for ${name}`);
     },
+    // Streams one entry as decoded text chunks (each up to the inflate chunk size), for entries with few or no
+    // newlines. Resolves when the entry is read.
+    async eachChunk(name, onText) {
+      const f = files.get(name);
+      if (!f) throw new Error(`zip: no entry ${name}`);
+      if (buf.readUInt32LE(f.local) !== 0x04034b50) throw new Error(`zip: bad local header for ${name}`);
+      const start = f.local + 30 + buf.readUInt16LE(f.local + 26) + buf.readUInt16LE(f.local + 28);
+      const data = buf.subarray(start, start + f.size);
+      if (f.method !== 0 && f.method !== 8) throw new Error(`zip: unsupported compression ${f.method} for ${name}`);
+      const stream = f.method === 8 ? Readable.from([data]).pipe(zlib.createInflateRaw()) : Readable.from([data]);
+      const decoder = new StringDecoder("utf8");
+      for await (const chunk of stream) onText(decoder.write(chunk));
+      const end = decoder.end();
+      if (end) onText(end);
+    },
     // Streams one entry line by line, for entries too large to hold as one string (a 13F
     // INFOTABLE is about 350 MB). Resolves with the number of lines read.
     async eachLine(name, onLine) {
@@ -110,4 +125,56 @@ function readSheet(buf, sheetName = null) {
   return rows;
 }
 
-module.exports = { unzip, readSheet, colIndex };
+// Streams the rows of one worksheet (the first, or by name) to onRow(cells, rowNumber) without holding the sheet as
+// one string: for workbooks whose sheet XML is too large for a JavaScript string (FDA's Drug Master File list is a
+// 54 MB download whose sheet1.xml inflates to about 500 MB of mostly style markup). Cells as in readSheet.
+// Resolves with the number of rows read.
+async function eachSheetRow(buf, onRow, sheetName = null) {
+  const zip = unzip(buf);
+  const wb = zip.read("xl/workbook.xml");
+  if (!wb) throw new Error("xlsx: no xl/workbook.xml");
+  const sheets = [...wb.matchAll(/<sheet\b[^>]*?name="([^"]*)"[^>]*?r:id="([^"]*)"/g)].map((m) => ({ name: unescape(m[1]), rid: m[2] }));
+  const want = sheetName ? sheets.find((s) => s.name.trim().toLowerCase() === sheetName.toLowerCase()) : sheets[0];
+  if (!want) throw new Error(`xlsx: no sheet named '${sheetName}'`);
+  const rels = zip.read("xl/_rels/workbook.xml.rels") || "";
+  const rel = [...rels.matchAll(/<Relationship\b[^>]*?Id="([^"]*)"[^>]*?Target="([^"]*)"/g)].find((m) => m[1] === want.rid);
+  if (!rel) throw new Error(`xlsx: no relationship ${want.rid}`);
+  const target = rel[2].replace(/^\//, "");
+  const path = target.startsWith("xl/") ? target : `xl/${target}`;
+  const ssXml = zip.read("xl/sharedStrings.xml") || "";
+  const shared = [...ssXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => texts(m[1]));
+  const rowOf = (xml) => {
+    const cells = [];
+    for (const cm of xml.matchAll(/<c\b[^>]*?r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const type = /\bt="([^"]*)"/.exec(cm[2]);
+      const inner = cm[3] || "";
+      const v = /<v>([\s\S]*?)<\/v>/.exec(inner);
+      let value = null;
+      if (type && type[1] === "s") value = v ? shared[Number(v[1])] ?? null : null;
+      else if (type && type[1] === "inlineStr") value = texts(inner);
+      else if (type && (type[1] === "str" || type[1] === "e")) value = v ? unescape(v[1]) : null;
+      else if (v) value = Number(v[1]);
+      cells[colIndex(cm[1])] = value;
+    }
+    return cells;
+  };
+  let rest = "";
+  let n = 0;
+  const flush = (text) => {
+    const parts = text.split("</row>");
+    const tail = parts.pop();
+    for (const p of parts) {
+      const m = /<row\b[^>]*?r="(\d+)"[^>]*>([\s\S]*)$/.exec(p);
+      if (!m) continue;
+      n++;
+      onRow(rowOf(m[2]), Number(m[1]));
+    }
+    return tail;
+  };
+  // A row split across chunks is carried in `rest`.
+  await zip.eachChunk(path, (text) => { rest = flush(rest + text); });
+  flush(rest);
+  return n;
+}
+
+module.exports = { unzip, readSheet, eachSheetRow, colIndex };
