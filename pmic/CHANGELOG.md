@@ -68,6 +68,10 @@ built from dated events; this batch adds the free event sources and that score.
   from its national recalls, so only newer recalls were read as events (the monthly company counts were fine).
   `cpsc` now has `events_version: 2`, so the next run reads the full event window once. Collector-only: Pi pull and
   rebuild.
+- Merged at 995a3bb; Pi updated and one forced pass (`docker exec pmic-collector node bin/collect.js --force --source
+  cpsc`) sent 8 company recall events. MainNet relay (2026-12-12): Walmart has 5 recall events in the year (the 4.4M
+  grill brushes high), the DOJ $50M settlement is a distress driver, and the DOL sources are current again. Batch 6.2
+  done.
 
 ## Workforce signals: company 0.18.0, public-sector 0.16.0, supplier 0.6.1 (2026-12-11)
 
