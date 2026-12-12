@@ -156,3 +156,9 @@ test("correlate: Justice Department and FTC actions are a domain of their own", 
   assert.equal(correlate.EVENT_DOMAIN.doj_action, "legal_enforcement");
   assert.equal(correlate.EVENT_DOMAIN.ftc_action, "legal_enforcement");
 });
+
+test("cpsc events_version is bumped so company recalls before the old watermark are read once (Batch 6.2)", () => {
+  const src = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "config", "sources.json"), "utf8")).sources
+    .find((s) => s.source_id === "cpsc");
+  assert.ok((src.events_version || 1) >= 2, "cpsc needs events_version >= 2 for the company recall backfill");
+});
