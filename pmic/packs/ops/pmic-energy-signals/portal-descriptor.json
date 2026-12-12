@@ -346,7 +346,7 @@
     "supplierOperator": "pokt1a0e9xlhmrpsw44upzmxqj7ct6eh7enqr7tzysx",
     "supplierEndpoint": "https://agentic.organiccryptoyyc.com",
     "owner": "pokt16cqt2tjzec6gsxdncl0v6k2aa7awya0wghevlw",
-    "registrationTx": "{{REGISTRATION_TX}}",
+    "registrationTx": "AFE0DCF61FA22F66CA380A5349A3CE12AED95F583EA8862B97CA0D0379244867",
     "healthChecks": [
       "GET /v1/version contains \"service\":\"pmic-energy-signals\"",
       "GET /v1/health contains \"status\":\"ok\"",

@@ -33,6 +33,16 @@
 - Skipped: customer power outages (DOE EAGLE-I is annual bulk files only; OE-417 disturbance reports timed out from
   the PC) and NRC reactor status (HTTP 403 to automated requests). Not paid, so not on the review list; revisit later.
 - Tests: 246/246 (energy.test.js 5, packs.test.js +1 and the energy pack in every generic check).
+- Merged to main at 7d79beb (owner go-ahead) and deployed on MainNet 2026-12-12 (pmic-hub, macro 0.14.0, energy 0.1.0,
+  all healthy). The Pi already had EIA_API_KEY; the restarted collector loaded all 68 series at 16:01Z (a forced pass
+  after it found nothing new). MainNet relay: Macro `electricity` 55 normal, easing (US48 demand 11.59M MWh on
+  2026-12-11, nuclear outage 6.83%, gas storage 3,811 Bcf at the 92nd percentile, wind generation at a one-year high).
+- Macro card re-registered: tx D0CF7563386F7CEB7C82DB3AB542C3C07349A1CA5EFAC7CA75F06ADBE8F77DBE, block 1,048,388
+  (3,897 bytes, lists `electricity`). `pmic-energy-signals` registered: tx
+  AFE0DCF61FA22F66CA380A5349A3CE12AED95F583EA8862B97CA0D0379244867, block 1,048,390, 100,000 CU per relay (card
+  byte-identical, 2,997 bytes). Supplier re-staked with it (60,000 POKT): tx
+  9999104C21D8130929D7876EB98D555D603362409A9915B5899AB6E13BFF3F37, block 1,048,393, active from block 1,048,401.
+  Relayer route added (pmic-energy-signals-backend:8080). A relay check needs an app staked for the service (owner).
 
 ## Distress early warning: company 0.19.0, public-sector 0.16.1 (2026-12-11)
 
