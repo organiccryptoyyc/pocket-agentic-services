@@ -65,6 +65,14 @@ R3 (supply chain dependency graph). Branch `pmic/supply-chain`.
     serves it on the private route `POST /v1/reflist {name}`. The pack reads the hub's copy first, then the DHS page,
     and a copy older than 8 days only when neither answers; `screening.uflpa_entity_list.copy` says which.
   - Tests: 267, all pass.
+- Done 2026-12-12 on MainNet:
+  - Merged (700a1e6, fa96052, 5fa4155); hub and supplier 0.7.0 deployed on hetzner-mainnet.
+  - Pi forced `supplychain` pass: 12 series, 152 inserted, 48 events, 0 failed; push carried `reflists: ["uflpa"]`.
+  - Supplier card re-registered: tx CDFA20E3A1CC16FF906906334C59545E8870444135127373AEC685743C185989, block 1,048,538
+    (100,000 CU per relay); card_diff: on chain identical to the file (4,094 bytes).
+  - Relay checks (wallet test-app-agent-trust): supply-chain for Pfizer low (148 subsidiaries, 26 countries); Zijin
+    Mining high (exact UFLPA match from the hub copy, 189 entities, complete); selftest pass (profile, trade-dependency
+    56 normal, trade-restrictions 55 normal).
 
 ## Drug manufacturing: pharma 0.15.0 (Batch 7.2, built 2026-12-12)
 
