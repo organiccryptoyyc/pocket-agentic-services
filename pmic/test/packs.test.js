@@ -551,14 +551,14 @@ test("selftest: every bundle passes end to end", async () => {
 test("crypto bundle: every vertical scores; tools answer; no third-party price data in scope", async () => {
   const b = "pmic-crypto-signals";
   const list = (await call(b, "POST", "/v1/verticals", {})).json;
-  assert.deepEqual(list.verticals.map((v) => v.id), ["stablecoin-supply", "crypto-liquidity", "futures-positioning", "crypto-prices", "network-fees", "pokt-network-health", "pokt-staking"]);
+  assert.deepEqual(list.verticals.map((v) => v.id), ["stablecoin-supply", "crypto-liquidity", "futures-positioning", "crypto-prices", "network-fees", "pokt-network-health", "pokt-staking", "bridge-flows", "defi-leverage", "dao-treasuries", "corporate-treasuries"]);
   for (const v of list.verticals) checkBrief((await call(b, "POST", "/v1/brief", { vertical: v.id })).json, b);
   const st = (await call(b, "POST", "/v1/brief", { vertical: "stablecoin-supply" })).json;
   assert.ok(st.inputs.some((m) => m.series_id === "chainrpc:usdt_supply:tron"));
   const fees = (await call(b, "POST", "/v1/brief", { vertical: "network-fees" })).json;
   assert.ok(fees.watch.some((m) => m.series_id === "chainrpc:block_fullness:eth"));
   const sig = (await call(b, "POST", "/v1/signals", { limit: 200 })).json;
-  assert.ok(sig.signals.length > 0 && sig.signals.every((x) => /^(chainrpc|cftc|pokt):/.test(x.series_id)));
+  assert.ok(sig.signals.length > 0 && sig.signals.every((x) => /^(chainrpc|cftc|pokt|sectreasury):/.test(x.series_id)));
   const a = await call(b, "POST", "/v1/tools/address", { address: "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed" });
   assert.equal(a.status, 200);
   assert.equal(a.json.valid, true);

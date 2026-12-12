@@ -211,6 +211,10 @@ function makeFetch(catalog, opts = {}) {
           // Interest on the nonoperating concept (as Amazon reports it): exercises the concept fallback.
           InterestExpenseNonoperating: usd("int", 1e9, false),
         };
+        // Crypto at fair value (ASU 2023-08) for the sectreasury source; CleanSpark files a small
+        // total tag and its holdings under the split tags, as it does live.
+        gaap.CryptoAssetFairValue = usd("crypto", cik === "0000827876" ? 3e5 : 5e9, true);
+        if (cik === "0000827876") gaap.CryptoAssetFairValueNoncurrent = usd("cryptonc", 6e8, true);
         return json({ cik: Number(cik), entityName: `Company ${cik}`, facts: { dei: {}, "us-gaap": gaap } });
       }
       if (u.pathname.includes("submissions")) {

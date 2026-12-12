@@ -19,7 +19,7 @@ const obs = (db, id) => db.prepare("SELECT observation_time t, metric_value v FR
 async function run(sources, now = NOW, dir = fs.mkdtempSync(path.join(os.tmpdir(), "pmic-crypto-")), db = null) {
   db = db || dbLib.open({ dataDir: dir });
   const fetchImpl = makeFetch(catalog, { now });
-  const summary = await collectOnce(db, catalog, { now, dataDir: dir, env: {}, fetchImpl, sources, force: true });
+  const summary = await collectOnce(db, catalog, { now, dataDir: dir, env: { CHAINRPC_MAX_CALLS: "100000" }, fetchImpl, sources, force: true });
   return { db, dir, summary };
 }
 
@@ -45,6 +45,49 @@ test("on-chain reads: weekly stablecoin supply with history, snapshots, totals, 
   assert.ok(am.length >= 50 && am.every((o) => o.v > 3000), "asset managers long minus short");
   assert.ok(obs(db, "pokt:supplier_stake").every((o) => o.v > 2e8 && o.v < 3e8), "upokt to POKT");
   assert.ok(obs(db, "pokt:validators").length >= 20);
+});
+
+test("crypto depth (Batch 8.2): bridges, Aave, DAO treasuries with outflow events, corporate holdings", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pmic-crypto82-"));
+  const db = dbLib.open({ dataDir: dir });
+  const fetchImpl = makeFetch(catalog, { now: NOW });
+  const summary = await collectOnce(db, catalog, { now: NOW, dataDir: dir, env: { PMIC_SEC_USER_AGENT: "pmic-test test@example.org", CHAINRPC_MAX_CALLS: "100000" }, fetchImpl, sources: ["chainrpc", "sectreasury"], force: true });
+  for (const s of summary.sources) assert.equal(s.failed.length, 0, `${s.source_id}: ${JSON.stringify(s.failed[0])}`);
+  const arb = obs(db, "chainrpc:eth_locked:arbitrum");
+  assert.ok(arb.length >= 55 && arb.every((o) => o.v > 6.5e5 && o.v < 8e5), "ETH balance in whole ETH, weekly with history");
+  const total = obs(db, "chainrpc:eth_locked_total");
+  assert.equal(total.length, arb.length);
+  assert.ok(Math.abs(total[0].v - 4 * arb[0].v) < 4, "total of the four bridges");
+  assert.ok(obs(db, "chainrpc:usdc_locked:op").every((o) => o.v > 1.8e8 && o.v < 2.2e8), "balanceOf scaled by 6 decimals");
+  const util = obs(db, "chainrpc:aave_utilization:usdc");
+  assert.ok(util.length >= 55 && util.every((o) => Math.abs(o.v - 100) < 0.01), "borrowed / supplied in percent");
+  assert.ok(obs(db, "chainrpc:btc_on_eth_total").length >= 55);
+  const uni = obs(db, "chainrpc:treasury:uniswap");
+  assert.ok(uni.every((o) => o.v > 1.6e8 && o.v < 2.2e8), "UNI balance in whole tokens");
+  const ev = db.prepare("SELECT event_type, event_time, title, entity_id FROM events WHERE event_type = 'treasury_outflow'").all();
+  assert.equal(ev.length, 1, JSON.stringify(ev));
+  assert.equal(ev[0].event_time, "2026-08-10");
+  assert.equal(ev[0].entity_id, "crypto-dao-treasuries");
+  assert.match(ev[0].title, /^Uniswap DAO treasury \(governance timelock\): UNI balance down 1\d\.\d% in the week to 2026-08-10/);
+  const mstr = obs(db, "sectreasury:mstr:crypto_fair_value");
+  assert.ok(mstr.length >= 4 && mstr.every((o) => o.v > 4e9 && o.v < 6e9), "quarter-end fair value");
+  assert.ok(obs(db, "sectreasury:clsk:crypto_fair_value").every((o) => o.v > 5e8), "split tags win over a small total tag");
+  const core = obs(db, "sectreasury:core_total");
+  assert.equal(core.length, mstr.length);
+  assert.ok(core.every((o) => o.v > 2.4e10 && o.v < 3.6e10), "six companies summed");
+});
+
+test("chainrpc call budget: a pass stops without failing and the next pass resumes", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pmic-crypto-budget-"));
+  const db = dbLib.open({ dataDir: dir });
+  const pass = (now) => collectOnce(db, catalog, { now, dataDir: dir, env: { CHAINRPC_MAX_CALLS: "400" }, fetchImpl: makeFetch(catalog, { now }), sources: ["chainrpc"], force: true });
+  const first = await pass(NOW);
+  assert.equal(first.sources[0].failed.length, 0, JSON.stringify(first.sources[0].failed[0]));
+  assert.ok(first.sources[0].notes.some((n) => /call budget spent/.test(n)));
+  const n1 = obs(db, "chainrpc:treasury:ens").length;
+  for (let i = 0; i < 12; i++) await pass(NOW);
+  const n2 = obs(db, "chainrpc:treasury:ens").length;
+  assert.ok(n2 > n1 && n2 >= 55, `resumed: ${n1} -> ${n2}`);
 });
 
 test("a second pass reads only new days and weeks", async () => {

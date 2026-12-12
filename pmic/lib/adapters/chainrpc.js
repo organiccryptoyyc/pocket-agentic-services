@@ -5,7 +5,14 @@
 //                  chains are archive-capable, so past weeks are backfilled
 //   snapshot_supply  the same for chains without history through the public endpoint (Tron
 //                  totalSupply, Solana getTokenSupply): read at the first pass of each week
+//   native_balance an address's ETH (or native coin) balance at the first block of each week
+//                  (bridge escrows: assets locked on Ethereum for an L2 or sidechain)
+//   erc20_balance  a token balance held by an address (balanceOf) at the first block of each week
+//                  (bridge escrows, DAO treasuries); params.outflow_event_pct also records a week
+//                  where the balance fell by at least that share as an event (treasury outflow)
 //   supply_total   the sum of member supply series, for weeks where every member has a value
+//   ratio          numerator / denominator x 100 for weeks where both have a value (lending
+//                  utilization: borrowed / supplied)
 //   univ3_price    a Uniswap v3 pool's price (slot0) at 00:00 UTC each day
 //   base_fee       median base fee (gwei) of the 256 blocks before 00:00 UTC each day
 //   block_fullness mean gas used / gas limit of the same blocks
@@ -20,11 +27,18 @@ const CITE = { eth: "https://etherscan.io", base: "https://basescan.org", "arb-o
 const cite = (chain, addr) => (addr ? `${CITE[chain] || rpcUrl(chain)}/${chain === "solana" ? "address" : chain === "tron" ? "#/token20" : "address"}/${addr}` : CITE[chain] || rpcUrl(chain));
 
 let nextId = 1;
+// At about one call a second (lib/net.js spacing), a pass stops reading new dates after
+// CHAINRPC_MAX_CALLS calls (the Pi's docker-compose.yaml sets 1500, about 28 minutes; unset means no
+// cap); values read are kept, so a first backfill finishes over the next passes. Not a failure.
+class BudgetSpent extends Error {}
 // Public endpoints route each call to one of many nodes, and some nodes are not archive nodes or
 // lack a method: an error answer is retried (a different node usually answers).
 async function rpc(ctx, chain, method, params, { attempts = 3 } = {}) {
   let last;
   for (let i = 0; i < attempts; i++) {
+    ctx.rpcCalls = (ctx.rpcCalls || 0) + 1;
+    const cap = Number(ctx.env && ctx.env.CHAINRPC_MAX_CALLS);
+    if (cap > 0 && ctx.rpcCalls > cap) throw new BudgetSpent("chainrpc: call budget for this pass spent");
     const r = await ctx.get(`chainrpc:${chain}:${method}`, rpcUrl(chain), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }) });
     let body;
     try { body = JSON.parse(r.text); } catch { throw new SchemaError(`${chain} ${method}: answer is not JSON`); }
@@ -141,7 +155,24 @@ async function readValue(ctx, s, date, cache) {
     const r = result.gasUsedRatio.filter((x) => typeof x === "number");
     return { value: Math.round((r.reduce((a, b) => a + b, 0) / r.length) * 10000) / 10000, sha, block: n };
   }
+  if (p.kind === "native_balance" || p.kind === "erc20_balance") {
+    const n = await blockAt(ctx, p.chain, unix(date), cache);
+    if (n === null) return null;
+    const { raw, sha } = await balanceAt(ctx, p, n);
+    return { value: Math.round(scaled(raw, p.decimals === undefined ? 18 : p.decimals)), sha, block: n };
+  }
   throw new SchemaError(`chainrpc: unknown kind '${p.kind}'`);
+}
+
+async function balanceAt(ctx, p, n) {
+  if (p.kind === "native_balance") {
+    const { result, sha } = await rpc(ctx, p.chain, "eth_getBalance", [p.holder, hex(n)]);
+    if (typeof result !== "string" || !/^0x[0-9a-f]*$/i.test(result)) throw new SchemaError(`${p.chain} eth_getBalance: bad result`);
+    return { raw: big(result), sha };
+  }
+  const data = `0x70a08231${p.holder.toLowerCase().replace(/^0x/, "").padStart(64, "0")}`;
+  const { result, sha } = await call(ctx, p.chain, p.contract, data, n);
+  return { raw: big(result.slice(0, 66)), sha };
 }
 
 async function snapshotValue(ctx, p) {
@@ -160,22 +191,32 @@ async function collect(series, ctx) {
   const out = { observations: [], events: [] };
   const cache = new Map();
   const values = new Map(); // series_id -> Map(date -> value)
-  for (const s of series.filter((x) => x.params.kind !== "supply_total")) {
+  const DERIVED = new Set(["supply_total", "ratio"]);
+  const WEEKLY = new Set(["erc20_supply", "snapshot_supply", "native_balance", "erc20_balance"]);
+  for (const s of series.filter((x) => !DERIVED.has(x.params.kind))) {
     try {
       const p = s.params;
       const store = ctx.kvGet(`v:${s.series_id}`) || {};
-      const weekly = p.kind === "erc20_supply" || p.kind === "snapshot_supply";
+      const weekly = WEEKLY.has(p.kind);
       if (p.kind === "snapshot_supply") {
         const w = weekStart(ymd(ctx.now));
-        if (!(w in store)) {
+        if (!(w in store) && !ctx.budgetSpent) {
           const v = await snapshotValue(ctx, p);
           store[w] = { value: v.value, sha: v.sha };
         }
       } else {
         const dates = weekly ? weekDates(backfillStart(s, ctx, p.backfill_days || 420), ctx.now) : dayDates(backfillStart(s, ctx, p.backfill_days || 120), ctx.now);
         for (const d of dates) {
-          if (d in store) continue;
-          const v = await readValue(ctx, s, d, cache);
+          if (d in store || ctx.budgetSpent) continue;
+          let v;
+          try {
+            v = await readValue(ctx, s, d, cache);
+          } catch (e) {
+            if (!(e instanceof BudgetSpent)) throw e;
+            ctx.budgetSpent = true;
+            ctx.notes.push(`chainrpc: call budget spent; ${s.series_id} and later series resume next pass`);
+            continue;
+          }
           if (v === null) continue;
           store[d] = { value: v.value, sha: v.sha, block: v.block };
           ctx.kvSet(`v:${s.series_id}`, store);
@@ -187,9 +228,25 @@ async function collect(series, ctx) {
       for (const [d, v] of Object.entries(store)) {
         if (d < since || !Number.isFinite(v.value)) continue;
         m.set(d, v.value);
-        out.observations.push({ series_id: s.series_id, observation_time: d, period: weekly ? `week of ${d}` : d, value: v.value, source_url: cite(p.chain, p.contract || p.pool || p.mint), raw_sha256: v.sha });
+        out.observations.push({ series_id: s.series_id, observation_time: d, period: weekly ? `week of ${d}` : d, value: v.value, source_url: cite(p.chain, p.holder || p.contract || p.pool || p.mint), raw_sha256: v.sha });
       }
       values.set(s.series_id, m);
+      if (p.outflow_event_pct) out.events.push(...outflowEvents(s, store, ctx));
+    } catch (e) {
+      ctx.fail([s.series_id], e);
+    }
+  }
+  // Ratios of two series read in this pass (lending utilization), as a percentage.
+  for (const s of series.filter((x) => x.params.kind === "ratio")) {
+    try {
+      const num = values.get(s.params.numerator);
+      const den = values.get(s.params.denominator);
+      if (!num || !den) throw new SchemaError(`chainrpc ${s.series_id}: a member series failed`);
+      for (const [d, a] of [...num.entries()].sort()) {
+        const b = den.get(d);
+        if (!(b > 0)) continue;
+        out.observations.push({ series_id: s.series_id, observation_time: d, period: `week of ${d}`, value: Math.round((a / b) * 10000) / 100, source_url: rpcUrl("eth"), raw_sha256: null });
+      }
     } catch (e) {
       ctx.fail([s.series_id], e);
     }
@@ -210,4 +267,32 @@ async function collect(series, ctx) {
   return out;
 }
 
-module.exports = { collect, blockAt, scaled, weekDates, dayDates };
+// A week where a held balance fell by at least params.outflow_event_pct against the week before
+// (a treasury paying out grants, unlocking or moving tokens): one event per such week.
+function outflowEvents(s, store, ctx) {
+  const p = s.params;
+  const since = ctx.eventSince ? ctx.eventSince() : ctx.since(s);
+  const dates = Object.keys(store).filter((d) => Number.isFinite(store[d].value)).sort();
+  const events = [];
+  for (let i = 1; i < dates.length; i++) {
+    const [a, b] = [store[dates[i - 1]].value, store[dates[i]].value];
+    if (!(a > 0) || dates[i] < since) continue;
+    const drop = ((a - b) / a) * 100;
+    if (drop < p.outflow_event_pct) continue;
+    const pct = Math.round(drop * 10) / 10;
+    events.push({
+      external_id: `chainrpc:outflow:${s.series_id}:${dates[i]}`,
+      entity_id: s.entity_id,
+      event_type: "treasury_outflow",
+      event_time: dates[i],
+      title: `${p.holder_name || s.label}: ${p.symbol || "token"} balance down ${pct}% in the week to ${dates[i]} (${a.toLocaleString("en-US")} to ${b.toLocaleString("en-US")})`.slice(0, 300),
+      severity: drop >= 3 * p.outflow_event_pct ? "high" : "medium",
+      detail: { series_id: s.series_id, chain: p.chain, holder: p.holder, token: p.contract, symbol: p.symbol || null, from: a, to: b, change_pct: -pct, week_before: dates[i - 1], block: store[dates[i]].block || null },
+      source_url: cite(p.chain, p.holder),
+      raw_sha256: store[dates[i]].sha || null,
+    });
+  }
+  return events;
+}
+
+module.exports = { collect, blockAt, scaled, weekDates, dayDates, outflowEvents };

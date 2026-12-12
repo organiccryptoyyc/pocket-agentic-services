@@ -552,7 +552,19 @@
       "cadence_minutes": 1440,
       "key_env": null,
       "required_key": false,
-      "notes": "Free, keyless public RPC endpoints run by the Pocket Network Foundation (fair use, production allowed). Public chain state only: stablecoin token supply (totalSupply / getTokenSupply), Uniswap v3 pool prices (slot0) and fee history. Values already read are kept between passes, so each pass reads only new days and weeks."
+      "notes": "Free, keyless public RPC endpoints run by the Pocket Network Foundation (fair use, production allowed). Public chain state only: stablecoin and bridged-bitcoin token supply (totalSupply / getTokenSupply), assets locked in L2 bridge contracts and DAO treasury balances (eth_getBalance, balanceOf), Aave v3 supplied and borrowed amounts and Lido stETH supply, Uniswap v3 pool prices (slot0) and fee history. Values already read are kept between passes, so each pass reads only new days and weeks."
+    },
+    {
+      "source_id": "sectreasury",
+      "name": "SEC XBRL company facts: corporate crypto holdings",
+      "homepage": "https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
+      "terms_url": "https://www.sec.gov/privacy#dissemination",
+      "tier": 1,
+      "reliability_score": 95,
+      "cadence_minutes": 10080,
+      "key_env": "PMIC_SEC_USER_AGENT",
+      "required_key": true,
+      "notes": "Public domain; SEC fair access needs the User-Agent in PMIC_SEC_USER_AGENT. One company facts pull per company per week for 12 US-listed companies holding crypto (ASU 2023-08 fair value tags, quarter-end frames)."
     },
     {
       "source_id": "cftc",

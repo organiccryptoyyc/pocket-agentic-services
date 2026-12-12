@@ -1,7 +1,7 @@
 {
   "serviceId": "pmic-crypto-signals",
   "displayName": "PMIC Crypto Signals",
-  "description": "Scored crypto briefs from public chain state read through Pocket Network's own RPC endpoints, the Pocket chain and CFTC data: USDT and USDC supply by chain, crypto liquidity, CME bitcoin and ether futures positioning, on-chain ETH and BTC prices, Ethereum and L2 fees, Pocket Network health and staking. Plus address checks and unit conversion. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and a citation for every input. Not investment advice. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.",
+  "description": "Scored crypto briefs from public chain state read through Pocket Network's own RPC endpoints, the Pocket chain, CFTC and SEC data: USDT and USDC supply by chain, crypto liquidity, cross-chain bridge flows, DeFi lending leverage, DAO treasury outflows, corporate crypto treasuries, CME bitcoin and ether futures positioning, on-chain ETH and BTC prices, Ethereum and L2 fees, Pocket Network health and staking. Plus address checks and unit conversion. Each brief is a 0-100 score with label, trend, drivers, risk flags, confidence and a citation for every input. Not investment advice. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.",
   "category": "crypto",
   "protocols": [
     "rest"
@@ -19,7 +19,11 @@
           "crypto-prices",
           "network-fees",
           "pokt-network-health",
-          "pokt-staking"
+          "pokt-staking",
+          "bridge-flows",
+          "defi-leverage",
+          "dao-treasuries",
+          "corporate-treasuries"
         ],
         "description": "Which brief. POST /v1/verticals describes each."
       },

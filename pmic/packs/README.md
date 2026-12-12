@@ -235,6 +235,34 @@ Five hub sources, no keys, feed two briefs on `pmic-public-sector-signals` (0.17
   - `asic`: the monthly register file (80 MB zip) is read only when data.gov.au lists a new one; monthly registrations
     and deregistrations come from that one file, so a company that left the register since no longer counts.
 
+## Crypto depth (Batch 8.2)
+
+Four briefs on `pmic-crypto-signals` (0.11.0), all from public chain state through Pocket's own RPC endpoints
+(`chainrpc`) and SEC filings (`sectreasury`); no aggregator or exchange data:
+
+- `bridge-flows`: inflows / steady / outflows. ETH held on Ethereum by the Arbitrum bridge, Base's OptimismPortal, the
+  OP Mainnet ETH lockbox and Polygon's Ether predicate (total, weight 2), USDC and USDT held by the OP Mainnet, Base
+  and Polygon bridges, and bitcoin bridged to Ethereum as WBTC and cbBTC (total, weight 2), at the start of each week.
+  Per-bridge ETH and the two BTC tokens are watch items.
+- `defi-leverage`: elevated / normal / low. Aave v3 Ethereum utilization (variable debt token supply / aToken supply)
+  for USDC and USDT (weight 2) and WETH, and the amounts borrowed. Amounts supplied and Lido stETH supply are watch
+  items.
+- `dao-treasuries`: holding / normal / drawing down. UNI, ARB, LDO and ENS balances of the Uniswap, Arbitrum, Lido and
+  ENS DAO treasuries (token units). A week where a balance falls 5% or more is a `treasury_outflow` event on
+  `crypto-dao-treasuries` (high severity at 15% or more), listed under `recent_events`.
+- `corporate-treasuries`: accumulating / steady / reducing. Crypto at fair value at quarter end (ASU 2023-08 XBRL
+  tags) for Strategy, Coinbase, MARA, Riot, Tesla and Block (their total, weight 3, counts quarters all six
+  reported), with GameStop, CleanSpark, Trump Media, SharpLink, BitMine and Hut 8 as watch items. Per quarter the
+  value is the larger of `CryptoAssetFairValue` and the sum of its current and noncurrent split.
+- Source notes:
+  - `chainrpc` gains `native_balance`, `erc20_balance` (with `outflow_event_pct`) and `ratio` series kinds. Pocket's public
+    RPC allows 60 calls a minute, so each `<chain>.api.pocket.network` host is spaced 1.1 s and the Pi caps a pass at
+    `CHAINRPC_MAX_CALLS` (1500, in docker-compose.yaml); values read are kept, so a first backfill finishes over two
+    or three passes.
+  - `sectreasury`: one company facts pull per company a week (PMIC_SEC_USER_AGENT, as for `sec`).
+- Not included: scheduled token unlock calendars (Tokenomist, formerly TokenUnlocks, and Messari are paid) and
+  wallet-labelling services (Arkham, Nansen: paid); both are on the paid-sources review list.
+
 ## How a brief is scored (`pmic-vertical/1.0`)
 
 1. **Inputs.** Each input is a hub series with its own 0-100 composite (see `pmic/docs/SCORING.md`).

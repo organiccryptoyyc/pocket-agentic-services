@@ -39,7 +39,9 @@ const lastHit = new Map();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function space(host) {
-  const gap = MIN_SPACING_MS[host] || 0;
+  // Pocket Network's public RPC endpoints (<chain>.api.pocket.network) allow 60 requests a minute
+  // (x-ratelimit-limit: 60, seen 2026-12-12) and answer more with HTTP 429: space each one 1.1 s.
+  const gap = MIN_SPACING_MS[host] || (host.endsWith(".api.pocket.network") ? 1100 : 0);
   if (!gap) return;
   const wait = (lastHit.get(host) || 0) + gap - Date.now();
   if (wait > 0) await sleep(wait);
