@@ -203,6 +203,15 @@ test("supply chain: China concentration, an undisclosed parent and truncation; b
   const d = await G.supplyChain({ supplier: "acme" }, noLists);
   assert.equal(d.out.screening.consolidated_screening_list.status, "unavailable");
   assert.equal(d.out.screening.uflpa_entity_list.status, "unavailable");
+  assert.match(d.out.screening.uflpa_entity_list.reason, /\(down\)/);
+  // A partial screen is never "low".
+  assert.equal(d.out.assessment.level, "incomplete");
+  assert.equal(d.out.assessment.complete, false);
+  assert.equal(d.out.assessment.reasons.filter((x) => x.level === "incomplete").length, 2);
+  const oneList = { ...deps(kids(1)), uflpa: async () => { throw new Error("uflpa 403"); } };
+  const o = await G.supplyChain({ supplier: "acme" }, oneList);
+  assert.equal(o.out.assessment.level, "incomplete");
+  assert.match(o.out.assessment.reasons[0].reason, /not screened against the UFLPA Entity List/);
 });
 
 test("supply chain: GLEIF's other names are screened too (a Chinese legal name with its English name alongside)", async () => {

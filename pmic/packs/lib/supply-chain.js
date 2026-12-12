@@ -191,8 +191,12 @@ function assess(exposure, screening, own) {
   if (exposure.china_hong_kong_pct !== null && exposure.china_hong_kong_pct >= 25) raise("elevated", `${exposure.china_hong_kong_pct}% of subsidiaries registered in China or Hong Kong (25% or more)`);
   if (exposure.subsidiaries >= 5 && exposure.country_hhi !== null && exposure.country_hhi >= 5000) raise("elevated", `subsidiaries concentrated in few countries (HHI ${exposure.country_hhi}, 5,000 or more)`);
   if (own && own.status === "exception" && G.OPAQUE.has(own.reason)) raise("elevated", `the company does not disclose its ultimate parent in GLEIF (${own.reason})`);
+  // A list that could not be read leaves the answer incomplete: never "low" on a partial screen.
+  const missing = [["csl", "the U.S. Consolidated Screening List"], ["uflpa", "the UFLPA Entity List (forced labor)"]].filter(([k]) => !screening[k]).map(([, label]) => label);
+  for (const label of missing) reasons.push({ level: "incomplete", reason: `not screened against ${label}: it could not be read; try again shortly` });
+  if (missing.length && level === "low") level = "incomplete";
   if (!reasons.length) reasons.push({ level: "low", reason: "no screening match, no subsidiaries in sanctioned countries, and no country concentration above the thresholds" });
-  return { level, reasons, method: "rule-based: exact list match or a subsidiary in an embargoed country = high; similar names, broad-sanctions countries, 25%+ of subsidiaries in China or Hong Kong, country HHI 5,000+ (5+ subsidiaries) or an undisclosed parent = elevated; else low" };
+  return { level, reasons, complete: !missing.length, method: "rule-based: exact list match or a subsidiary in an embargoed country = high; similar names, broad-sanctions countries, 25%+ of subsidiaries in China or Hong Kong, country HHI 5,000+ (5+ subsidiaries) or an undisclosed parent = elevated; else low; incomplete when a screening list could not be read and nothing else was found" };
 }
 
 async function supplyChain(body, deps) {
@@ -214,7 +218,8 @@ async function supplyChain(body, deps) {
     parent("direct_parent", o.direct_parent),
     parent("ultimate_parent", o.ultimate_parent),
   ].filter(Boolean).filter((n, i, a) => a.findIndex((x) => x.lei === n.lei) === i);
-  const [csl, uflpa] = await Promise.all([deps.csl().catch(() => null), deps.uflpa().catch(() => null)]);
+  const errs = {};
+  const [csl, uflpa] = await Promise.all([deps.csl().catch((e) => { errs.csl = e; return null; }), deps.uflpa().catch((e) => { errs.uflpa = e; return null; })]);
   const screening = screenNodes(top, subs, csl, uflpa);
   const exposure = exposureOf(o.entity, subs);
   const flagged = new Set([...((screening.csl && screening.csl.matches) || []), ...((screening.uflpa && screening.uflpa.matches) || [])].map((m) => m.node));
@@ -240,7 +245,7 @@ async function supplyChain(body, deps) {
     exposure,
     screening: {
       consolidated_screening_list: screening.csl || { status: "unavailable", reason: "the Consolidated Screening List could not be read; try again shortly" },
-      uflpa_entity_list: screening.uflpa || { status: "unavailable", reason: "the UFLPA Entity List could not be read; try again shortly" },
+      uflpa_entity_list: screening.uflpa || { status: "unavailable", reason: `the UFLPA Entity List could not be read (${String((errs.uflpa && errs.uflpa.message) || "no answer").slice(0, 80)}); try again shortly` },
       method: "legal names and GLEIF's other names; the company and its parents: exact and partial name matches (legal suffixes ignored); subsidiaries: exact name matches only",
     },
     graph: { nodes: [...top, ...listed], edges, nodes_listed: top.length + listed.length, nodes_total: top.length + subs.length },
