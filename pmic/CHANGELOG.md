@@ -12,6 +12,51 @@
   Skipped items stay listed with the reason, so we know why they weren't chosen.
 - Never merge to `main` without the owner's go-ahead.
 
+## Distress early warning: company 0.19.0, public-sector 0.16.1 (2026-12-11)
+
+Batch 6.2 of the vertical build-out plan (R5). Phase 6 is done when a company returns an escalating distress signal
+built from dated events; this batch adds the free event sources and that score.
+
+- Hub sources `doj` and `ftc` (`lib/adapters/doj.js`, `lib/adapters/ftc.js`), both free with no key, and company feeds
+  on the existing `cpsc` source:
+  - `doj`: the Justice Department press release API, searched by title for each company's names. A release counts
+    only when the company is its subject ("Walmart Agrees to Pay $50 Million...") or the target of the action
+    ("Justice Department Sues Apple...", "Challenge to UnitedHealth's Acquisition..."). Crimes against the company
+    (thefts, frauds on it, robberies of its trucks), its former employees and look-alike names (Apple Valley) are left
+    out. DOJ posts one action two or three times, so a company's releases on one day are one action, with every URL
+    kept. The amount is read from the title. Severity: high for a criminal step against the company or $100M+;
+    medium for $1M+ or a lawsuit or merger challenge; low otherwise.
+  - `ftc`: FTC documents in the Federal Register API whose title starts with the company (consent orders and merger
+    agreements published for comment). ftc.gov answers automated requests with an access-denied page; FTC civil
+    penalties settled in court arrive through DOJ (Microsoft, Amazon and Disney children's-privacy cases).
+  - `cpsc`: recalls whose recalling firm (manufacturer, importer or distributor, not retailer) matches the company,
+    monthly, and a `product_recall` event on the company. The national weekly series are unchanged.
+- `config/distress.json`: names per registry company and four series each: `doj:<co>:actions_monthly`,
+  `doj:<co>:amounts_monthly`, `ftc:<co>:actions_monthly`, `cpsc:<co>:recalls_monthly` (104 series). The per-company
+  expansion in `lib/catalog.js` now serves both workforce.json and distress.json.
+- Events `doj_action`, `ftc_action` (new correlation domain `legal_enforcement`) and company `product_recall`.
+- Company 0.19.0: `distress` brief (calm / watch / distressed), kind `entity_distress`. Each dated event is worth
+  points by severity (12 / 5 / 1) times its type's weight, halved every 90 days; score = 100 minus the points.
+  Counted: 8-Ks with a high-severity item (bankruptcy 1.03 = 60 points on its own, delisting notice 3.01 and
+  restatement 4.02 = 25), DOJ and FTC actions, FDA warning letters and drug recalls, CPSC recalls, WARN notices, wage
+  cases and OSHA accident inspections. Trend `escalating` when the last 90 days carry 10+ points and 1.5 times the
+  average 90 days before them, `easing` in reverse; `previous_score` is the score 90 days ago; `timeline` gives the
+  points per 90-day window; flags include `bankruptcy_filing`, `criminal_action`, `government_lawsuit` and
+  `fatality_inspection`. DOJ, FTC and CPSC join the evidence packet and `/v1/changes`.
+- Public-sector 0.16.1: its `cpsc` scope is pinned to `us-consumer-products`, so the company recall series stay out.
+- Skipped, with reasons: **PACER** bankruptcy and litigation dockets (paid per page). **CourtListener** (RECAP copies
+  of PACER dockets): its APIs are a Free Law Project membership benefit or commercial agreement, so paid (owner,
+  2026-12-11). **ftc.gov** cases and press
+  releases (access denied to automated requests from the PC; Federal Register and DOJ cover the formal actions).
+- Live check (2026-12-11, scratch hub): DOJ 52 series and 7 events in the last year (Walmart $50M opioid settlement,
+  Amazon $2.25M FCRA settlement, Disney $10M children's privacy penalty, Lockheed $29.5M, AmerisourceBergen $1M, GD-OTS,
+  UnitedHealth/Amedisys settlement); no Apple release in that year counted (they were about crimes against Apple or about
+  Apple Valley), nor any fraud on Walmart or Amazon. FTC: the Boeing/Spirit AeroSystems consent agreement. CPSC: Walmart 10 and Amazon 7 recalls as
+  recalling firm since 2022. With the 6.1 WARN and DOL events, Walmart scores 74 (calm, steady; an OSHA fatality
+  inspection flagged), Amazon 84 (easing).
+- The company card changes (it lists `distress`): re-register after deploy. No Pi `.env` change; the Pi needs a pull
+  and rebuild for the new sources.
+
 ## Workforce signals: company 0.18.0, public-sector 0.16.0, supplier 0.6.1 (2026-12-11)
 
 Batch 6.1 of the vertical build-out plan (R6, R8). Owner's choice (2026-12-11, "proceed as recommended"): WARN for

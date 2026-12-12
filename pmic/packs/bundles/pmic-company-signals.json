@@ -2,9 +2,9 @@
   "_comment": "Company verticals take an entity_id (lower-case ticker). Members are expanded per company from the metric list; metrics a company does not report are left out of that company's score rather than counted as missing.",
   "service_id": "pmic-company-signals",
   "display_name": "PMIC Company Fundamentals and Filing Risk",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "evidence_packet": {
-    "_comment": "POST /v1/evidence-packet (0.8.0): every dated SEC filing and insider/ownership event for one company in a window of up to 366 days; pharma companies also get openFDA, ClinicalTrials.gov and FDA warning-letter events. 0.18.0: state WARN layoff notices, Wage and Hour Division cases and OSHA accident inspections for every company.",
+    "_comment": "POST /v1/evidence-packet (0.8.0): every dated SEC filing and insider/ownership event for one company in a window of up to 366 days; pharma companies also get openFDA, ClinicalTrials.gov and FDA warning-letter events. 0.18.0: state WARN layoff notices, Wage and Hour Division cases and OSHA accident inspections for every company. 0.19.0: Justice Department actions, FTC consent orders and CPSC recalls naming the company.",
     "entities": ["aapl", "msft", "nvda", "amzn", "wmt", "jpm", "bac", "xom", "pfe", "lly", "jnj", "unh", "nflx", "dis", "lmt", "rtx", "gd", "ba", "noc", "hii", "mck", "cor", "hum", "bah", "saic", "caci"],
     "sources": [
       {"source_id": "sec"},
@@ -13,14 +13,17 @@
       {"source_id": "fdawl", "industry": "pharma"},
       {"source_id": "warn"},
       {"source_id": "dolwhd"},
-      {"source_id": "dolosha"}
+      {"source_id": "dolosha"},
+      {"source_id": "doj"},
+      {"source_id": "ftc"},
+      {"source_id": "cpsc"}
     ]
   },
   "category": "finance",
-  "description": "Scored company briefs from SEC EDGAR for 26 large US companies (Apple, Microsoft, Nvidia, Amazon, Walmart, JPMorgan, Bank of America, Exxon, Pfizer, Lilly, J&J, UnitedHealth, Netflix, Disney, and the federal contractors Lockheed Martin, RTX, General Dynamics, Boeing, Northrop Grumman, Huntington Ingalls, McKesson, Cencora, Humana, Booz Allen Hamilton, SAIC and CACI): fundamentals, filing risk (8-K items, 13D, Form 4), insider activity, balance sheet strength, a peer ranking, earnings quality, shareholder returns (buybacks and dividends), interest coverage, the investment cycle (capex), settlement fails (SEC fails-to-deliver), institutional ownership (13F) and workforce stress (California and Texas WARN layoff notices, DOL wage-and-hour cases, OSHA inspections). Every input carries its SEC citation.",
+  "description": "Scored company briefs from SEC EDGAR for 26 large US companies (Apple, Microsoft, Nvidia, Amazon, Walmart, JPMorgan, Bank of America, Exxon, Pfizer, Lilly, J&J, UnitedHealth, Netflix, Disney, and the federal contractors Lockheed Martin, RTX, General Dynamics, Boeing, Northrop Grumman, Huntington Ingalls, McKesson, Cencora, Humana, Booz Allen Hamilton, SAIC and CACI): fundamentals, filing risk (8-K items, 13D, Form 4), insider activity, balance sheet strength, a peer ranking, earnings quality, shareholder returns (buybacks and dividends), interest coverage, the investment cycle (capex), settlement fails (SEC fails-to-deliver), institutional ownership (13F), workforce stress (California and Texas WARN layoff notices, DOL wage-and-hour cases, OSHA inspections) and a distress early warning that weighs dated events: bankruptcy, delisting and restatement 8-Ks, Justice Department and FTC actions, FDA warning letters and recalls, CPSC recalls, layoffs and labor enforcement. Every input carries its SEC citation.",
   "default_horizon": "365d",
   "cache_seconds": 300,
-  "hub_scope": [{"source_id": "sec"}, {"source_id": "wikimedia"}, {"source_id": "secftd"}, {"source_id": "sec13f"}, {"source_id": "warn"}, {"source_id": "dolwhd"}, {"source_id": "dolosha"}],
+  "hub_scope": [{"source_id": "sec"}, {"source_id": "wikimedia"}, {"source_id": "secftd"}, {"source_id": "sec13f"}, {"source_id": "warn"}, {"source_id": "dolwhd"}, {"source_id": "dolosha"}, {"source_id": "doj"}, {"source_id": "ftc"}, {"source_id": "cpsc", "category": "distress"}],
   "events_scope": {},
   "entities": ["aapl", "msft", "nvda", "amzn", "wmt", "jpm", "bac", "xom", "pfe", "lly", "jnj", "unh", "nflx", "dis", "lmt", "rtx", "gd", "ba", "noc", "hii", "mck", "cor", "hum", "bah", "saic", "caci"],
   "selftest_entities": ["msft", "aapl", "pfe"],
@@ -206,11 +209,29 @@
         {"series": "dolwhd:{ENTITY}:cases_monthly"},
         {"series": "dolosha:{ENTITY}:inspections_monthly"}
       ]
+    },
+    {
+      "id": "distress",
+      "title": "Distress early warning",
+      "question": "Are legal, regulatory, safety and workforce events against this company building up?",
+      "kind": "entity_distress",
+      "note": "Score = 100 minus the points of dated events against the company in the horizon; each event's points halve every 90 days, so recent events weigh more, and 100 means no counted event. Points: severity high 12, medium 5, low 1, times the event type's weight: SEC 8-Ks with a high-severity item 1.5 (bankruptcy, item 1.03, counts 60 on its own; a delisting notice, 3.01, or restatement, 4.02, 25), Justice Department actions 1.5 (the company as subject or target: settlements, charges, lawsuits, merger challenges), FTC consent orders 1, FDA warning letters 1, WARN layoff notices 1, FDA drug recalls, CPSC recalls with the company as recalling firm, wage-and-hour cases and OSHA accident inspections 0.5. Trend: escalating when the last 90 days carry at least 10 points and 1.5 times the average 90 days before them; easing in the reverse case. previous_score is the score as it stood 90 days ago. Company matching is by name, so subsidiaries under other names are missed; DOJ and FTC count announced actions only; PACER bankruptcy and litigation dockets are not included (paid). Not investment advice.",
+      "labels": {"high": "calm", "mid": "watch", "low": "distressed"},
+      "trend_words": {"up": "escalating", "down": "easing"},
+      "points": {"high": 12, "medium": 5, "low": 1},
+      "half_life_days": 90,
+      "recent_days": 90,
+      "escalation": {"ratio": 1.5, "min_points": 10},
+      "type_weights": {"filing_8k": 1.5, "doj_action": 1.5, "ftc_action": 1, "warning_letter": 1, "layoff_notice": 1, "drug_recall": 0.5, "product_recall": 0.5, "wage_violation": 0.5, "workplace_accident": 0.5},
+      "min_severity": {"filing_8k": "high"},
+      "item_points": {"1.03": 60, "3.01": 25, "4.02": 25},
+      "type_labels": {"filing_8k": "high-severity 8-K", "doj_action": "Justice Department action", "ftc_action": "FTC action", "warning_letter": "FDA warning letter", "layoff_notice": "WARN notice", "drug_recall": "FDA drug recall", "product_recall": "CPSC recall", "wage_violation": "wage case", "workplace_accident": "OSHA accident inspection"},
+      "confidence_note": "Events come from official sources (SEC EDGAR, Justice Department, Federal Register, FDA, CPSC, state WARN files, DOL) with a citation each; matching to the company is by name and identifier."
     }
   ],
   "changes": {
-    "_comment": "POST /v1/changes (Batch 2.4, 0.15.0): what changed about one company since a date: new and revised SEC, Wikimedia, fails-to-deliver and 13(f) data, SEC filing events, federal award notices naming the company, and changed answers any service recorded about it. 0.18.0: WARN, wage-and-hour and OSHA data and events.",
-    "source_ids": ["sec", "wikimedia", "secftd", "sec13f", "warn", "dolwhd", "dolosha"],
+    "_comment": "POST /v1/changes (Batch 2.4, 0.15.0): what changed about one company since a date: new and revised SEC, Wikimedia, fails-to-deliver and 13(f) data, SEC filing events, federal award notices naming the company, and changed answers any service recorded about it. 0.18.0: WARN, wage-and-hour and OSHA data and events. 0.19.0: Justice Department, FTC and CPSC data and events.",
+    "source_ids": ["sec", "wikimedia", "secftd", "sec13f", "warn", "dolwhd", "dolosha", "doj", "ftc", "cpsc"],
     "awards": true,
     "answers": true
   },

@@ -141,7 +141,7 @@ function briefFor(b) {
   return { ...BRIEF, properties: { ...rest, ...extra, verified } };
 }
 
-const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "peer_table";
+const needsEntity = (v) => v.kind === "entity_composite" || v.kind === "entity_events" || v.kind === "entity_distress" || v.kind === "peer_table";
 
 // Batch 3.1 (2026-12-08): the supplier pack has no verticals and sells routes of its own (lib/supplier.js);
 // Batch 3.2 added compliance and financial-risk (lib/supplier-risk.js).

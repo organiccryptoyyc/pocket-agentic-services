@@ -654,6 +654,30 @@
       "key_env": null,
       "required_key": false,
       "notes": "Open Government Licence - Canada, no key. Daily snapshot of active fires and their hectares per reporting agency (province or territory), from the CWFIS GeoServer WFS layer public:activefires_current."
+    },
+    {
+      "source_id": "doj",
+      "name": "U.S. Department of Justice press releases API",
+      "homepage": "https://www.justice.gov/developer",
+      "terms_url": "https://www.justice.gov/legalpolicies",
+      "tier": 1,
+      "reliability_score": 85,
+      "cadence_minutes": 1440,
+      "key_env": null,
+      "required_key": false,
+      "notes": "Public domain, no key. Releases searched by title for each registry company's names (config/distress.json); a release counts only when the company is its subject or the target of the action, so crimes against the company are left out, and one day's releases about a company are one action. Amounts are read from the title. Press releases cover the actions DOJ announces, not every case."
+    },
+    {
+      "source_id": "ftc",
+      "name": "Federal Trade Commission documents in the Federal Register (National Archives API)",
+      "homepage": "https://www.federalregister.gov/agencies/federal-trade-commission",
+      "terms_url": "https://www.federalregister.gov/reader-aids/developer-resources/rest-api",
+      "tier": 1,
+      "reliability_score": 90,
+      "cadence_minutes": 1440,
+      "key_env": null,
+      "required_key": false,
+      "notes": "Public domain, no key. FTC consent orders and merger agreements published for comment, whose title starts with a registry company's name. ftc.gov refuses automated requests, so FTC actions settled in federal court (civil penalties) arrive through the DOJ source instead."
     }
   ]
 }

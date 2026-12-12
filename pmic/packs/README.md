@@ -125,6 +125,21 @@ cases with $10,000+ back wages or penalties or any H-1B violation, and OSHA acci
   `/v1/signals`; they are kept out of `hazard-exposure` and `/v1/exposure`.
 - The DOL sources need `DOL_API_KEY` on the collector (the Pi's `.env`); without it they are skipped.
 
+## Distress early warning (Batch 6.2)
+
+`POST /v1/brief {"vertical": "distress", "entity_id": "wmt"}` on `pmic-company-signals` weighs dated events against a
+company: SEC 8-Ks with a high-severity item (bankruptcy, delisting notice, restatement, impairment, auditor change),
+Justice Department actions naming it as subject or target, FTC consent orders in the Federal Register, FDA warning
+letters and drug recalls, CPSC recalls with it as recalling firm, WARN layoff notices, wage-and-hour cases and OSHA
+accident inspections. Each event's points halve every 90 days; score = 100 minus the points. Labels: calm / watch /
+distressed. The trend reads `escalating` when the last 90 days carry 10+ points and 1.5 times the 90-day average
+before them; `timeline`, `escalation`, `drivers` (each dated and cited) and `risk_flags` show why.
+
+- Companies are matched by name (`config/distress.json`); add spellings there, not in code. A DOJ release counts only
+  when the company is its subject or target, so frauds on the company are not read as its own conduct.
+- DOJ and FTC count announced actions only; PACER dockets are not included (paid).
+- The events also feed the company's evidence packet, `/v1/changes` and `/v1/correlate` (domain `legal_enforcement`).
+
 ## How a brief is scored (`pmic-vertical/1.0`)
 
 1. **Inputs.** Each input is a hub series with its own 0-100 composite (see `pmic/docs/SCORING.md`).

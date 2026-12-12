@@ -219,7 +219,7 @@ test("company bundle: fundamentals and filing risk need a covered entity", async
   assert.equal((await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "fundamentals" })).json.error.code, "invalid_input");
   assert.equal((await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "fundamentals", entity_id: "tsla" })).json.error.code, "unknown_entity");
   const o = (await call("pmic-company-signals", "POST", "/v1/overview", { entity_id: "msft" })).json;
-  assert.equal(o.count, 13);
+  assert.equal(o.count, 14);
   assert.equal((await call("pmic-company-signals", "POST", "/v1/events", {})).status, 400, "company events need an entity");
   const ev = await call("pmic-company-signals", "POST", "/v1/events", { entity_id: "aapl", limit: 5 });
   assert.equal(ev.status, 200);
@@ -611,7 +611,7 @@ test("every brief, for every company and horizon, matches the declared Brief sch
     assert.deepEqual(schemaErrors(portal.outputSchema, portal.example.responseSummary), [], `${b} example`);
     const bundle = require(`../packs/bundles/${b}.json`);
     for (const v of bundle.verticals) {
-      const entities = ["entity_composite", "entity_events", "peer_table"].includes(v.kind) ? bundle.entities : [null];
+      const entities = ["entity_composite", "entity_events", "entity_distress", "peer_table"].includes(v.kind) ? bundle.entities : [null];
       for (const e of entities) {
         for (const horizon of ["7d", "30d", "90d", "365d"]) {
           const r = await call(b, "POST", "/v1/brief", { vertical: v.id, horizon, ...(e ? { entity_id: e } : {}) });
@@ -629,12 +629,12 @@ test("every route's answer, and an error, passes the portal outputSchema (PNF ap
     const portal = require(`../packs/ops/${b}/portal-descriptor.json`);
     const bundle = require(`../packs/bundles/${b}.json`);
     const ent = (bundle.entities || [])[0];
-    const plain = bundle.verticals.find((v) => !["entity_composite", "entity_events", "peer_table"].includes(v.kind)) || bundle.verticals[0];
+    const plain = bundle.verticals.find((v) => !["entity_composite", "entity_events", "entity_distress", "peer_table"].includes(v.kind)) || bundle.verticals[0];
     const cat = (await call(b, "POST", "/v1/catalog", {})).json;
     const sid = JSON.stringify(cat).match(/"series_id":"([^"]+)"/)[1];
     const bodies = {
       "POST /v1/brief": { vertical: plain.id, ...(plain === bundle.verticals.find((v) => v.kind !== "composite") && ent ? { entity_id: ent } : {}) },
-      "POST /v1/overview": ent && !bundle.verticals.some((v) => !["entity_composite", "entity_events", "peer_table"].includes(v.kind)) ? { entity_id: ent } : {},
+      "POST /v1/overview": ent && !bundle.verticals.some((v) => !["entity_composite", "entity_events", "entity_distress", "peer_table"].includes(v.kind)) ? { entity_id: ent } : {},
       "POST /v1/signals": { limit: 5 }, "POST /v1/signal": { series_id: sid }, "POST /v1/explain": { series_id: sid },
       "POST /v1/events": { entity_id: ent, limit: 5 }, "POST /v1/evidence-packet": { entity_id: ent },
       "POST /v1/inflation/adjust": { amount: 100, from: "2026-01" }, "POST /v1/tools/address": { address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" },
@@ -681,7 +681,7 @@ test("verified: every brief, overview, events and address answer carries a valid
   for (const b of BUNDLES) {
     const bundle = require(`../packs/bundles/${b}.json`);
     for (const v of bundle.verticals) {
-      const entities = ["entity_composite", "entity_events", "peer_table"].includes(v.kind) ? bundle.entities : [null];
+      const entities = ["entity_composite", "entity_events", "entity_distress", "peer_table"].includes(v.kind) ? bundle.entities : [null];
       for (const e of entities) {
         const r = await call(b, "POST", "/v1/brief", { vertical: v.id, ...(e ? { entity_id: e } : {}) });
         const x = r.json.verified;
@@ -838,7 +838,7 @@ test("evidence packet: dated, cited events per entity with per-source coverage, 
   assert.equal(pfe.status, 200);
   assert.equal(pfe.json.service, "pmic-company-signals");
   assert.equal(pfe.json.subject.entity_id, "pfe");
-  assert.deepEqual(pfe.json.coverage.map((c) => c.source_id), ["sec", "openfda", "ctgov", "fdawl", "warn", "dolwhd", "dolosha"]);
+  assert.deepEqual(pfe.json.coverage.map((c) => c.source_id), ["sec", "openfda", "ctgov", "fdawl", "warn", "dolwhd", "dolosha", "doj", "ftc", "cpsc"]);
   assert.ok(pfe.json.items_total > 50 && pfe.json.items_returned === 50 && pfe.json.next_cursor === "50");
   assert.ok(pfe.json.window.days === 366);
   const dates = pfe.json.items.map((i) => i.date);
@@ -865,10 +865,10 @@ test("evidence packet: dated, cited events per entity with per-source coverage, 
   const q = await call("pmic-company-signals", "POST", "/v1/evidence-packet", { entity_id: "pfe", q: "Unavailable" });
   assert.ok(q.json.items_total >= 1 && q.json.items.every((i) => `${i.title} ${JSON.stringify(i.fields)}`.toLowerCase().includes("unavailable")));
 
-  // A non-pharma company: SEC and the workforce sources (6.1), no claim that openFDA was checked.
+  // A non-pharma company: SEC, the workforce sources (6.1) and the distress sources (6.2), no claim that openFDA was checked.
   const aapl = await call("pmic-company-signals", "POST", "/v1/evidence-packet", { entity_id: "aapl", max_items: 5 });
-  assert.deepEqual(aapl.json.coverage.map((c) => c.source_id), ["sec", "warn", "dolwhd", "dolosha"]);
-  assert.ok(aapl.json.items.every((i) => ["sec", "warn", "dolwhd", "dolosha"].includes(i.source_id)) && aapl.json.items_returned === 5);
+  assert.deepEqual(aapl.json.coverage.map((c) => c.source_id), ["sec", "warn", "dolwhd", "dolosha", "doj", "ftc", "cpsc"]);
+  assert.ok(aapl.json.items.every((i) => ["sec", "warn", "dolwhd", "dolosha", "doj", "ftc", "cpsc"].includes(i.source_id)) && aapl.json.items_returned === 5);
 
   // Pharma pack: the drug market, from openFDA only; a sector entity is a topic, not a company.
   const mkt = await call("pmic-pharma-signals", "POST", "/v1/evidence-packet", { entity_id: "us-drug-market" });
@@ -1059,9 +1059,9 @@ test("changes: what changed since a date, scoped by the bundle, with a valid v3 
   assert.equal(c.json.entity.entity_id, "aapl");
   assert.equal(c.json.entity_resolution.matched_on, "cik");
   assert.equal(c.json.summary.changed, true);
-  assert.ok(c.json.data_changes.length > 0 && c.json.data_changes.every((d) => ["sec", "wikimedia", "secftd", "sec13f", "warn", "dolwhd", "dolosha"].includes(d.source_id)), "only the bundle's sources");
+  assert.ok(c.json.data_changes.length > 0 && c.json.data_changes.every((d) => ["sec", "wikimedia", "secftd", "sec13f", "warn", "dolwhd", "dolosha", "doj", "ftc", "cpsc"].includes(d.source_id)), "only the bundle's sources");
   assert.ok(c.json.data_changes.every((d) => d.new_periods >= 1 && d.latest && "change_pct" in d));
-  assert.ok(c.json.events.some((e) => e.source_id === "sec") && c.json.events.every((e) => ["sec", "warn", "dolwhd", "dolosha"].includes(e.source_id)));
+  assert.ok(c.json.events.some((e) => e.source_id === "sec") && c.json.events.every((e) => ["sec", "warn", "dolwhd", "dolosha", "doj", "ftc", "cpsc"].includes(e.source_id)));
   assert.ok(Array.isArray(c.json.awards), "awards naming the company are included");
   assert.ok(Array.isArray(c.json.answer_changes));
   assert.deepEqual(validate(schema, c.json.verified), [], "company changes envelope");
@@ -1174,6 +1174,30 @@ test("workforce (Batch 6.1): a company brief from WARN, wage-and-hour and OSHA, 
   const hz = (await call("pmic-public-sector-signals", "POST", "/v1/brief", { vertical: "hazard-exposure", entity_id: "us-ca" })).json;
   assert.ok(hz.recent_events.every((e) => e.event_type !== "layoff_notice"));
   assert.ok(hz.inputs.every((d) => !d.series_id.startsWith("warn:")));
+});
+
+test("distress (Batch 6.2): a company brief from dated DOJ, FTC, CPSC, SEC and workforce events, in its packet", async () => {
+  const r = await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "distress", entity_id: "wmt" });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.status, "ok");
+  assert.ok(["calm", "watch", "distressed"].includes(r.json.label), r.json.label);
+  assert.ok(typeof r.json.score === "number" && typeof r.json.previous_score === "number");
+  assert.ok(["escalating", "easing", "steady", "quiet"].includes(r.json.trend), r.json.trend);
+  const kinds = new Set(r.json.drivers.map((d) => d.event_type));
+  for (const k of ["doj_action", "product_recall", "workplace_accident"]) assert.ok(kinds.has(k), [...kinds].join(","));
+  assert.ok(r.json.drivers.every((d) => d.citation_url && d.event_time), "every driver is dated and cited");
+  assert.equal(r.json.timeline.length, 4);
+  assert.ok(r.json.verified && r.json.verified.service === "pmic-company-signals");
+  // The routine filing brief is unchanged; the distress score ignores Form 4s and routine 8-Ks.
+  assert.ok(r.json.drivers.every((d) => d.event_type !== "insider_form4"));
+
+  const pk = (await call("pmic-company-signals", "POST", "/v1/evidence-packet", { entity_id: "wmt", kinds: ["doj_action", "product_recall"] })).json;
+  assert.ok(pk.items_total >= 2 && pk.items.some((i) => i.source_id === "doj") && pk.items.some((i) => i.source_id === "cpsc"), JSON.stringify(pk.items.map((i) => i.source_id)));
+  const s = await call("pmic-company-signals", "POST", "/v1/signal", { series_id: "doj:wmt:actions_monthly" });
+  assert.equal(s.status, 200, JSON.stringify(s.json));
+  // National CPSC counts stay out of the company pack.
+  const nat = await call("pmic-company-signals", "POST", "/v1/signal", { series_id: "cpsc:recalls_weekly" });
+  assert.equal(nat.status, 400);
 });
 
 test("hazard exposure: a state or province brief with dated loss evidence, its evidence packet and a watch", async () => {

@@ -37,6 +37,8 @@ const ADAPTERS = {
   cwfis: require("./adapters/cwfis"),
   warn: require("./adapters/warn"),
   dolwhd: require("./adapters/dol"),
+  doj: require("./adapters/doj"),
+  ftc: require("./adapters/ftc"),
   dolosha: require("./adapters/dol"),
   usgs: require("./adapters/usgs"),
   nws: require("./adapters/nws"),

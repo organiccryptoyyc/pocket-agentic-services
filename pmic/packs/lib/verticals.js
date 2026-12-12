@@ -414,4 +414,120 @@ function fedConsensus(brief, members, upcoming, now = Date.now()) {
   };
 }
 
-module.exports = { VERSION, scoreMember, combine, filingRisk, countryTable, peerTable, labelFor, trendWord, fromPercentile, fedConsensus };
+// Distress (Batch 6.2): dated events against one company, each worth points by severity and event type, halved every
+// half_life_days, so recent events weigh more. Score = 100 - the decayed points (floor 0): 100 means no counted event.
+// The escalation trend compares the undecayed points of the last recent_days with the rate of the rest of the
+// horizon; previous_score is the same score as it stood recent_days ago, so change and trend agree on direction.
+const DAY_MS = 86400000;
+const SEV_RANK = { low: 1, medium: 2, high: 3 };
+const DISTRESS_FLAGS = [
+  ["bankruptcy_filing", (e) => e.event_type === "filing_8k" && /\b1\.03\b/.test(String((e.detail && e.detail.items) || e.title))],
+  ["delisting_notice", (e) => e.event_type === "filing_8k" && /\b3\.01\b/.test(String((e.detail && e.detail.items) || e.title))],
+  ["restatement", (e) => e.event_type === "filing_8k" && /\b4\.02\b/.test(String((e.detail && e.detail.items) || e.title))],
+  ["criminal_action", (e) => e.event_type === "doj_action" && e.severity === "high"],
+  ["government_lawsuit", (e) => e.event_type === "doj_action" && e.detail && e.detail.role === "target"],
+  ["fatality_inspection", (e) => e.event_type === "workplace_accident" && e.severity === "high"],
+];
+
+function distressPoints(vertical, e) {
+  const min = (vertical.min_severity || {})[e.event_type];
+  if (min && (SEV_RANK[e.severity] || 0) < SEV_RANK[min]) return 0;
+  const w = (vertical.type_weights || {})[e.event_type];
+  if (!w) return 0;
+  let pts = (vertical.points[e.severity] || 0) * w;
+  // 8-K items that are distress in themselves (bankruptcy, delisting notice, restatement) carry their own points.
+  if (e.event_type === "filing_8k" && vertical.item_points) {
+    const items = String((e.detail && e.detail.items) || "").split(",").map((x) => x.trim());
+    for (const i of items) if (vertical.item_points[i]) pts = Math.max(pts, vertical.item_points[i]);
+  }
+  return pts;
+}
+
+function distressAt(vertical, counted, asOf, horizonDays) {
+  const hl = vertical.half_life_days;
+  let pressure = 0;
+  for (const c of counted) {
+    const age = (asOf - Date.parse(c.event_time)) / DAY_MS;
+    if (age < 0 || age > horizonDays) continue;
+    pressure += c.points * Math.pow(0.5, age / hl);
+  }
+  return { pressure, score: Math.max(0, Math.round(100 - pressure)) };
+}
+
+function distress(vertical, events, { horizon, entity, now = Date.now() }) {
+  const H = Number(String(horizon).replace("d", "")) || 365;
+  const R = vertical.recent_days;
+  const esc = vertical.escalation;
+  const types = new Set(Object.keys(vertical.type_weights));
+  const seen = new Set();
+  const counted = [];
+  for (const e of events) {
+    if (!types.has(e.event_type)) continue;
+    const key = `${e.source_id}:${e.external_id || e.title}:${e.event_time}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const points = distressPoints(vertical, e);
+    if (points > 0) counted.push({ ...e, points });
+  }
+  const cur = distressAt(vertical, counted, now, H);
+  const prev = distressAt(vertical, counted, now - R * DAY_MS, H);
+  const ageOf = (c) => (now - Date.parse(c.event_time)) / DAY_MS;
+  const inWindow = counted.filter((c) => ageOf(c) >= 0 && ageOf(c) <= H);
+  const recentPts = inWindow.filter((c) => ageOf(c) <= R).reduce((a, c) => a + c.points, 0);
+  const priorPts = inWindow.filter((c) => ageOf(c) > R).reduce((a, c) => a + c.points, 0);
+  const priorRate = H > R ? (priorPts * R) / (H - R) : 0;
+  let trend = "steady";
+  if (recentPts >= esc.min_points && recentPts >= esc.ratio * priorRate) trend = vertical.trend_words.up;
+  else if (priorRate >= esc.min_points && recentPts <= priorRate / esc.ratio) trend = vertical.trend_words.down;
+  else if (!inWindow.length) trend = "quiet";
+  const label = labelFor(cur.score, vertical.labels);
+  // Windows of recent_days back from today; the last one runs to the horizon (365 days: 0-90, 90-180, 180-270, 270-365).
+  const timeline = [];
+  const nWin = Math.max(1, Math.round(H / R));
+  for (let i = 0; i < nWin; i++) {
+    const lo = i * R;
+    const hi = i === nWin - 1 ? H : (i + 1) * R;
+    const inQ = inWindow.filter((c) => (i === 0 ? ageOf(c) >= lo : ageOf(c) > lo) && ageOf(c) <= hi);
+    timeline.push({ window: `${lo}-${hi} days ago`, events: inQ.length, points: Math.round(inQ.reduce((a, c) => a + c.points, 0) * 10) / 10 });
+  }
+  const byType = {};
+  for (const c of inWindow) byType[c.event_type] = (byType[c.event_type] || 0) + 1;
+  const flags = DISTRESS_FLAGS.filter(([, test]) => inWindow.some(test)).map(([f]) => f);
+  if (trend === vertical.trend_words.up) flags.unshift("escalating");
+  const drivers = inWindow
+    .map((c) => ({ ...c, weight_now: Math.round(c.points * Math.pow(0.5, ageOf(c) / vertical.half_life_days) * 10) / 10 }))
+    .sort((a, b) => b.weight_now - a.weight_now || String(b.event_time).localeCompare(String(a.event_time)))
+    .slice(0, 10);
+  const subject = `${vertical.title} for ${entity.name || entity.entity_id}`;
+  const parts = Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${(vertical.type_labels || {})[t] || t}${n === 1 ? "" : "s"}`);
+  const summary = `${subject}: ${cur.score}/100, ${label}, ${trend}. ` +
+    (inWindow.length
+      ? `In the last ${H} days: ${parts.join(", ")}. The last ${R} days carry ${Math.round(recentPts)} points against ${Math.round(priorRate)} for an average ${R} days before them.`
+      : `No counted event in the last ${H} days.`);
+  return {
+    vertical: vertical.id,
+    title: vertical.title,
+    question: vertical.question,
+    entity,
+    horizon,
+    status: "ok",
+    score: cur.score,
+    label,
+    previous_score: prev.score,
+    change: cur.score - prev.score,
+    trend,
+    trend_basis: "event_escalation",
+    summary,
+    scale: { high: `60+ = ${vertical.labels.high}`, mid: `41-59 = ${vertical.labels.mid}`, low: `40 or less = ${vertical.labels.low}`, note: vertical.note },
+    escalation: { recent_days: R, recent_points: Math.round(recentPts * 10) / 10, prior_rate_points: Math.round(priorRate * 10) / 10, ratio: esc.ratio, min_points: esc.min_points },
+    counts: byType,
+    timeline,
+    drivers: drivers.map(({ source_id, event_type, event_time, title, severity, source_url, points, weight_now }) => ({ source_id, event_type, event_time, title, severity, points, weight_now, citation_url: source_url })),
+    risk_flags: flags,
+    confidence: { score: 80, label: "high", note: vertical.confidence_note || null },
+    citations: drivers.map((e) => ({ label: e.title, url: e.source_url, as_of: e.event_time, source: e.source_id })),
+    method: { version: VERSION, docs: "https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md" },
+  };
+}
+
+module.exports = { VERSION, scoreMember, combine, filingRisk, distress, countryTable, peerTable, labelFor, trendWord, fromPercentile, fedConsensus };
