@@ -6,7 +6,7 @@ owner sends each from their own account and records the reply here and in the pl
 | Source | Used by | Status |
 |---|---|---|
 | Polymarket Gamma API | prediction-market-intel (whole service); pmic-macro-signals fed-consensus brief | Sent 2026-12-13 to hello@polymarket.com; awaiting reply |
-| IMF World Economic Outlook (SDMX) | pmic-macro-signals imf-outlook brief (32 series) | Not sent; owner to decide next |
+| IMF World Economic Outlook (SDMX) | pmic-macro-signals imf-outlook brief (32 series) | Drafted 2026-12-13; owner sends to copyright@imf.org |
 
 ## Polymarket
 
@@ -51,3 +51,38 @@ https://github.com/organiccryptoyyc/pocket-agentic-services
 
 **After a reply:** record it in the table above and in the Source registry row. If Polymarket says no, take down
 prediction-market-intel and remove the fed-consensus brief from Macro (a bundle change and a card re-registration).
+
+## IMF
+
+**Why:** the IMF's Copyright and Usage terms (imf.org/en/About/copyright-and-terms) allow free use of IMF data for
+non-commercial purposes; commercial reuse or redistribution, including in a paid product, needs written permission.
+The hub reads four World Economic Outlook indicators for 8 countries through api.imf.org.
+
+**To:** copyright@imf.org
+
+**Subject:** Permission request: IMF World Economic Outlook indicators in a paid data API (Pocket Network)
+
+Hello,
+
+I run a small data service on Pocket Network, a decentralized API network where software agents pay per call. One of
+our services, PMIC Macro and Markets Signals, scores public economic data and returns short, cited briefs.
+
+I would like permission to use IMF World Economic Outlook data commercially in that service. Specifically:
+
+- Data: four WEO indicators (real GDP growth NGDP_RPCH, inflation PCPIPCH, unemployment LUR, and general government
+  gross debt GGXWDG_NGDP), annual values and projections, for the United States, China, Japan, Germany, the United
+  Kingdom, India, Brazil and Canada, read from api.imf.org about once a week.
+- Use: one brief, "imf-outlook", which returns an 8-country table of those values with a 0-100 score comparing each
+  country with its own history. Every answer names the IMF WEO as the source and links to it.
+- What we do not do: we do not resell or redistribute the WEO dataset or bulk downloads. Each answer is a short,
+  derived summary of a few values.
+- Price and scale: callers pay about US$0.005 per call. Usage today is small (a few hundred calls a week across all
+  our services).
+
+Could you tell me whether this use is permitted, and if so on what terms (attribution wording, a licence, or a fee)?
+If it is not, I will remove the IMF data from the service.
+
+Thank you,
+
+organic (organiccryptoyyc)
+https://github.com/organiccryptoyyc/pocket-agentic-services
