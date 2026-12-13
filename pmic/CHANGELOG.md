@@ -14,7 +14,7 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
-## IMF data replaced by World Bank data (2026-12-13, branch pmic/imf-to-worldbank, not merged)
+## IMF data replaced by World Bank data (2026-12-13, merged to main as eea7819)
 
 The IMF's terms need written permission for commercial reuse. The owner emailed copyright@imf.org on
 2026-12-13; the auto-reply sends reuse requests to the Copyright Clearance Center, which is a paid
@@ -45,6 +45,14 @@ licence. Per the standing rule (skip paid sources), IMF data comes out and World
 - **Card:** the Macro card changes (IMF is no longer named), 3,879 bytes; it needs re-registering.
 - **After merge:** deploy the hub and Macro 0.15.0; owner updates the Pi (pull, rebuild) and runs
   forced passes for `pinksheet` and `worldbank`; owner re-registers the Macro card.
+- **Done 2026-12-13:** hub and Macro 0.15.0 deployed on hetzner-mainnet, both healthy. Pi updated;
+  forced passes: `pinksheet` 8 series, 0 failed; `worldbank` 146 series, 128 values inserted, 0 failed.
+  Macro card re-registered: tx F6D1C350FA8751EDDDAF08C341E96E49F9EFC8759D73436CBE3E3B83F54017B3,
+  block 1,049,799; card_diff identical (3,879 bytes). MainNet relays: `imf-outlook` returns 400
+  `retired_vertical` pointing to `global-compare`; `global-compare` scores 8 countries on 8
+  indicators, debt for UK 130.7, US 115.8, Brazil 81.9, Canada 64.1 (% of GDP, 2024);
+  `commodities` 50 "normal", 9 of 9 inputs, confidence 94, Pink Sheet metals in place of the FRED
+  IMF series.
 
 ## Fixes after the batches: supplier time budget, alerts triage, sources retried (2026-12-13, merged to main as 9e0bb6e)
 
