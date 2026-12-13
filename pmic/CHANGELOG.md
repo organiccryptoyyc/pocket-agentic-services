@@ -37,9 +37,8 @@
   One-off alerts (outlier, impossible_value, gap, cross_source_mismatch) now close after 30 days without recurring;
   api_failure and stale still close only when the source recovers. Left open on purpose: SEC tags a company stopped
   reporting (Apple interest expense since 2023, Amazon and Pfizer buybacks), CWFIS 502s (Canada's fire server, 2 days),
-  EIA's 2025 holiday gaps, and EIA's own bad forecast value (152,410%, rightly rejected). OECD leading indicators
-  fail with HTTP 500 from the Pi every run (62 days) but answer from the PC through the same code: needs the Pi's
-  logged error body. Tests 296/296 (collector.test.js +3).
+  EIA's 2025 holiday gaps, and EIA's own bad forecast value (152,410%, rightly rejected). OECD leading indicators: the Pi's log shows OECD's own "HTTP 500: Internal server error", not a fault in our
+  request; the 13:52Z pass on 2026-12-13 succeeded and closed the 8 alerts. Left as is (hourly retry after a failure). Tests 296/296 (collector.test.js +3).
 
 ## Pricing tests and buyer interviews (Batch C.4, built 2026-12-13)
 
