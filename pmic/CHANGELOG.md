@@ -14,9 +14,9 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
-## Dossier products: supplier 0.8.0, company 0.20.0, public-sector 0.18.0 (Batch C.2, built 2026-12-13)
+## Dossier products: supplier 0.8.0, company 0.20.0, public-sector 0.18.0 (Batch C.2, built 2026-12-13, done 2026-12-13)
 
-Branch `pmic/dossiers`. Plan R20: sell three layers (single APIs, dossiers, monitoring); this adds the dossier layer.
+Branch `pmic/dossiers`, merged to main as 5f178a7. Plan R20: sell three layers (single APIs, dossiers, monitoring); this adds the dossier layer.
 
 - **Four dossiers on packs already registered**, so no new service registrations or stakes: `supplier` and
   `counterparty` on pmic-supplier-signals, `distress` on pmic-company-signals, `insurance` (a US state or Canadian
@@ -40,6 +40,16 @@ Branch `pmic/dossiers`. Plan R20: sell three layers (single APIs, dossiers, moni
   supplier pack's kinds). 292 pass.
 - **Known limit:** a section built on a slow upstream inherits it: supplier `/score` and `/compliance` for Lockheed
   Martin timed out at the 30 s relay deadline on 2026-12-13 (see C.1).
+- **Deployed and re-registered on MainNet (2026-12-13):** all three packs deployed to hetzner-mainnet, healthy.
+  Cards re-registered by the owner: pmic-supplier-signals tx
+  6B4B41D8472D4435038653F02118B359C1B7ABAE8AC7518D671792AC0002020F (block 1,048,996), pmic-company-signals tx
+  1F34C65FAF5B135194410AA5DE311F5A4E8B0322B53235E32751A705A10E70DC (block 1,048,997), pmic-public-sector-signals tx
+  93AD8457B49FACDE5CD25756EFDB834E4306863E62344FF143E0E0421F89EAED (block 1,048,999). card_diff: each on-chain card
+  has the same content as its file (1 byte longer, the file's trailing newline).
+- **MainNet relays (2026-12-13):** supplier dossier plan for caci: 8 calls, all 7 sections available, LEI found.
+  Distress plan for pfe: 7 calls; its balance_sheet section returned balance-sheet 73/100 strong and
+  interest-coverage 61/100 comfortable, calls_used 2, calls_remaining 5. Insurance plan for us-fl: 6 calls, all 5
+  sections available.
 
 ## Agent discovery and integration docs (Batch C.1, built 2026-12-13)
 
