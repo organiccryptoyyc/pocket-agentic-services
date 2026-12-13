@@ -14,6 +14,33 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Dossier products: supplier 0.8.0, company 0.20.0, public-sector 0.18.0 (Batch C.2, built 2026-12-13)
+
+Branch `pmic/dossiers`. Plan R20: sell three layers (single APIs, dossiers, monitoring); this adds the dossier layer.
+
+- **Four dossiers on packs already registered**, so no new service registrations or stakes: `supplier` and
+  `counterparty` on pmic-supplier-signals, `distress` on pmic-company-signals, `insurance` (a US state or Canadian
+  province) on pmic-public-sector-signals. Same disclosed multi-call model as Capital Integrity Dossier: `POST
+  /v1/dossier/plan` says calls_required up front, `POST /v1/dossier/section` returns one section in any order with
+  calls_used and calls_remaining, `POST /v1/dossier/kinds` lists them. No dollar amounts in answers.
+- **Engine:** `packs/lib/dossier.js`; kinds and sections in each bundle's `dossiers`. A section is one of the pack's
+  own answers (a supplier route, a set of briefs, or the region's dated events), read when called. The dossier_id
+  carries the kind, the resolved subject and the sections left out, with a checksum, so it survives a restart for
+  its 24 hours; only the calls_used count is in memory.
+- **Subjects:** a supplier with no LEI from the registry gets one from GLEIF's exact legal name, so its supply chain
+  section applies. A counterparty that is not a US federal recipient has its federal, compliance and financial-risk
+  sections left out of calls_required.
+- **Live check from the PC (2026-12-13, real USAspending and GLEIF, no hub):** a CACI supplier dossier by UEI
+  planned in 0.8 s with all 7 sections, LEI SYRPI2D1O9WRTS2WX210 found through GLEIF; identity and federal_business
+  sections answered in 0.2 s and 1.9 s. A Pfizer counterparty by LEI found its UEI (6 calls). Zijin Mining by LEI
+  has no federal record, so 3 calls.
+- **Cards changed (re-register after deploy):** the three cards name the dossier routes. The supplier card's route
+  list is written more compactly to stay under 4,096 bytes (4,084).
+- **Tests:** `test/dossier.test.js` (engine) and three pack tests (distress and insurance against the stub hub, the
+  supplier pack's kinds). 292 pass.
+- **Known limit:** a section built on a slow upstream inherits it: supplier `/score` and `/compliance` for Lockheed
+  Martin timed out at the 30 s relay deadline on 2026-12-13 (see C.1).
+
 ## Agent discovery and integration docs (Batch C.1, built 2026-12-13)
 
 Branch `docs/agent-discovery`. Repo-wide docs, not a pack release: no deploy or card change.

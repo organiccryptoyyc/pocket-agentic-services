@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Public Sector Signals",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "description": "Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS), nonprofit finances (IRS Form 990), and UK, EU and Australian procurement and business health (Contracts Finder, TED, AusTender, Insolvency Service, Companies House, Eurostat, ASIC). Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input."
   },
   "servers": [
@@ -1156,6 +1156,164 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dossier/kinds": {
+      "post": {
+        "summary": "The dossiers this service sells, their sections and an example plan body.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dossier/plan": {
+      "post": {
+        "summary": "Start a dossier: resolves the subject, lists the sections it can support (with the reason for any it cannot), and says calls_required before you commit: the plan call plus one call per available section, each billed at the price of the marketplace you call through. Returns a dossier_id valid for 24 hours. Kinds: insurance (Insurance dossier: hazard_exposure, loss_events, national_hazards, public_health, cyber; up to 6 calls).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "insurance"
+                    ]
+                  },
+                  "region": {
+                    "type": "string",
+                    "description": "For kind insurance: a US state or territory or Canadian province: us-<postal code> (us-fl) or ca-<code> (ca-bc)."
+                  },
+                  "horizon": {
+                    "type": "string",
+                    "enum": [
+                      "7d",
+                      "30d",
+                      "90d",
+                      "365d"
+                    ],
+                    "description": "For dossiers with brief sections; default the pack's."
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input: JSON object with error {code, message}, plus hints where known: field, valid values, a sample of real ids, and a working example body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dossier/section": {
+      "post": {
+        "summary": "One section of a planned dossier, in any order: the same answer as the route or briefs it is built from, read now (each carries as_of), with calls_used and calls_remaining. An unavailable section answers 200 with available false and the reason.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dossier_id": {
+                    "type": "string",
+                    "description": "From POST /v1/dossier/plan."
+                  },
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "hazard_exposure",
+                      "loss_events",
+                      "national_hazards",
+                      "public_health",
+                      "cyber"
+                    ]
+                  }
+                },
+                "required": [
+                  "dossier_id",
+                  "section"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Object"
                 }
               }
             }

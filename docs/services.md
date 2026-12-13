@@ -341,7 +341,7 @@ POST https://agent.pocket.network/v1/pmic-macro-signals/v1/brief
 
 Scored company briefs from SEC EDGAR for 26 large US companies (Apple, Microsoft, Nvidia, Amazon, Walmart, JPMorgan, Bank of America, Exxon, Pfizer, Lilly, J&J, UnitedHealth, Netflix, Disney, and the federal contractors Lockheed Martin, RTX, General Dynamics, Boeing, Northrop Grumman, Huntington Ingalls, McKesson, Cencora, Humana, Booz Allen Hamilton, SAIC and CACI): fundamentals, filing risk (8-K items, 13D, Form 4), insider activity, balance sheet strength, a peer ranking, earnings quality, shareholder returns (buybacks and dividends), interest coverage, the investment cycle (capex), settlement fails (SEC fails-to-deliver), institutional ownership (13F), workforce stress (California and Texas WARN layoff notices, DOL wage-and-hour cases, OSHA inspections) and a distress early warning that weighs dated events: bankruptcy, delisting and restatement 8-Ks, Justice Department and FTC actions, FDA warning letters and recalls, CPSC recalls, layoffs and labor enforcement. Every input carries its SEC citation. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.
 
-version 0.19.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
+version 0.20.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
 
 | Route | What it does |
 |---|---|
@@ -362,6 +362,9 @@ version 0.19.0 · $0.005 per call on the portal (2026-12-13) · portal category 
 | `POST /v1/watch/feed` | The watch's events in order (watch.created, target.baseline, watch.ready, target.changed, target.events, watch.expiring), for callers without a webhook. The newest 200 are kept. |
 | `POST /v1/watch/renew` | Keep the watch for another 30 days from now; optionally set, change or (null) remove webhook_url. |
 | `POST /v1/watch/delete` | Delete the watch and its feed. |
+| `POST /v1/dossier/kinds` | The dossiers this service sells, their sections and an example plan body. |
+| `POST /v1/dossier/plan` | Start a dossier: resolves the subject, lists the sections it can support (with the reason for any it cannot), and says calls_required before you commit: the plan call plus one call per available section, each billed at the price of the marketplace you call through. Returns a dossier_id valid for 24 hours. Kinds: distress (Distress dossier: distress_events, filing_risk, balance_sheet, earnings, market_signals, workforce; up to 7 calls). |
+| `POST /v1/dossier/section` | One section of a planned dossier, in any order: the same answer as the route or briefs it is built from, read now (each carries as_of), with calls_used and calls_remaining. An unavailable section answers 200 with available false and the reason. |
 
 Briefs (`POST /v1/brief {"vertical": "…"}`; `POST /v1/verticals {}` lists them with their inputs):
 
@@ -450,7 +453,7 @@ POST https://agent.pocket.network/v1/pmic-pharma-signals/v1/evidence-packet
 
 Scored US public sector briefs from official government data: product safety recalls (CPSC, NHTSA, FDA food), political money (FEC, Senate lobbying), federal spending (USAspending, Treasury), natural hazards (FEMA, USGS, NWS), cyber threat (CISA KEV, NVD), respiratory illness (CDC), wildfire activity (NIFC), climate anomaly (NOAA), air travel demand (TSA), federal rulemaking (Federal Register), legislation (Congress.gov), environmental enforcement (EPA ECHO), Medicare enrollment (CMS), nonprofit finances (IRS Form 990), and UK, EU and Australian procurement and business health (Contracts Finder, TED, AusTender, Insolvency Service, Companies House, Eurostat, ASIC). Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.
 
-version 0.17.0 · $0.005 per call on the portal (2026-12-13) · portal category government · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
+version 0.18.0 · $0.005 per call on the portal (2026-12-13) · portal category government · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
 
 | Route | What it does |
 |---|---|
@@ -470,6 +473,9 @@ version 0.17.0 · $0.005 per call on the portal (2026-12-13) · portal category 
 | `POST /v1/watch/feed` | The watch's events in order (watch.created, target.baseline, watch.ready, target.changed, target.events, watch.expiring), for callers without a webhook. The newest 200 are kept. |
 | `POST /v1/watch/renew` | Keep the watch for another 30 days from now; optionally set, change or (null) remove webhook_url. |
 | `POST /v1/watch/delete` | Delete the watch and its feed. |
+| `POST /v1/dossier/kinds` | The dossiers this service sells, their sections and an example plan body. |
+| `POST /v1/dossier/plan` | Start a dossier: resolves the subject, lists the sections it can support (with the reason for any it cannot), and says calls_required before you commit: the plan call plus one call per available section, each billed at the price of the marketplace you call through. Returns a dossier_id valid for 24 hours. Kinds: insurance (Insurance dossier: hazard_exposure, loss_events, national_hazards, public_health, cyber; up to 6 calls). |
+| `POST /v1/dossier/section` | One section of a planned dossier, in any order: the same answer as the route or briefs it is built from, read now (each carries as_of), with calls_used and calls_remaining. An unavailable section answers 200 with available false and the reason. |
 
 Briefs (`POST /v1/brief {"vertical": "…"}`; `POST /v1/verticals {}` lists them with their inputs):
 
@@ -553,7 +559,7 @@ POST https://agent.pocket.network/v1/pmic-energy-signals/v1/brief
 
 Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Supply chain (any company with an LEI): GLEIF parents and subsidiaries screened against those lists and the UFLPA forced-labor list, where subsidiaries are registered, and a rule-based level. Briefs: US import dependence and trade restrictions. Sources: USAspending.gov, GLEIF, trade.gov, DHS, Census, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them. Results vary as public records update (1-hour cache). Not a credit, legal or investment opinion. Pay per request in USDC; no account, no API key.
 
-version 0.7.0 · not on the portal yet: call it through a Pocket gateway · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
+version 0.8.0 · not on the portal yet: call it through a Pocket gateway · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
 
 | Route | What it does |
 |---|---|
@@ -571,6 +577,9 @@ version 0.7.0 · not on the portal yet: call it through a Pocket gateway · [doc
 | `POST /v1/supplier/monitor/feed` | The watch's events in order (watch.created, supplier.baseline, watch.ready, supplier.changed, supplier.not_found, watch.expiring), for callers without a webhook. The newest 200 are kept. |
 | `POST /v1/supplier/monitor/renew` | Keep the watch for another 30 days from now; optionally set, change or (null) remove webhook_url. |
 | `POST /v1/supplier/monitor/delete` | Delete the watch and its feed. |
+| `POST /v1/dossier/kinds` | The dossiers this service sells, their sections and an example plan body. |
+| `POST /v1/dossier/plan` | Start a dossier: resolves the subject, lists the sections it can support (with the reason for any it cannot), and says calls_required before you commit: the plan call plus one call per available section, each billed at the price of the marketplace you call through. Returns a dossier_id valid for 24 hours. Kinds: supplier (Supplier dossier: identity, federal_business, relationships, compliance, financial_risk, supply_chain, score; up to 8 calls); counterparty (Counterparty dossier: ownership_screening, federal_footprint, compliance, financial_risk, trade_context; up to 6 calls). |
+| `POST /v1/dossier/section` | One section of a planned dossier, in any order: the same answer as the route or briefs it is built from, read now (each carries as_of), with calls_used and calls_remaining. An unavailable section answers 200 with available false and the reason. |
 | `POST /v1/verticals` | List the verticals this service sells. |
 | `POST /v1/brief` | One scored brief. |
 | `POST /v1/overview` | Every brief at once, compact. |
