@@ -5,7 +5,7 @@ owner sends each from their own account and records the reply here and in the pl
 
 | Source | Used by | Status |
 |---|---|---|
-| Polymarket Gamma API | prediction-market-intel (whole service); pmic-macro-signals fed-consensus brief | Not sent |
+| Polymarket Gamma API | prediction-market-intel (whole service); pmic-macro-signals fed-consensus brief | Sent 2026-12-13 to hello@polymarket.com; awaiting reply |
 | IMF World Economic Outlook (SDMX) | pmic-macro-signals imf-outlook brief (32 series) | Not sent; owner to decide next |
 
 ## Polymarket
