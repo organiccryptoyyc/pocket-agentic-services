@@ -1,5 +1,10 @@
 # PMIC packs: listing request for portal@pokt.foundation
 
+> **Superseded (2026-12-13, C.1):** the current request is
+> [`docs/catalog/pnf/LISTING_REQUEST.md`](../../../docs/catalog/pnf/LISTING_REQUEST.md). It covers all 7 PMIC
+> packs and 4 more services. The health-check PR in section 2 below was never opened: PNF's
+> `pocket-health-checks.yaml` had only treasury-capital-score and prediction-market-intel on 2026-12-13.
+
 Send from the owner's own account. Attach the `sage-service.yaml` and `portal-descriptor.json` of
 each of the three services (in `ops/<service_id>/`, also in `pnf-listing-pmic.zip`). Then open the
 health-check PR (section 2).

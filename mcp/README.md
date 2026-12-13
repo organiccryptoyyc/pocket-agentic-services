@@ -13,11 +13,16 @@ There is no account, no API key and no subscription.
 | `protocol_due_diligence` | TCS-6 treasury score plus how much of it is usable now. | 2 |
 | `treasury_watch` | Same two reads; pass the previous result to get what changed. | 2 |
 | `market_risk_brief` | Crypto overview, macro regime and the week's biggest event-market shifts. | 3 |
-| `issuer_diligence` | A large US company's briefs and its dated, cited regulatory events. | 2 |
+| `issuer_diligence` | One of 26 large US companies: its briefs and its dated, cited regulatory events. | 2 |
+| `market_brief` | One scored, cited brief from any of the PMIC packs the portal lists (crypto, macro, company, pharma, public sector); `vertical: "list"` returns every brief the pack sells. | 1 |
 | `verify_action_signature` | Check a signed action-preflight answer offline against the published keys. | free |
 
-The portal prices every call at $0.005 (2026-11-30). The 402 quote it returns is the authoritative price, and each
-tool's description states its total. An agent should tell the user the price and get a go-ahead before calling.
+Prices per call on the portal (its catalogue, 2026-12-13): agent-trust and capital-integrity-dossier $0.025, every
+other service these tools call $0.005. So `action_preflight` and `counterparty_preflight` cost $0.025,
+`protocol_due_diligence` and `treasury_watch` $0.030, `market_risk_brief` $0.015, `issuer_diligence` $0.010 and
+`market_brief` and `list_treasuries` $0.005. Each tool's description states its total. The 402 quote the portal
+returns is the authoritative price. An agent should tell the user the price and get a go-ahead before calling. Every
+service and route, including the ones these tools do not wrap: [service catalogue](../docs/services.md).
 
 ## Install
 
@@ -51,7 +56,7 @@ Then point your MCP client at the cloned folder (use your own path):
 |---|---|
 | `POCKET_PRIVATE_KEY` | Your own Base wallet key. It is used only inside this process to sign each payment authorization, and is never logged, returned or sent anywhere. Leave it unset for **quote-only** mode: every paid tool returns the price and signs nothing. Use a wallet that holds only what you are willing to spend. |
 | `POCKET_MAX_TOTAL_USD` | Required to pay: the most this server may spend before it is restarted. |
-| `POCKET_MAX_PER_CALL_USD` | Default `0.01`. A quote above it is refused before anything is signed. |
+| `POCKET_MAX_PER_CALL_USD` | Default `0.03`, above the highest price these tools pay ($0.025). A quote above it is refused before anything is signed. |
 | `POCKET_QUOTE_ONLY` | `1` forces quote-only mode even with a key. |
 | `POCKET_PORTAL_URL` | Default `https://agent.pocket.network`. |
 

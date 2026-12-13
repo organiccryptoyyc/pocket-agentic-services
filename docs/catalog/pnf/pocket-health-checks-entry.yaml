@@ -1,0 +1,351 @@
+- service_id: agent-trust
+  # Agent Trust and Compliance: an agentic REST service (not a blockchain), so no sync_check or sync_allowance.
+  # Identity, readiness and one functional check, matching the service card's serving.healthcheck. domain-trust
+  # does a live RDAP and DNS lookup on a cache miss, so that check gets a longer timeout.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"service":"agent-trust"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: domain-trust
+      type: rest
+      method: POST
+      path: /v1/domain-trust
+      body: '{"domain":"example.com"}'
+      expected_status_code: 200
+      expected_response_contains: '"trust_score":'
+      timeout: 10s
+      reputation_signal: major_error
+- service_id: brand-protection
+  # Brand Protection Monitor: an agentic REST service (not a blockchain), so no sync_check or sync_allowance.
+  # Identity, readiness and one functional check (the watched-brand list, served from the store), matching the
+  # service card's serving.healthcheck.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"service":"brand-protection"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: watched
+      type: rest
+      method: GET
+      path: /v1/brand/watched
+      expected_status_code: 200
+      expected_response_contains: '"service":"brand-protection"'
+      timeout: 5s
+      reputation_signal: major_error
+- service_id: capital-integrity-dossier
+  # Capital Integrity Dossier: an agentic REST service (not a blockchain), so no sync_check or sync_allowance.
+  # Identity, readiness and one functional check, matching the service card's serving.healthcheck.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"service":"capital-integrity-dossier"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: entities
+      type: rest
+      method: POST
+      path: /v1/dossier/entities
+      body: '{}'
+      expected_status_code: 200
+      expected_response_contains: '"schema_version":"capital-integrity-dossier/1.0"'
+      timeout: 5s
+      reputation_signal: major_error
+- service_id: pokt-network-intel
+  # POKT Network Intelligence: an agentic REST service (not a blockchain), so no sync_check or sync_allowance.
+  # Identity (service and network), readiness and one functional check, matching the service card's
+  # serving.healthcheck.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"service":"pokt-network-intel"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: network
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"network":"main"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: tokenomics
+      type: rest
+      method: POST
+      path: /v1/tokenomics
+      body: '{}'
+      expected_status_code: 200
+      expected_response_contains: '"mint_ratio":'
+      timeout: 5s
+      reputation_signal: major_error
+- service_id: pmic-company-signals
+  # PMIC Company Fundamentals and Filing Risk: an agentic REST service (not a blockchain), so no sync_check or
+  # sync_allowance. Identity, readiness and one functional check, matching the service card.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"pmic-company-signals"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: verticals
+      type: rest
+      method: POST
+      path: /v1/verticals
+      body: '{}'
+      expected_status_code: 200
+      expected_response_contains: '"service":"pmic-company-signals"'
+      timeout: 5s
+      reputation_signal: major_error
+- service_id: pmic-crypto-signals
+  # PMIC Crypto Signals: an agentic REST service (not a blockchain), so no sync_check or
+  # sync_allowance. Identity, readiness and one functional check, matching the service card.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"pmic-crypto-signals"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: verticals
+      type: rest
+      method: POST
+      path: /v1/verticals
+      body: '{}'
+      expected_status_code: 200
+      expected_response_contains: '"service":"pmic-crypto-signals"'
+      timeout: 5s
+      reputation_signal: major_error
+- service_id: pmic-energy-signals
+  # PMIC Energy and Infrastructure Risk: an agentic REST service (not a blockchain), so no sync_check or
+  # sync_allowance. Identity, readiness and one functional check, matching the service card.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"pmic-energy-signals"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: verticals
+      type: rest
+      method: POST
+      path: /v1/verticals
+      body: '{}'
+      expected_status_code: 200
+      expected_response_contains: '"service":"pmic-energy-signals"'
+      timeout: 5s
+      reputation_signal: major_error
+- service_id: pmic-macro-signals
+  # PMIC Macro and Markets Signals: an agentic REST service (not a blockchain), so no sync_check or
+  # sync_allowance. Identity, readiness and one functional check, matching the service card.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"pmic-macro-signals"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: verticals
+      type: rest
+      method: POST
+      path: /v1/verticals
+      body: '{}'
+      expected_status_code: 200
+      expected_response_contains: '"service":"pmic-macro-signals"'
+      timeout: 5s
+      reputation_signal: major_error
+- service_id: pmic-pharma-signals
+  # PMIC Pharma Safety and Approval Signals: an agentic REST service (not a blockchain), so no sync_check or
+  # sync_allowance. Identity, readiness and one functional check, matching the service card.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"pmic-pharma-signals"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: verticals
+      type: rest
+      method: POST
+      path: /v1/verticals
+      body: '{}'
+      expected_status_code: 200
+      expected_response_contains: '"service":"pmic-pharma-signals"'
+      timeout: 5s
+      reputation_signal: major_error
+- service_id: pmic-public-sector-signals
+  # PMIC Public Sector Signals: an agentic REST service (not a blockchain), so no sync_check or
+  # sync_allowance. Identity, readiness and one functional check, matching the service card.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"pmic-public-sector-signals"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: verticals
+      type: rest
+      method: POST
+      path: /v1/verticals
+      body: '{}'
+      expected_status_code: 200
+      expected_response_contains: '"service":"pmic-public-sector-signals"'
+      timeout: 5s
+      reputation_signal: major_error
+- service_id: pmic-supplier-signals
+  # PMIC Supplier Intelligence: an agentic REST service (not a blockchain), so no sync_check or
+  # sync_allowance. Identity, readiness and one functional check, matching the service card.
+  check_interval: 30s
+  enabled: true
+  checks:
+    - name: version
+      type: rest
+      method: GET
+      path: /v1/version
+      expected_status_code: 200
+      expected_response_contains: '"pmic-supplier-signals"'
+      timeout: 5s
+      reputation_signal: critical_error
+    - name: health
+      type: rest
+      method: GET
+      path: /v1/health
+      expected_status_code: 200
+      expected_response_contains: '"status":"ok"'
+      timeout: 5s
+      reputation_signal: major_error
+    - name: supplier-profile
+      type: rest
+      method: POST
+      path: /v1/supplier/profile
+      body: '{"supplier":"ZFN2JJXBLZT3"}'
+      expected_status_code: 200
+      expected_response_contains: '"ZFN2JJXBLZT3"'
+      timeout: 30s
+      reputation_signal: major_error

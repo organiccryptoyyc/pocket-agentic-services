@@ -1,0 +1,390 @@
+{
+  "source": "https://agent.pocket.network/services.json",
+  "fetched_at": "2026-12-13T00:10:23.420Z",
+  "registryVersion": "34071ff6e962916e",
+  "note": "Only our services and only the fields docs/tools/build-catalog.mjs uses. Re-read with --refresh.",
+  "services": {
+    "agent-trust": {
+      "displayName": "Agent Trust and Compliance",
+      "category": "security",
+      "priceUsd": 0.025,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/signing-key",
+        "GET /v1/version",
+        "POST /v1/action-preflight",
+        "POST /v1/brand-verify",
+        "POST /v1/domain-trust",
+        "POST /v1/ownership",
+        "POST /v1/preflight",
+        "POST /v1/reputation",
+        "POST /v1/sanctions-check",
+        "POST /v1/seller-trust"
+      ],
+      "verticals": null,
+      "example": {
+        "method": "POST",
+        "path": "/v1/preflight",
+        "request": {
+          "domain": "ravolut.com"
+        }
+      },
+      "page": "https://agent.pocket.network/services/agent-trust"
+    },
+    "brand-protection": {
+      "displayName": "Brand Protection Monitor",
+      "category": "security",
+      "priceUsd": 0.005,
+      "serving": true,
+      "methods": [
+        "GET /v1/brand/watched",
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/brand/evidence",
+        "POST /v1/brand/lookalikes",
+        "POST /v1/brand/scan"
+      ],
+      "verticals": null,
+      "example": {
+        "method": "POST",
+        "path": "/v1/brand/scan",
+        "request": {
+          "official_domains": [
+            "uniswap.org"
+          ],
+          "brand": "Uniswap",
+          "limit": 5
+        }
+      },
+      "page": "https://agent.pocket.network/services/brand-protection"
+    },
+    "capital-integrity-dossier": {
+      "displayName": "Capital Integrity Dossier",
+      "category": "finance",
+      "priceUsd": 0.025,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/dossier/availability",
+        "POST /v1/dossier/entities",
+        "POST /v1/dossier/plan",
+        "POST /v1/dossier/section"
+      ],
+      "verticals": null,
+      "example": {
+        "method": "POST",
+        "path": "/v1/dossier/plan",
+        "request": {
+          "entity_id": "aave"
+        }
+      },
+      "page": "https://agent.pocket.network/services/capital-integrity-dossier"
+    },
+    "treasury-capital-score": {
+      "displayName": "Crypto Treasury Capital Score",
+      "category": "finance",
+      "priceUsd": 0.005,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/tcs6/entities",
+        "POST /v1/tcs6/score"
+      ],
+      "verticals": null,
+      "example": {
+        "method": "POST",
+        "path": "/v1/tcs6/score",
+        "request": {
+          "entity_id": "aave"
+        }
+      },
+      "page": "https://agent.pocket.network/services/treasury-capital-score"
+    },
+    "pmic-company-signals": {
+      "displayName": "PMIC Company Fundamentals and Filing Risk",
+      "category": "finance",
+      "priceUsd": 0.005,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/brief",
+        "POST /v1/catalog",
+        "POST /v1/changes",
+        "POST /v1/events",
+        "POST /v1/evidence-packet",
+        "POST /v1/explain",
+        "POST /v1/overview",
+        "POST /v1/signal",
+        "POST /v1/signals",
+        "POST /v1/verticals"
+      ],
+      "verticals": [
+        "balance-sheet",
+        "earnings-quality",
+        "filing-risk",
+        "fundamentals",
+        "insider-activity",
+        "institutional-ownership",
+        "interest-coverage",
+        "investment-cycle",
+        "peer-ranking",
+        "public-attention",
+        "settlement-fails",
+        "shareholder-returns"
+      ],
+      "example": {
+        "method": "POST",
+        "path": "/v1/evidence-packet",
+        "request": {
+          "entity_id": "pfe"
+        }
+      },
+      "page": "https://agent.pocket.network/services/pmic-company-signals"
+    },
+    "pmic-crypto-signals": {
+      "displayName": "PMIC Crypto Signals",
+      "category": "finance",
+      "priceUsd": 0.005,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/brief",
+        "POST /v1/catalog",
+        "POST /v1/explain",
+        "POST /v1/overview",
+        "POST /v1/signal",
+        "POST /v1/signals",
+        "POST /v1/token-risk",
+        "POST /v1/tools/address",
+        "POST /v1/tools/units",
+        "POST /v1/verticals"
+      ],
+      "verticals": [
+        "crypto-liquidity",
+        "crypto-prices",
+        "futures-positioning",
+        "network-fees",
+        "pokt-network-health",
+        "pokt-staking",
+        "stablecoin-supply"
+      ],
+      "example": {
+        "method": "POST",
+        "path": "/v1/token-risk",
+        "request": {
+          "tokens": [
+            {
+              "chain": "ethereum",
+              "address": "0x6B175474E89094C44Da98b954EedeAC495271d0F"
+            }
+          ]
+        }
+      },
+      "page": "https://agent.pocket.network/services/pmic-crypto-signals"
+    },
+    "pmic-macro-signals": {
+      "displayName": "PMIC Macro and Markets Signals",
+      "category": "finance",
+      "priceUsd": 0.005,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/brief",
+        "POST /v1/catalog",
+        "POST /v1/explain",
+        "POST /v1/inflation/adjust",
+        "POST /v1/overview",
+        "POST /v1/signal",
+        "POST /v1/signals",
+        "POST /v1/verticals"
+      ],
+      "verticals": [
+        "bank-health",
+        "business-formation",
+        "commodities",
+        "consumer",
+        "country-risk",
+        "credit-stress",
+        "economic-calendar",
+        "education",
+        "energy-supply",
+        "fed-consensus",
+        "food-inflation",
+        "global-compare",
+        "global-rates-fx",
+        "health-systems",
+        "housing",
+        "imf-outlook",
+        "inflation",
+        "labor",
+        "leading-indicators",
+        "macro-regime",
+        "pokt-network-health",
+        "rates",
+        "state-labor",
+        "supply-chain-pressure",
+        "trade-flows",
+        "treasury-demand",
+        "yield-curve"
+      ],
+      "example": {
+        "method": "POST",
+        "path": "/v1/brief",
+        "request": {
+          "vertical": "inflation"
+        }
+      },
+      "page": "https://agent.pocket.network/services/pmic-macro-signals"
+    },
+    "pmic-pharma-signals": {
+      "displayName": "PMIC Pharma Safety and Approval Signals",
+      "category": "health",
+      "priceUsd": 0.005,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/brief",
+        "POST /v1/catalog",
+        "POST /v1/events",
+        "POST /v1/evidence-packet",
+        "POST /v1/explain",
+        "POST /v1/overview",
+        "POST /v1/signal",
+        "POST /v1/signals",
+        "POST /v1/verticals"
+      ],
+      "verticals": [
+        "clinical-pipeline",
+        "company-safety",
+        "device-safety",
+        "drug-market",
+        "drug-prices",
+        "drug-shortages",
+        "fda-enforcement"
+      ],
+      "example": {
+        "method": "POST",
+        "path": "/v1/evidence-packet",
+        "request": {
+          "entity_id": "us-drug-market",
+          "max_items": 5
+        }
+      },
+      "page": "https://agent.pocket.network/services/pmic-pharma-signals"
+    },
+    "pmic-public-sector-signals": {
+      "displayName": "PMIC Public Sector Signals",
+      "category": "government",
+      "priceUsd": 0.005,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/brief",
+        "POST /v1/catalog",
+        "POST /v1/changes",
+        "POST /v1/evidence-packet",
+        "POST /v1/explain",
+        "POST /v1/overview",
+        "POST /v1/signal",
+        "POST /v1/signals",
+        "POST /v1/verticals"
+      ],
+      "verticals": [
+        "climate-anomaly",
+        "cyber-threat",
+        "disease-activity",
+        "environmental-compliance",
+        "federal-spending",
+        "legislation",
+        "medicare-providers",
+        "natural-hazards",
+        "nonprofit-finance",
+        "political-money",
+        "product-recalls",
+        "public-procurement",
+        "rulemaking",
+        "travel-demand",
+        "wildfire-activity"
+      ],
+      "example": {
+        "method": "POST",
+        "path": "/v1/evidence-packet",
+        "request": {
+          "entity_id": "us-hazards",
+          "max_items": 5
+        }
+      },
+      "page": "https://agent.pocket.network/services/pmic-public-sector-signals"
+    },
+    "pocket-confidential": {
+      "displayName": "Pocket Confidential",
+      "category": "finance",
+      "priceUsd": 0.025,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/key",
+        "GET /v1/version",
+        "POST /v1/result",
+        "POST /v1/submit"
+      ],
+      "verticals": null,
+      "example": {
+        "method": "GET",
+        "path": "/v1/key"
+      },
+      "page": "https://agent.pocket.network/services/pocket-confidential"
+    },
+    "pokt-network-intel": {
+      "displayName": "POKT Network Intelligence",
+      "category": "blockchain",
+      "priceUsd": 0.005,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/pulse",
+        "POST /v1/tokenomics",
+        "POST /v1/validators"
+      ],
+      "verticals": null,
+      "example": {
+        "method": "POST",
+        "path": "/v1/tokenomics",
+        "request": {}
+      },
+      "page": "https://agent.pocket.network/services/pokt-network-intel"
+    },
+    "prediction-market-intel": {
+      "displayName": "Prediction Market Intelligence",
+      "category": "finance",
+      "priceUsd": 0.005,
+      "serving": true,
+      "methods": [
+        "GET /v1/health",
+        "GET /v1/version",
+        "POST /v1/market-momentum",
+        "POST /v1/market-quality",
+        "POST /v1/rotation-diff",
+        "POST /v1/top-markets"
+      ],
+      "verticals": null,
+      "example": {
+        "method": "POST",
+        "path": "/v1/top-markets",
+        "request": {
+          "limit": 3
+        }
+      },
+      "page": "https://agent.pocket.network/services/prediction-market-intel"
+    }
+  }
+}

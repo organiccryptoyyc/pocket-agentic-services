@@ -1,8 +1,10 @@
 # Quickstart: call our services from an agent
 
-Twelve services on Pocket Network, from one operator (organiccryptoyyc). Every answer is a JSON object. Every
-successful answer carries a `verified` block in the shared format
-([`pocket-agentic-envelope/2`](envelope/pocket-agentic-envelope-v2.schema.json)): what was assessed, the decision
+Fifteen services on Pocket Network MainNet, from one operator (organiccryptoyyc). Every service, its routes, its price
+and an example call: the [service catalogue](services.md). Every answer is a JSON object. Every successful answer
+carries a `verified` block in the shared format
+([`pocket-agentic-envelope/2`](envelope/pocket-agentic-envelope-v2.schema.json); the PMIC packs use
+[`/3`](envelope/pocket-agentic-envelope-v3.schema.json)): what was assessed, the decision
 (pass / warn / fail / unknown where the service decides), freshness, coverage, limitations, and a recommended action
 that never authorizes execution.
 
@@ -15,8 +17,10 @@ that never authorizes execution.
 | HTTP + any x402 client | Your own code | USDC on Base (x402) or MPP |
 | A Pocket gateway with a staked application | Pocket-native apps | POKT, through relays |
 
-There is no account, no API key and no subscription. Each call through the portal costs $0.005 (2026-11-30). The
-portal's 402 answer states the price, and the client pays it, then retries.
+There is no account, no API key and no subscription. Each call through the portal costs $0.005, or $0.025 for
+agent-trust, capital-integrity-dossier and pocket-confidential (the portal's catalogue, 2026-12-13; every service's
+price is in the [catalogue](services.md)). The portal's 402 answer states the price, and the client pays it, then
+retries.
 
 ## 2. One call by hand (HTTP + x402)
 
@@ -39,7 +43,8 @@ const res = await payFetch("https://agent.pocket.network/v1/agent-trust/v1/prefl
 const { portal, data } = await res.json(); // `data` is the service's answer
 ```
 
-Without payment the same request returns HTTP 402, with the terms in the body (`accepts[0].amount` `"5000"` = $0.005,
+Without payment the same request returns HTTP 402, with the terms in the body (`accepts[0].amount` `"25000"` = $0.025
+for agent-trust on 2026-12-13; USDC has 6 decimals,
 network `eip155:8453`, asset USDC).
 
 ## 3. Before an agent signs: action preflight
@@ -96,14 +101,13 @@ must verify over the same bytes with the key published in
 [`agent-trust/signing-keys.json`](../agent-trust/signing-keys.json). The MCP tool `verify_action_signature` does this
 offline for free.
 
-**Before the portal lists the route:** the portal's descriptor for agent-trust does not list
-`/v1/action-preflight` yet (requested from PNF, 2026-11-30). Until it does, call it through any Pocket gateway, or
-through the x402 route on our own seller when that is live.
+The portal lists `/v1/action-preflight` for agent-trust (checked 2026-12-13).
 
 ## 4. Recipes
 
-The [workflow pack](workflows/README.md) chains the services for five jobs: protocol due diligence, agent
-counterparty preflight, market risk brief, issuer diligence and treasury monitoring. Each step lists the call and
+The [workflow pack](workflows/README.md) chains the services for seven jobs: protocol due diligence, agent
+counterparty preflight, market risk brief, issuer diligence, treasury monitoring, federal supplier screening and
+grid and energy exposure. Each step lists the call and
 when to stop, so an agent pays only for what it needs. The MCP server wraps the non-sealed steps as tools.
 
 ## 5. Error catalogue
