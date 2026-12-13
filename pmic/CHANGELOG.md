@@ -51,6 +51,16 @@
   too, so the Pi went over 60 calls a minute and every HTTP 429 failed a whole series (28 failed). chainrpc now waits
   `CHAINRPC_429_WAIT_MS` (30 s) and retries on a 429, up to 6 waits a call; past that the pass stops reading new
   dates with a note, like the call cap, and the next pass resumes. Nothing already read is lost. Tests: 283 pass.
+- Done 2026-12-12 on MainNet:
+  - Merged (2d0dcb0) and the 429 fix (3752b9e); hub and crypto 0.11.0 deployed on hetzner-mainnet.
+  - Crypto card re-registered: tx F7E3D8890F5E697B1C18B8BCEE7C1E0632A0D73C502E6A71862A525719AA0C25, block 1,048,819
+    (100,000 CU per relay); card_diff: same content as the file (3,298 bytes on chain, 3,297 without the newline).
+  - Pi passes: sectreasury 13 series, 0 failed (129 values pushed); chainrpc after the fix 50 series, 1,596 values,
+    0 failed, the full year of the new series in one pass.
+  - Relay checks (wallet pmic-crypto-beta-app): /v1/verticals lists 11 briefs at 0.11.0. `bridge-flows` 80 inflows
+    (3 of 3; ETH locked 2.08M, up 13.5% in 30 days, Base 1.05M at the top of its year); `defi-leverage` 38 low
+    (6 of 6; USDT borrowed down 25.8% in 30 days, WETH utilization 90%); `dao-treasuries` 46 normal (4 of 4; no
+    5% outflow week in the year); `corporate-treasuries` 81 accumulating (7 of 7; six-company total USD 77.8B).
 
 ## UK, EU and Australia: public-sector 0.17.0 (Batch 8.1, built 2026-12-12)
 
