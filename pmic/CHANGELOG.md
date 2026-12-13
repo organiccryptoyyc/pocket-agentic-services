@@ -14,6 +14,21 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Data coverage summary (Batch C.3, done 2026-12-13)
+
+Branch `pmic/coverage`, merged to main as 7a541ef. Owner request (2026-12-12): new data points, total, scoring
+mechanisms and triggers, combinations possible.
+
+- **`bin/coverage.js`:** fixed counts from `config/` and `packs/bundles/`, live counts from the collector's SQLite
+  store. On the Pi it runs piped into the collector container (the image has no `packs/`, so pack counts are left
+  out there instead of reading 0). `--no-db` gives fixed counts only.
+- **[`docs/coverage.md`](../docs/coverage.md):** the summary. Live from the Pi at 2026-12-13 02:36 UTC: 89,244 data
+  points back to 2016-12-31 (63,494 new in 30 days), 2,234 of 2,269 series with data, 8,029 revisions, 7,387 events
+  (35 event types), 231 open quality alerts. Since 2026-12-06 (before Batch 1.1): +21 sources, +1,366 series, +98
+  entities, +2 packs, +20 briefs, 4 dossiers. 87 briefs from 6 scoring methods, 15 risk flags, 9 quality checks;
+  2,096 brief answers and 9,076 series-score answers possible.
+- No deploy or card change.
+
 ## Dossier products: supplier 0.8.0, company 0.20.0, public-sector 0.18.0 (Batch C.2, built 2026-12-13, done 2026-12-13)
 
 Branch `pmic/dossiers`, merged to main as 5f178a7. Plan R20: sell three layers (single APIs, dossiers, monitoring); this adds the dossier layer.
