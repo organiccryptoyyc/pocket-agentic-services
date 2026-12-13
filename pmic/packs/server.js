@@ -968,7 +968,20 @@ if ((PACK.extra_routes || []).includes("supplier")) {
     }
     return out;
   });
-  SUPPLIER = { profile: (b) => S.profile(b, deps()) };
+  SUPPLIER = {
+    profile: (b) => S.profile(b, deps()),
+    // Batch C.2: the dossier sections reuse these routes' own functions.
+    run: (name, b) => FN[name](b, deps()),
+    supplyChain: (b) => SC.supplyChain(b, { gleif, hubResolve, csl, uflpa, now: Date.now() }),
+    resolve: (input) => S.resolve(input, deps()),
+    resolveLei: (input) => SC.resolveLei(input, { gleif, hubResolve }),
+    leiName: async (lei) => {
+      const r = await gleif(`/lei-records/${lei}`).catch(() => null);
+      return r && r.ok && r.body && r.body.data ? require("./lib/gleif").entityOf(r.body.data).legal_name : null;
+    },
+    SupplierError: S.SupplierError,
+    ChainError: SC.ChainError,
+  };
 
   // Batch 3.4 (R18, R21): the supplier monitor (lib/supplier-monitor.js). Watches live in one JSON file on the
   // container's volume (SUPPLIER_MONITOR_DIR); the scheduler re-scores watched suppliers every 12 hours and sends
@@ -1013,6 +1026,107 @@ if ((PACK.extra_routes || []).includes("crypto_tools")) {
 // Company verticals do not apply to every company (banks report no capex, Pfizer no operating
 // income), so an entity vertical passes when any of up to three companies scores, tried in order:
 // the bundle's selftest_entities, then the rest.
+// Batch C.2 (R20): dossiers (lib/dossier.js), the kinds and sections set in bundle.dossiers. A section is one of the
+// pack's own answers: a supplier route ({route}), a set of briefs ({briefs}) or the subject's dated events ({events}).
+let DOSSIERS = null;
+if (Array.isArray(PACK.dossiers) && PACK.dossiers.length) {
+  const D = require("./lib/dossier");
+  const REGION = /^(us|ca)-[a-z]{2}$/;
+  const fedOf = async (value) => {
+    try {
+      const r = await SUPPLIER.resolve(value);
+      return { uei: r.rec.uei, name: r.rec.name, lei: r.lei || (r.registry && r.registry.lei) || null, entity_id: r.registry ? r.registry.entity_id : null, resolution: r.resolution };
+    } catch (e) {
+      if (e instanceof SUPPLIER.SupplierError && e.code === "supplier_not_found") return null;
+      if (e instanceof SUPPLIER.SupplierError && e.code !== "upstream_unavailable") throw e;
+      return { error: "USAspending did not answer during the plan; plan again for these sections" };
+    }
+  };
+  const RESOLVE = {
+    supplier: async (value) => {
+      const f = await fedOf(value);
+      if (!f) throw new ClientError(400, "supplier_not_found", `no USAspending recipient matches '${value}'; pass its UEI, or use kind 'counterparty' for a company that is not a federal contractor`, { field: "supplier" });
+      if (f.error) throw new ClientError(400, "upstream_unavailable", "USAspending did not answer; try again shortly", { field: "supplier" });
+      const { resolution, ...subject } = f;
+      // A UEI or a name gives no LEI by itself: GLEIF's exact legal name may (the supply chain section needs it).
+      if (!subject.lei) subject.lei = await SUPPLIER.resolveLei(subject.name).then((l) => l.lei).catch(() => null);
+      return { subject, resolution };
+    },
+    counterparty: async (value) => {
+      const l = await SUPPLIER.resolveLei(value);
+      // Its federal record: by the name or id given, then by its LEI (the registry or GLEIF's legal name).
+      let f = await fedOf(value);
+      if (!f && l.lei !== value.toUpperCase()) f = await fedOf(l.lei);
+      const fed = f && !f.error ? f : null;
+      const subject = { lei: l.lei, name: (await SUPPLIER.leiName(l.lei)) || (fed && fed.name) || null, entity_id: l.entityId || (fed && fed.entity_id) || null, uei: fed ? fed.uei : null };
+      const unavailable = {};
+      if (f && f.error) for (const s of PACK.dossiers.find((k) => k.id === "counterparty").sections) if ((s.requires || []).includes("uei")) unavailable[s.id] = f.error;
+      return { subject, resolution: l.resolution, unavailable };
+    },
+    entity: async (value) => {
+      const { id, resolution } = await entityRef({ entity_id: value }, true);
+      const info = await entityInfo(id).catch(() => ({ entity_id: id }));
+      return { subject: { entity_id: id, name: info.name || null, ticker: info.ticker || null }, resolution };
+    },
+    region: async (value) => {
+      const regions = (PACK.entities || []).filter((e) => REGION.test(e));
+      const { id, resolution } = await entityRef({ entity_id: value }, true).catch((e) => {
+        throw new ClientError(400, "invalid_input", `field 'region' must be a US state or territory or a Canadian province: ${regions.slice(0, 8).join(", ")}, ... (us-<postal code> or ca-<code>)`, { field: "region", valid: regions });
+      });
+      if (!REGION.test(id)) throw new ClientError(400, "invalid_input", `'${value}' is not a region; pass a US state or territory or a Canadian province such as us-tx or ca-bc`, { field: "region", valid: regions });
+      const info = await entityInfo(id).catch(() => ({ entity_id: id }));
+      return { subject: { region: id, name: info.name || null }, resolution };
+    },
+  };
+  const briefsOf = async (ids, subject, horizon) => Promise.all(ids.map(async (vid) => {
+    const v = VERTICALS.get(vid);
+    try {
+      const entity = needsEntity(v) ? subject.entity_id || subject.region : null;
+      return { vertical: vid, ...(await brief(v, { horizon, entity, countries: null })) };
+    } catch (e) {
+      return { vertical: vid, title: v.title, status: "unavailable", code: e instanceof ClientError ? e.code : "unavailable" };
+    }
+  }));
+  const RUN = async (k, def, subject, { horizon }) => {
+    const h = horizon || PACK.default_horizon;
+    if (def.route === "supplier/supply-chain") return (await SUPPLIER.supplyChain({ supplier: subject.lei })).out;
+    if (def.route) return (await SUPPLIER.run(def.route.replace("supplier/", ""), { supplier: subject.uei })).out;
+    if (def.briefs) return { horizon: h, briefs: await briefsOf(def.briefs, subject, h) };
+    if (def.events) {
+      const id = subject.entity_id || subject.region;
+      const since = new Date(Date.now() - (def.events.since_days || 365) * DAY).toISOString().slice(0, 10);
+      const events = (await hub("/v1/events", { entity_id: id, since, limit: def.events.limit || 200 })).events || [];
+      const count = (key) => events.reduce((m, e) => ({ ...m, [e[key] || "unknown"]: (m[e[key] || "unknown"] || 0) + 1 }), {});
+      return { since, count: events.length, by_type: count("event_type"), by_severity: count("severity"), events: events.slice(0, def.events.show || 50) };
+    }
+    throw new Error(`dossier section ${def.id} has no source`);
+  };
+  DOSSIERS = D.createDossiers({
+    service: PACK.service_id,
+    kinds: PACK.dossiers,
+    resolve: (k, value) => RESOLVE[k.subject](value),
+    run: RUN,
+  });
+  const route = (fn) => async (raw, req) => {
+    const b = obj(raw);
+    try {
+      const out = await fn(b);
+      req.usageTag = `dossier=${out.kind || "kinds"}${out.section ? `:${out.section}` : ""}`;
+      return wrap(out);
+    } catch (e) {
+      if (e instanceof D.DossierError) throw new ClientError(e.status, e.code, e.message, e.details);
+      if (SUPPLIER && (e instanceof SUPPLIER.SupplierError || e instanceof SUPPLIER.ChainError)) throw new ClientError(e.status, e.code, e.message, e.details);
+      throw e;
+    }
+  };
+  routes.set("POST /v1/dossier/kinds", route(async () => DOSSIERS.list()));
+  routes.set("POST /v1/dossier/plan", route((b) => {
+    if (b.horizon !== undefined) horizonOf(b);
+    return DOSSIERS.plan(b);
+  }));
+  routes.set("POST /v1/dossier/section", route((b) => DOSSIERS.section(b)));
+}
+
 async function selftest() {
   // A pack with supplier routes proves them with one live profile of the bundle's selftest supplier, then its verticals (if any).
   let supplierResult = null;
@@ -1095,6 +1209,9 @@ function routeExamples() {
     "POST /v1/inflation/adjust": { amount: 100, from: "2020-01" },
     "POST /v1/tools/address": { address: USDC },
     "POST /v1/tools/units": { amount: "1.5", from: "eth", to: "gwei" },
+    "POST /v1/dossier/kinds": {},
+    "POST /v1/dossier/plan": PACK.dossiers && PACK.dossiers[0] ? { kind: PACK.dossiers[0].id, [PACK.dossiers[0].input]: PACK.dossiers[0].example } : {},
+    "POST /v1/dossier/section": { dossier_id: "<from POST /v1/dossier/plan>", section: PACK.dossiers && PACK.dossiers[0] ? PACK.dossiers[0].sections[0].id : "" },
   };
   return Object.fromEntries(Object.entries(all).filter(([k]) => routes.has(k)));
 }
@@ -1176,4 +1293,4 @@ if (require.main === module) {
 }
 
 // Batch 7.3: the supplier pack's UFLPA loader, for tests.
-module.exports = { routes, PACK, usageDone, PROBE_PATHS, routeExamples, exposure: () => EXPOSURE, uflpaList: () => UFLPA_LOADER && UFLPA_LOADER() };
+module.exports = { routes, PACK, dossiers: () => DOSSIERS, usageDone, PROBE_PATHS, routeExamples, exposure: () => EXPOSURE, uflpaList: () => UFLPA_LOADER && UFLPA_LOADER() };

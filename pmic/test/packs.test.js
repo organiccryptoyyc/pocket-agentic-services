@@ -1431,3 +1431,61 @@ test("public sector 0.17.0: UK, EU and Australian procurement and business healt
   const pk = (await call(b, "POST", "/v1/evidence-packet", { entity_id: "eu-procurement" })).json;
   assert.ok(pk.items.length > 0 && pk.items.every((i) => i.source_id === "ted"));
 });
+
+test("dossiers (Batch C.2): distress on the company pack, plan then sections, each a real brief", async () => {
+  const C = "pmic-company-signals";
+  const kinds = (await call(C, "POST", "/v1/dossier/kinds", {})).json;
+  assert.deepEqual(kinds.dossiers.map((k) => k.kind), ["distress"]);
+  const p = await call(C, "POST", "/v1/dossier/plan", { kind: "distress", entity_id: "Pfizer" });
+  assert.equal(p.status, 200, JSON.stringify(p.json));
+  assert.equal(p.json.service, C);
+  assert.equal(p.json.subject.entity_id, "pfe");
+  assert.equal(p.json.calls_required, 7);
+  assert.ok(p.json.resolution && p.json.resolution.entity_id === "pfe");
+  const s = (await call(C, "POST", "/v1/dossier/section", { dossier_id: p.json.dossier_id, section: "balance_sheet" })).json;
+  assert.equal(s.available, true);
+  assert.deepEqual(s.data.briefs.map((b) => b.vertical), ["balance-sheet", "interest-coverage"]);
+  const direct = (await call(C, "POST", "/v1/brief", { vertical: "balance-sheet", entity_id: "pfe" })).json;
+  assert.equal(s.data.briefs[0].score, direct.score, "a section is the same brief the route sells");
+  assert.equal(s.calls_used, 2);
+  assert.equal(s.calls_remaining, 5);
+  for (const [body, code] of [[{ kind: "insurance", region: "us-tx" }, "invalid_input"], [{ kind: "distress", entity_id: "nobody-inc" }, "unknown_entity"]]) {
+    const r = await call(C, "POST", "/v1/dossier/plan", body);
+    assert.equal(r.status, 400, JSON.stringify(body));
+    assert.equal(r.json.error.code, code);
+    assert.ok(r.json.error.example, "a working example body rides on the error");
+  }
+});
+
+test("dossiers (Batch C.2): insurance on the public-sector pack for a region, with its dated loss events", async () => {
+  const P = "pmic-public-sector-signals";
+  const p = (await call(P, "POST", "/v1/dossier/plan", { kind: "insurance", region: "us-tx" })).json;
+  assert.equal(p.subject.region, "us-tx");
+  assert.equal(p.calls_required, 6);
+  const hz = (await call(P, "POST", "/v1/dossier/section", { dossier_id: p.dossier_id, section: "hazard_exposure" })).json;
+  const direct = (await call(P, "POST", "/v1/brief", { vertical: "hazard-exposure", entity_id: "us-tx" })).json;
+  assert.equal(hz.data.briefs[0].score, direct.score);
+  const loss = (await call(P, "POST", "/v1/dossier/section", { dossier_id: p.dossier_id, section: "loss_events" })).json;
+  assert.ok(loss.data && typeof loss.data.count === "number" && loss.data.by_type && Array.isArray(loss.data.events));
+  const nat = (await call(P, "POST", "/v1/dossier/section", { dossier_id: p.dossier_id, section: "national_hazards" })).json;
+  assert.deepEqual(nat.data.briefs.map((b) => b.vertical), ["natural-hazards", "wildfire-activity", "climate-anomaly"]);
+  const notRegion = await call(P, "POST", "/v1/dossier/plan", { kind: "insurance", region: "atlantis" });
+  assert.equal(notRegion.status, 400);
+  assert.equal(notRegion.json.error.field, "region");
+});
+
+test("dossiers (Batch C.2): the supplier pack sells supplier and counterparty dossiers", async () => {
+  process.env.PACK_FILE = path.join(__dirname, "..", "packs", "bundles", "pmic-supplier-signals.json");
+  process.env.PMIC_HUB_URL = `http://127.0.0.1:${HUB_PORT}`;
+  process.env.PMIC_API_TOKEN = "hub-token";
+  process.env.PMIC_SNAPSHOTS = "0";
+  process.env.CSL_PRELOAD = "0";
+  delete require.cache[require.resolve("../packs/server")];
+  const srv = require("../packs/server");
+  for (const k of ["PACK_FILE", "PMIC_HUB_URL", "PMIC_API_TOKEN"]) delete process.env[k];
+  const kinds = await srv.routes.get("POST /v1/dossier/kinds")({}, {});
+  assert.deepEqual(kinds.dossiers.map((k) => [k.kind, k.calls_up_to]), [["supplier", 8], ["counterparty", 6]]);
+  await assert.rejects(srv.routes.get("POST /v1/dossier/plan")({ kind: "supplier" }, {}), (e) => e.code === "invalid_input");
+  const ex = srv.routeExamples();
+  assert.deepEqual(ex["POST /v1/dossier/plan"], { kind: "supplier", supplier: "caci" });
+});

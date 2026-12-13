@@ -263,6 +263,28 @@ Four briefs on `pmic-crypto-signals` (0.11.0), all from public chain state throu
 - Not included: scheduled token unlock calendars (Tokenomist, formerly TokenUnlocks, and Messari are paid) and
   wallet-labelling services (Arkham, Nansen: paid); both are on the paid-sources review list.
 
+## Dossiers (Batch C.2)
+
+Four dossiers modelled on Capital Integrity Dossier, sold by the packs that already hold the data. Each is a
+disclosed multi-call product: `POST /v1/dossier/plan {kind, <input>}` resolves the subject, lists the sections it can
+support (with the reason for any it cannot) and says `calls_required` before you commit: the plan call plus one call
+per available section, each billed at the price of the marketplace you call through. `POST /v1/dossier/section
+{dossier_id, section}` returns one section in any order, with `calls_used` and `calls_remaining`. `POST
+/v1/dossier/kinds` lists them. A dossier_id is valid for 24 hours and still works after a service restart.
+
+| Pack | Kind | Input | Sections (calls up to) |
+|---|---|---|---|
+| `pmic-supplier-signals` | `supplier` | `supplier` (UEI, LEI, ticker, CIK or exact name) | identity, federal_business, relationships, compliance, financial_risk, supply_chain, score (8) |
+| `pmic-supplier-signals` | `counterparty` | `counterparty` (LEI, ticker or exact legal name; any company) | ownership_screening, federal_footprint, compliance, financial_risk, trade_context (6) |
+| `pmic-company-signals` | `distress` | `entity_id` (26 registry companies) | distress_events, filing_risk, balance_sheet, earnings, market_signals, workforce (7) |
+| `pmic-public-sector-signals` | `insurance` | `region` (US state or territory, Canadian province) | hazard_exposure, loss_events, national_hazards, public_health, cyber (6) |
+
+A section is the same answer the pack's own route or briefs give (the supplier routes, `/v1/brief`, or the region's
+dated events), read when it is called, so each carries its own `as_of`. Sections a subject cannot support are left
+out of `calls_required`: a counterparty that is not a US federal recipient has no federal, compliance or
+financial-risk section; a supplier with no LEI GLEIF can find has no supply chain section. Called anyway, they answer
+200 with `available: false`. Kinds and sections live in each bundle's `dossiers` (engine: `lib/dossier.js`).
+
 ## How a brief is scored (`pmic-vertical/1.0`)
 
 1. **Inputs.** Each input is a hub series with its own 0-100 composite (see `pmic/docs/SCORING.md`).

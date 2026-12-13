@@ -330,7 +330,10 @@
     "POST /v1/watch/refresh": "read",
     "POST /v1/watch/feed": "read",
     "POST /v1/watch/renew": "read",
-    "POST /v1/watch/delete": "read"
+    "POST /v1/watch/delete": "read",
+    "POST /v1/dossier/kinds": "read",
+    "POST /v1/dossier/plan": "read",
+    "POST /v1/dossier/section": "read"
   },
   "example": {
     "method": "POST",

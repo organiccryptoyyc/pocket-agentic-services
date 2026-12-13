@@ -2,7 +2,7 @@
   "_comment": "Supplier Intelligence (Batch 3.1, plan R1; Batch 3.2 added compliance and financial-risk). No verticals: the pack sells POST /v1/supplier/profile, /contracts and /relationships (lib/supplier.js) and /compliance and /financial-risk (lib/supplier-risk.js), answered live from public sources with the hub registry for identifiers. Batch 3.3 added /score and Batch 3.4 the supplier monitor (/monitor and its status, refresh, feed, renew and delete routes; lib/supplier-monitor.js). Answers about a company the registry knows are recorded in the hub's snapshot history. Batch 7.3 (R3) added POST /v1/supplier/supply-chain (lib/supply-chain.js: GLEIF ownership graph, screening-list and UFLPA screening, subsidiary country exposure) and two market verticals on hub source supplychain; the selftest proves a supplier profile and both verticals.",
   "service_id": "pmic-supplier-signals",
   "display_name": "PMIC Supplier Intelligence",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "category": "business",
   "description": "Federal supplier intelligence from public records, for any US federal contractor by UEI, LEI, ticker, CIK or exact name. Profile: identity, parent record, federal obligations and the GLEIF record. Contracts: prime awards by agency and NAICS across the corporate family. Relationships: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors (FFATA). Compliance: 12 U.S. sanctions and export lists, EPA and OSHA enforcement. Financial risk: SEC distress indicators and events, going-concern mentions, federal dependence. Score: 0-100 from those flags with an evidence packet (envelope v3); verify: true checks cited pages with SourceProof. Supply chain (any company with an LEI): GLEIF parents and subsidiaries screened against those lists and the UFLPA forced-labor list, where subsidiaries are registered, and a rule-based level. Briefs: US import dependence and trade restrictions. Sources: USAspending.gov, GLEIF, trade.gov, DHS, Census, EPA ECHO, Department of Labor, SEC EDGAR; every answer cites them.",
   "default_horizon": "365d",
@@ -14,6 +14,124 @@
   ],
   "hub_scope": [{"source_id": "supplychain"}],
   "exposure": {"vertical": "hazard-exposure", "vertical_from": "pmic-public-sector-signals", "horizon": "365d"},
+  "dossiers": [
+    {
+      "id": "supplier",
+      "title": "Supplier dossier",
+      "question": "Should we keep doing business with this federal supplier, and what does the record show?",
+      "subject": "supplier",
+      "input": "supplier",
+      "input_description": "a SAM.gov UEI, or an LEI, CIK, ticker or entity_id the registry knows, or the exact name of a USAspending recipient",
+      "example": "caci",
+      "requires_reason": {
+        "lei": "no LEI is known for this supplier (the registry and USAspending hold none); call POST /v1/supplier/supply-chain with its LEI"
+      },
+      "sections": [
+        {
+          "id": "identity",
+          "title": "Identity",
+          "question": "Who is it: UEI, parent record, location, federal obligations, GLEIF record and the hazard exposure where it is based?",
+          "route": "supplier/profile"
+        },
+        {
+          "id": "federal_business",
+          "title": "Federal business",
+          "question": "Which agencies buy from it, for what (NAICS), and its largest prime awards in the last year?",
+          "route": "supplier/contracts"
+        },
+        {
+          "id": "relationships",
+          "title": "Relationships",
+          "question": "Who is it tied to: parent and child recipients, GLEIF parents, customer agencies, primes and subcontractors?",
+          "route": "supplier/relationships"
+        },
+        {
+          "id": "compliance",
+          "title": "Compliance",
+          "question": "Is it on any of 12 US sanctions or export lists, and what do EPA and OSHA records show over five years?",
+          "route": "supplier/compliance"
+        },
+        {
+          "id": "financial_risk",
+          "title": "Financial risk",
+          "question": "Do its SEC filings show distress: margins, leverage, losses, 8-K events, going-concern mentions, federal dependence?",
+          "route": "supplier/financial-risk"
+        },
+        {
+          "id": "supply_chain",
+          "title": "Supply chain",
+          "question": "Who owns it and what does it own: GLEIF parents and subsidiaries screened against US lists and the UFLPA forced-labor list, and where subsidiaries are registered?",
+          "route": "supplier/supply-chain",
+          "requires": [
+            "lei"
+          ]
+        },
+        {
+          "id": "score",
+          "title": "Score and evidence",
+          "question": "One 0-100 score from the compliance and financial flags, with an evidence packet citing every record behind each flag.",
+          "route": "supplier/score"
+        }
+      ]
+    },
+    {
+      "id": "counterparty",
+      "title": "Counterparty dossier",
+      "question": "Who is this company, who stands behind it, and is it on a list?",
+      "subject": "counterparty",
+      "input": "counterparty",
+      "input_description": "an LEI, or a ticker, CIK, entity_id or exact legal name GLEIF holds; it need not be a federal contractor",
+      "example": "pfe",
+      "horizon": true,
+      "requires_reason": {
+        "uei": "not a recipient in USAspending, so the federal-record sections do not apply"
+      },
+      "sections": [
+        {
+          "id": "ownership_screening",
+          "title": "Ownership and screening",
+          "question": "Its GLEIF legal record, parents and subsidiaries, each screened against 11 US lists and the UFLPA forced-labor list, where subsidiaries are registered, and a rule-based level.",
+          "route": "supplier/supply-chain"
+        },
+        {
+          "id": "federal_footprint",
+          "title": "Federal footprint",
+          "question": "If it is a US federal recipient: its UEI, parent record, location and obligations in the last 12 months.",
+          "route": "supplier/profile",
+          "requires": [
+            "uei"
+          ]
+        },
+        {
+          "id": "compliance",
+          "title": "Compliance",
+          "question": "US sanctions and export lists plus EPA and OSHA enforcement under its federal names.",
+          "route": "supplier/compliance",
+          "requires": [
+            "uei"
+          ]
+        },
+        {
+          "id": "financial_risk",
+          "title": "Financial risk",
+          "question": "SEC distress indicators and events, going-concern mentions and federal dependence.",
+          "route": "supplier/financial-risk",
+          "requires": [
+            "uei"
+          ]
+        },
+        {
+          "id": "trade_context",
+          "title": "Trade context",
+          "question": "How concentrated US imports are and how fast the US is adding companies to export-control and forced-labor lists.",
+          "briefs": [
+            "trade-dependency",
+            "trade-restrictions"
+          ]
+        }
+      ]
+    }
+  ],
   "verticals": [
     {
       "id": "trade-dependency",

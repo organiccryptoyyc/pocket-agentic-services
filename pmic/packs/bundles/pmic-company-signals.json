@@ -2,7 +2,7 @@
   "_comment": "Company verticals take an entity_id (lower-case ticker). Members are expanded per company from the metric list; metrics a company does not report are left out of that company's score rather than counted as missing.",
   "service_id": "pmic-company-signals",
   "display_name": "PMIC Company Fundamentals and Filing Risk",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "evidence_packet": {
     "_comment": "POST /v1/evidence-packet (0.8.0): every dated SEC filing and insider/ownership event for one company in a window of up to 366 days; pharma companies also get openFDA, ClinicalTrials.gov and FDA warning-letter events. 0.18.0: state WARN layoff notices, Wage and Hour Division cases and OSHA accident inspections for every company. 0.19.0: Justice Department actions, FTC consent orders and CPSC recalls naming the company.",
     "entities": ["aapl", "msft", "nvda", "amzn", "wmt", "jpm", "bac", "xom", "pfe", "lly", "jnj", "unh", "nflx", "dis", "lmt", "rtx", "gd", "ba", "noc", "hii", "mck", "cor", "hum", "bah", "saic", "caci"],
@@ -27,6 +27,72 @@
   "events_scope": {},
   "entities": ["aapl", "msft", "nvda", "amzn", "wmt", "jpm", "bac", "xom", "pfe", "lly", "jnj", "unh", "nflx", "dis", "lmt", "rtx", "gd", "ba", "noc", "hii", "mck", "cor", "hum", "bah", "saic", "caci"],
   "selftest_entities": ["msft", "aapl", "pfe"],
+  "dossiers": [
+    {
+      "id": "distress",
+      "title": "Distress dossier",
+      "question": "Is this company heading into financial or operational distress, and what is the evidence?",
+      "subject": "entity",
+      "input": "entity_id",
+      "input_description": "one of the 26 registry companies by ticker (ba, pfe, wmt...) or any LEI, CIK, CUSIP, ISIN or name of one",
+      "example": "ba",
+      "horizon": true,
+      "sections": [
+        {
+          "id": "distress_events",
+          "title": "Distress events",
+          "question": "Which dated distress events hit it: bankruptcy, restatement, enforcement, settlements, recalls, layoffs, OSHA and wage cases?",
+          "briefs": [
+            "distress"
+          ]
+        },
+        {
+          "id": "filing_risk",
+          "title": "Filing risk",
+          "question": "What its 8-K items, 13D and Form 4 filings say about risk.",
+          "briefs": [
+            "filing-risk"
+          ]
+        },
+        {
+          "id": "balance_sheet",
+          "title": "Balance sheet",
+          "question": "How strong is the balance sheet, and can it cover its interest?",
+          "briefs": [
+            "balance-sheet",
+            "interest-coverage"
+          ]
+        },
+        {
+          "id": "earnings",
+          "title": "Earnings",
+          "question": "Are its earnings real and growing: fundamentals and earnings quality.",
+          "briefs": [
+            "fundamentals",
+            "earnings-quality"
+          ]
+        },
+        {
+          "id": "market_signals",
+          "title": "Market signals",
+          "question": "What insiders, institutions and settlement fails show.",
+          "briefs": [
+            "insider-activity",
+            "institutional-ownership",
+            "settlement-fails"
+          ]
+        },
+        {
+          "id": "workforce",
+          "title": "Workforce",
+          "question": "Layoff notices, OSHA and wage cases against its headcount.",
+          "briefs": [
+            "workforce"
+          ]
+        }
+      ]
+    }
+  ],
   "verticals": [
     {
       "id": "fundamentals",

@@ -241,8 +241,8 @@ const MONITOR_BODIES = {
 function supplierCard(b, updated) {
   return {
     schema: "pocket-service-card/v1",
-    description: `${b.description} POST /v1/supplier/profile {supplier}; POST /v1/supplier/contracts {supplier, from?, to?, sort?, limit?, family?}; POST /v1/supplier/relationships {supplier, from?, to?}; POST /v1/supplier/compliance {supplier, from?, to?}; POST /v1/supplier/financial-risk {supplier, from?, to?}; POST /v1/supplier/score {supplier, from?, to?, verify?}; POST /v1/supplier/supply-chain {supplier, max_subsidiaries?}; POST /v1/supplier/monitor {suppliers, webhook_url?, alert_on?}: watch up to 25 for 30 days, re-scored every 12 h, signed webhook on a change; /monitor/status|refresh|feed|renew|delete {watch_id, manage_token}; POST /v1/correlate {supplier}: records from several sources close in time; correlation, not causation.${b.verticals.length ? ` POST /v1/brief {vertical}: ${b.verticals.map((v) => v.id).join(", ")}; also /v1/overview, /v1/verticals, /v1/signals, /v1/watch.` : ""} Every response is one JSON object. Not a credit, legal or investment opinion.`,
-    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `POST /v1/supplier/{profile,contracts,relationships,compliance,financial-risk,score,supply-chain,monitor}, POST /v1/supplier/monitor/{status,refresh,feed,renew,delete}, POST /v1/correlate${b.verticals.length ? ", POST /v1/{verticals,brief,overview,signals,signal,explain,catalog}, POST /v1/watch{,/status,/refresh,/feed,/renew,/delete}" : ""}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
+    description: `${b.description} POST /v1/supplier/{profile,contracts,relationships,compliance,financial-risk,score} {supplier, from?, to?} (contracts: sort?, limit?, family?; score: verify?); /supply-chain {supplier, max_subsidiaries?}; POST /v1/supplier/monitor {suppliers, webhook_url?, alert_on?}: watch up to 25 for 30 days, re-scored every 12 h, signed webhook on a change; /monitor/status|refresh|feed|renew|delete {watch_id, manage_token}; POST /v1/correlate {supplier}: records close in time; correlation, not causation. ${dossierLine(b).trim()}${b.verticals.length ? ` POST /v1/brief {vertical}: ${b.verticals.map((v) => v.id).join(", ")}; also /v1/overview, /v1/verticals, /v1/signals, /v1/watch.` : ""} Every response is one JSON object. Not a credit, legal or investment opinion.`,
+    rpc_types: [{ type: "REST", intent: "expected", backend_hint: `${b.service_id}-backend on :8080; mount at /`, notes: `POST /v1/supplier/{profile,contracts,relationships,compliance,financial-risk,score,supply-chain,monitor}, POST /v1/supplier/monitor/{status,refresh,feed,renew,delete}, POST /v1/correlate${b.verticals.length ? ", POST /v1/{verticals,brief,overview,signals,signal,explain,catalog}, POST /v1/watch{,/status,/refresh,/feed,/renew,/delete}" : ""}${b.dossiers ? ", POST /v1/dossier/{kinds,plan,section}" : ""}; GET /v1/version, /v1/health. JSON body only. Bad input returns 400 + JSON.` }],
     apis: [`${b.service_id}-supplier`],
     specs: [{ kind: "openapi", api: `${b.service_id}-supplier`, url: `${RAW}/ops/${b.service_id}/openapi.json` }],
     access: "public",
@@ -308,6 +308,7 @@ function supplierOpenapi(b) {
   for (const [p, d] of Object.entries(MONITOR_BODIES)) {
     paths[p] = { post: { summary: d.summary, requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: d.props, required: d.required } } } }, responses: { 200: watch, 400: err } } };
   }
+  Object.assign(paths, dossierPaths(b, (props, required = []) => ({ required: true, content: { "application/json": { schema: { type: "object", properties: props, required } } } }), () => ({ description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } }), err));
   paths["/v1/version"] = { get: { summary: "Service identity.", responses: { 200: { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } } } } };
   paths["/v1/health"] = { get: { summary: "Readiness.", responses: { 200: { description: "OK", content: { "application/json": { schema: { $ref: "#/components/schemas/Object" } } } } } } };
   // Batch 7.3: the pack's briefs and brief watches, from the brief-pack spec (its Watch schema renamed BriefWatch,
@@ -368,15 +369,31 @@ const WATCH_SCHEMA = { type: "object", description: "A watch: watch_id, service,
 // and portal files, but joins the card only when the owner next re-registers it (list it here until then, e.g.
 // { "<service_id>": new Set(["POST /v1/x"]) }). None pending: /v1/changes joined the public-sector card 2026-12-09.
 const CARD_PENDING_ROUTES = {};
+// Batch C.2 (R20): dossiers (packs/lib/dossier.js) on a pack whose bundle sets dossiers.
+const DOSSIER_ROUTES = ["POST /v1/dossier/kinds", "POST /v1/dossier/plan", "POST /v1/dossier/section"];
+const dossierLine = (b) => (b.dossiers && b.dossiers.length
+  ? `POST /v1/dossier/plan {kind, ${[...new Set(b.dossiers.map((k) => k.input))].join("|")}}: ${b.dossiers.map((k) => `${k.id} (${1 + k.sections.length} calls)`).join(", ")} dossier: plan + 1 paid call per section; /v1/dossier/section, /kinds. `
+  : "");
+function dossierPaths(b, body, ok, err) {
+  if (!b.dossiers || !b.dossiers.length) return {};
+  const inputs = Object.fromEntries(b.dossiers.map((k) => [k.input, { type: "string", description: `For kind ${b.dossiers.filter((x) => x.input === k.input).map((x) => x.id).join(" or ")}: ${k.input_description}.` }]));
+  const kinds = b.dossiers.map((k) => `${k.id} (${k.title}: ${k.sections.map((x) => x.id).join(", ")}; up to ${1 + k.sections.length} calls)`).join("; ");
+  const H = b.dossiers.some((k) => k.horizon) ? { horizon: { type: "string", enum: ["7d", "30d", "90d", "365d"], description: "For dossiers with brief sections; default the pack's." } } : {};
+  return {
+    "/v1/dossier/kinds": { post: { summary: "The dossiers this service sells, their sections and an example plan body.", requestBody: body({}), responses: { 200: ok("Object"), 400: err } } },
+    "/v1/dossier/plan": { post: { summary: `Start a dossier: resolves the subject, lists the sections it can support (with the reason for any it cannot), and says calls_required before you commit: the plan call plus one call per available section, each billed at the price of the marketplace you call through. Returns a dossier_id valid for 24 hours. Kinds: ${kinds}.`, requestBody: body({ kind: { type: "string", enum: b.dossiers.map((k) => k.id) }, ...inputs, ...H }, ["kind"]), responses: { 200: ok("Object"), 400: err } } },
+    "/v1/dossier/section": { post: { summary: "One section of a planned dossier, in any order: the same answer as the route or briefs it is built from, read now (each carries as_of), with calls_used and calls_remaining. An unavailable section answers 200 with available false and the reason.", requestBody: body({ dossier_id: { type: "string", description: "From POST /v1/dossier/plan." }, section: { type: "string", enum: [...new Set(b.dossiers.flatMap((k) => k.sections.map((x) => x.id)))] } }, ["dossier_id", "section"]), responses: { 200: ok("Object"), 400: err } } },
+  };
+}
 // The card's route notes: the watch family in one short form, to keep the card under 4 KiB.
-const cardRoutes = (b) => routesOf(b, { card: true }).filter((r) => !WATCH_ROUTES.includes(r) || r === "POST /v1/watch")
-  .map((r) => (r === "POST /v1/watch" ? "POST /v1/watch{,/status,/refresh,/feed,/renew,/delete}" : r)).join(", ");
+const cardRoutes = (b) => routesOf(b, { card: true }).filter((r) => (!WATCH_ROUTES.includes(r) || r === "POST /v1/watch") && (!DOSSIER_ROUTES.includes(r) || r === DOSSIER_ROUTES[0]))
+  .map((r) => (r === "POST /v1/watch" ? "POST /v1/watch{,/status,/refresh,/feed,/renew,/delete}" : r === DOSSIER_ROUTES[0] ? "POST /v1/dossier/{kinds,plan,section}" : r)).join(", ");
 // Batch 5.2: POST /v1/exposure, on the pack whose own hazard brief scores the locations.
 const hasExposure = (b) => !!(b.exposure && !b.exposure.vertical_from && b.verticals.some((v) => v.id === b.exposure.vertical));
 
 function routesOf(b, { card = false } = {}) {
   if (card) return routesOf(b).filter((r) => !(CARD_PENDING_ROUTES[b.service_id] || new Set()).has(r));
-  if (isSupplier(b)) return [...SUPPLIER_ROUTES, ...(b.verticals.length ? ["POST /v1/verticals", "POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/signal", "POST /v1/explain", "POST /v1/catalog", ...WATCH_ROUTES] : [])];
+  if (isSupplier(b)) return [...SUPPLIER_ROUTES, ...(b.verticals.length ? ["POST /v1/verticals", "POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/signal", "POST /v1/explain", "POST /v1/catalog", ...WATCH_ROUTES] : []), ...(b.dossiers ? DOSSIER_ROUTES : [])];
   const r = ["POST /v1/verticals", "POST /v1/brief", "POST /v1/overview", "POST /v1/signals", "POST /v1/signal", "POST /v1/explain", "POST /v1/catalog"];
   if (b.events_scope) r.push("POST /v1/events");
   if (b.evidence_packet) r.push("POST /v1/evidence-packet");
@@ -387,6 +404,7 @@ function routesOf(b, { card = false } = {}) {
   if ((b.extra_routes || []).includes("crypto_tools")) r.push("POST /v1/tools/address", "POST /v1/tools/units");
   if ((b.extra_routes || []).includes("token_risk")) r.push("POST /v1/token-risk");
   if (b.verticals.length) r.push(...WATCH_ROUTES);
+  if (b.dossiers) r.push(...DOSSIER_ROUTES);
   return r;
 }
 
@@ -419,13 +437,14 @@ function cardDescription(b) {
     : b.changes ? "POST /v1/changes {entity_id, since}: new and revised data and events for one entity since a date. " : "";
   // Batch 4.2: watches, one sentence.
   const xp = hasExposure(b) ? "POST /v1/exposure {locations}: up to 100 addresses, points or regions scored by their region's hazard brief, county losses first. " : "";
+  const dk = dossierLine(b);
   const wk = b.verticals.length ? `POST /v1/watch {targets, webhook_url?}: up to 25 briefs${b.changes ? " or entities' new events" : ""} re-checked every 6 h for 30 days; a change goes to a feed and a signed webhook. ` : "";
   // Batch 5.1: public sector serves topic briefs and per-region briefs, so its entity_id is optional; the other
   // packs keep the wording already on chain.
   const ent = b.entities ? (b.entities.some((i) => REGION_ID.test(i)) && !b.verticals.every(needsEntity) ? ", entity_id?" : ", entity_id") : "";
   const text = t.compact
-    ? (verts) => `${lead} POST /v1/brief {vertical${ent}}: one brief; /v1/overview: all briefs; /v1/verticals: the list. Verticals: ${verts}. Raw series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${xp}${wk}${tr}${note}Every response is one JSON object. Research signal, not investment advice.`
-    : (verts) => `${lead} POST /v1/brief {vertical${ent}} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: ${verts}. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${xp}${wk}${tr}${note}Every response is a single JSON object. Research signal, not investment advice.`;
+    ? (verts) => `${lead} POST /v1/brief {vertical${ent}}: one brief; /v1/overview: all briefs; /v1/verticals: the list. Verticals: ${verts}. Raw series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${xp}${wk}${dk}${tr}${note}Every response is one JSON object. Research signal, not investment advice.`
+    : (verts) => `${lead} POST /v1/brief {vertical${ent}} returns one scored brief; POST /v1/overview returns every brief at once; POST /v1/verticals lists them. Verticals: ${verts}. Raw scored series: /v1/signals, /v1/signal, /v1/explain, /v1/catalog${ev}. ${pk}${ck}${xp}${wk}${dk}${tr}${note}Every response is a single JSON object. Research signal, not investment advice.`;
   // A vertical marked card_pending is served, in the OpenAPI and on the portal, but left off the on-chain card
   // until the owner next re-registers it (Batch 2.1, 2026-12-06: no card change without a registration).
   const vs = b.verticals.filter((v) => !v.card_pending);
@@ -640,6 +659,7 @@ function briefOpenapi(b) {
       responses: { 200: ok("Object"), 400: err },
     } };
   }
+  Object.assign(paths, dossierPaths(b, body, ok, err));
   if ((b.extra_routes || []).includes("inflation_adjust")) paths["/v1/inflation/adjust"] = { post: { summary: "What an amount is worth in another month, by US CPI (months the hub holds).", requestBody: body({ amount: { type: "number" }, from: { type: "string", pattern: "^\\d{4}-\\d{2}$" }, to: { type: "string", pattern: "^\\d{4}-\\d{2}$" } }, ["amount", "from"]), responses: { 200: ok("Object"), 400: err } } };
   return {
     openapi: "3.0.3",
