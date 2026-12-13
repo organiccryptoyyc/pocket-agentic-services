@@ -31,6 +31,9 @@ function prune(db, catalog, dataDir, now = new Date()) {
   run("derived_metrics", `DELETE FROM derived_metrics WHERE computed_at < ? AND as_of < (SELECT MAX(d2.as_of) FROM derived_metrics d2 WHERE d2.series_id = derived_metrics.series_id)`, cutoff(now, R.derived));
   run("rollups_weekly", "DELETE FROM rollups_weekly WHERE week_start < ?", cutoff(now, R.rollup_weekly).slice(0, 10));
   run("fetch_logs", "DELETE FROM fetch_logs WHERE started_at < ?", cutoff(now, R.fetch_logs));
+  // One-off findings about a single value (outlier, rejected value, gap, source disagreement) close themselves once
+  // they have not recurred for 30 days; failures and staleness close when the source recovers.
+  run("alerts_closed", `UPDATE alerts SET resolved_at = ? WHERE resolved_at IS NULL AND kind IN ('outlier', 'impossible_value', 'gap', 'cross_source_mismatch') AND last_seen < ?`, now.toISOString(), cutoff(now, 30));
   run("alerts", "DELETE FROM alerts WHERE resolved_at IS NOT NULL AND resolved_at < ?", cutoff(now, R.alerts));
   if (R.snapshots) out.entity_snapshots = require("./history").prune(db, R.snapshots, now);
   out.raw_files = raw.prune(dataDir, R.raw, now);

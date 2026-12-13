@@ -94,13 +94,13 @@ function load() {
     }
     if (co.fda_firm) {
       for (const f of cfg.openfda.company_feeds) {
-        series.push({ series_id: `openfda:${co.ticker}:${f.metric_name}`, source_id: "openfda", entity_id, metric_name: f.metric_name, label: f.label.replace("{firm}", co.fda_firm), unit: "count", frequency: "weekly", category: "health", industry: "pharma", polarity: f.polarity, transform: "level", params: { feed: f.feed, firm: co.fda_firm, firms: [co.fda_firm, ...(co.fda_aliases || [])], labelers: co.dailymed_labelers || [co.fda_firm] } });
+        series.push({ series_id: `openfda:${co.ticker}:${f.metric_name}`, source_id: "openfda", entity_id, metric_name: f.metric_name, label: f.label.replace("{firm}", co.fda_firm), unit: "count", frequency: "weekly", category: "health", industry: "pharma", polarity: f.polarity, transform: "level", ...(f.fresh_allowance_days ? { fresh_allowance_days: f.fresh_allowance_days } : {}), params: { feed: f.feed, firm: co.fda_firm, firms: [co.fda_firm, ...(co.fda_aliases || [])], labelers: co.dailymed_labelers || [co.fda_firm] } });
       }
     }
   }
 
   for (const f of cfg.openfda.feeds) {
-    series.push({ series_id: `openfda:${f.metric_name}`, source_id: "openfda", entity_id: "us-drug-market", metric_name: f.metric_name, label: f.label, unit: "count", frequency: "weekly", category: "health", industry: "pharma", polarity: f.polarity, transform: "level", params: { feed: f.feed } });
+    series.push({ series_id: `openfda:${f.metric_name}`, source_id: "openfda", entity_id: "us-drug-market", metric_name: f.metric_name, label: f.label, unit: "count", frequency: "weekly", category: "health", industry: "pharma", polarity: f.polarity, transform: "level", ...(f.fresh_allowance_days ? { fresh_allowance_days: f.fresh_allowance_days } : {}), params: { feed: f.feed } });
   }
 
   // Regions (Batch 5.1): one geography entity per US state or territory (us-tx) and Canadian province or

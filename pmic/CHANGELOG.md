@@ -30,6 +30,16 @@
   figure is already covered by EIA's daily nuclear outages (eiaapi nuclear_outage_pct_daily / _mw_daily); per-plant
   status is not. Customer outages: EAGLE-I's site did not answer, OE-417 is a browser-only form site with no data
   file, and poweroutage.us refuses automated requests and is commercial. Both stay skipped (free, not paid).
+- Alert triage (Pi, 231 open on 2026-12-13): 128 were World Bank governance estimates (WGI, scale -2.5 to 2.5)
+  rejected because their unit was "index", which must be positive; every negative country score was being dropped.
+  Unit is now "score"; the next World Bank pass re-reads them (the window is retention-based). 4 FAERS series were
+  stale only because FDA publishes adverse-event reports about a quarter late: they now carry fresh_allowance_days 130.
+  One-off alerts (outlier, impossible_value, gap, cross_source_mismatch) now close after 30 days without recurring;
+  api_failure and stale still close only when the source recovers. Left open on purpose: SEC tags a company stopped
+  reporting (Apple interest expense since 2023, Amazon and Pfizer buybacks), CWFIS 502s (Canada's fire server, 2 days),
+  EIA's 2025 holiday gaps, and EIA's own bad forecast value (152,410%, rightly rejected). OECD leading indicators
+  fail with HTTP 500 from the Pi every run (62 days) but answer from the PC through the same code: needs the Pi's
+  logged error body. Tests 296/296 (collector.test.js +3).
 
 ## Pricing tests and buyer interviews (Batch C.4, built 2026-12-13)
 
