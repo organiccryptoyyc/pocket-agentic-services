@@ -14,7 +14,7 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
-## Fixes after the batches: supplier time budget, alerts triage, sources retried (2026-12-13, branch pmic/fixes-dec13)
+## Fixes after the batches: supplier time budget, alerts triage, sources retried (2026-12-13, merged to main as 9e0bb6e)
 
 - Supplier compliance (and so /score and the supplier dossier): each record set (screening list, EPA ECHO, OSHA)
   now has a 22 s budget (SUPPLIER_BUDGET_MS). A set that runs past it answers "unavailable" with the reason, the
@@ -22,6 +22,8 @@
   going and fills the cache, so the next call is fast. Lockheed (ZFN2JJXBLZT3) /score answered on MainNet in 6.6 s
   and Northrop in 11.8 s on 2026-12-13; the earlier timeouts matched a cold screening-list load after a restart.
   Test: supplier-risk.test.js +1 (293/293).
+  Deployed 2026-12-13 (pmic-hub, supplier 0.8.0, both healthy). Lockheed /compliance over MainNet straight after the
+  restart, with the screening list loading cold (read at 13:58:29Z): HTTP 200 in 12.0 s, all three record sets read.
 - `bin/alerts.js`: read-only triage of open data-quality alerts (by kind, by kind and source, noisiest series).
   Pi: `curl -s https://raw.githubusercontent.com/organiccryptoyyc/pocket-agentic-services/main/pmic/bin/alerts.js | docker exec -i -w /app pmic-collector node -`
 - `docs/licensing/permission-requests.md`: Polymarket commercial-use request (ToS 4.2 and 10.6), draft, owner sends;
