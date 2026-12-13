@@ -6,7 +6,7 @@ owner sends each from their own account and records the reply here and in the pl
 | Source | Used by | Status |
 |---|---|---|
 | Polymarket Gamma API | prediction-market-intel (whole service); pmic-macro-signals fed-consensus brief | Sent 2026-12-13 to hello@polymarket.com; awaiting reply |
-| IMF World Economic Outlook (SDMX) | pmic-macro-signals imf-outlook brief (32 series) | Drafted 2026-12-13; owner sends to copyright@imf.org |
+| IMF World Economic Outlook (SDMX) | pmic-macro-signals imf-outlook brief (32 series) | Sent 2026-12-13; auto-reply points to Copyright Clearance Center (copyright.com), likely a paid licence |
 
 ## Polymarket
 
