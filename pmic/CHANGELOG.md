@@ -14,6 +14,23 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Pricing tests and buyer interviews (Batch C.4, built 2026-12-13)
+
+Branch `pmic/pricing-interviews`. Plan R21 (test $0.01 lookups up to $25-$250/month monitoring) and R23
+(willingness to pay before large ingestion work).
+
+- **[`packs/docs/pricing-and-interviews.md`](packs/docs/pricing-and-interviews.md):** usage baseline, three pricing
+  tests, a buyer interview kit (segments mapped to the Phase 5-7 gates, invitation, 20-minute guide with price
+  questions, tracker) and a go / no-go rule per phase.
+- **Usage, 2026-12-06 15:08 to 2026-12-13 02:00 UTC (indexer, MainNet):** 359 outside relays (9.90 POKT) from 12
+  outside apps, one per listed service, all the gateway's; 118 relays from our own test apps. Supplier and energy:
+  no outside relays (not on the portal yet). No paying customer can be named.
+- **Finding:** a 30-day watch is one call, so monitoring costs $0.005-$0.025 a month on the portal against R21's
+  $25-$250. Pocket prices per service, so a monthly price needs its own service (test B, 1,000 POKT registration).
+- **Gate note:** the first Phase 5-7 products were built before this check, so each gate is now keep investing or
+  pause, decided on the interview evidence.
+- No deploy or card change.
+
 ## Data coverage summary (Batch C.3, done 2026-12-13)
 
 Branch `pmic/coverage`, merged to main as 7a541ef. Owner request (2026-12-12): new data points, total, scoring
