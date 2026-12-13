@@ -120,7 +120,7 @@ test("probes: version, health and the PSM healthz path", async () => {
 
 test("macro bundle: every vertical is a scored, cited brief", async () => {
   const list = (await call("pmic-macro-signals", "POST", "/v1/verticals", {})).json;
-  assert.equal(list.count, 28);
+  assert.equal(list.count, 27, "imf-outlook retired 2026-12-13");
   for (const id of ["housing", "consumer", "country-risk", "health-systems", "education", "yield-curve", "bank-health", "global-rates-fx"]) assert.ok(list.verticals.some((v) => v.id === id), `batch 2 vertical ${id}`);
   for (const v of list.verticals) {
     const r = await call("pmic-macro-signals", "POST", "/v1/brief", { vertical: v.id });
@@ -158,7 +158,7 @@ test("macro bundle: every vertical is a scored, cited brief", async () => {
 
 test("macro overview and inflation calculator", async () => {
   const o = (await call("pmic-macro-signals", "POST", "/v1/overview", {})).json;
-  assert.equal(o.count, 28);
+  assert.equal(o.count, 27);
   assert.ok(o.briefs.every((b) => b.status === "ok"));
   const range = (await call("pmic-macro-signals", "POST", "/v1/inflation/adjust", { amount: 100, from: "1990-01" }));
   assert.equal(range.status, 400);
@@ -323,7 +323,7 @@ test("macro batch 2: yield curve, bank health, euro rates and metals", async () 
   assert.equal(eu.inputs.find((m) => m.series_id === "ecb:FM.B.U2.EUR.4F.KR.DFR.LEV").scoring, "percentile_inverted", "a higher ECB rate reads as tighter");
   assert.equal(eu.watch.filter((m) => m.series_id.startsWith("ecb:EXR.")).length, 5);
   const com = (await call("pmic-macro-signals", "POST", "/v1/brief", { vertical: "commodities" })).json;
-  assert.ok(com.inputs.some((m) => m.series_id === "fred:PALUMUSDM"));
+  assert.ok(com.inputs.some((m) => m.series_id === "pinksheet:aluminum" && m.value.current > 0));
   assert.ok(com.watch.some((m) => m.series_id === "pinksheet:gold" && m.value.current > 0), "gold from the Pink Sheet workbook");
 });
 
@@ -530,10 +530,13 @@ test("batch 4 verticals: every one is a scored, cited brief", async () => {
   const pk = await call("pmic-public-sector-signals", "POST", "/v1/evidence-packet", { entity_id: "ca-procurement" });
   assert.equal(pk.status, 200, JSON.stringify(pk.json));
   assert.ok(pk.json.items.length > 0 && pk.json.items.every((i) => i.source_id === "canadabuys"));
-  const imf = (await call("pmic-macro-signals", "POST", "/v1/brief", { vertical: "imf-outlook" })).json;
-  assert.equal(imf.status, "ok");
-  assert.equal(imf.country_scores.length, 8);
-  assert.equal(imf.metrics.length, 4);
+  // imf-outlook was retired (2026-12-13): callers are pointed at global-compare, which now lists debt.
+  const imf = await call("pmic-macro-signals", "POST", "/v1/brief", { vertical: "imf-outlook" });
+  assert.equal(imf.status, 400);
+  assert.equal(imf.json.error.code, "retired_vertical", JSON.stringify(imf.json));
+  assert.equal(imf.json.error.use, "global-compare");
+  const gc = (await call("pmic-macro-signals", "POST", "/v1/brief", { vertical: "global-compare" })).json;
+  assert.ok(gc.metrics.some((m) => m.metric === "government_debt_pct_gdp" || m.metric_name === "government_debt_pct_gdp"), JSON.stringify(gc.metrics).slice(0, 300));
   const jpm = (await call("pmic-company-signals", "POST", "/v1/brief", { vertical: "interest-coverage", entity_id: "jpm" })).json;
   assert.ok(jpm.status !== "ok" || jpm.inputs.every((m) => !/interest_expense/.test(m.series_id)), "banks have no interest expense input");
 });

@@ -115,12 +115,12 @@ test("FRED vs BLS cross_check groups are recorded once per observation, with dis
   assert.deepEqual({ ...q }, { calls: all.length, disagreements: all.filter((r) => r.agreement === "disagree").length });
 });
 
-test("Tier 1: CPI and GDP pairs, World Bank vs IMF, CISA vs NVD, Pocket indexer vs chain", async () => {
+test("Tier 1: CPI and GDP pairs, CISA vs NVD, Pocket indexer vs chain", async () => {
   const { verify } = require("../lib/verify");
   const db = dbLib.open({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), "pmic-tier1-")) });
   const base = makeFetch(catalog, { now: NOW, blsMirrorsFred: true });
   await collectOnce(db, catalog, { now: NOW, dataDir: os.tmpdir(), env: { BEA_API_KEY: "test", PMIC_VERIFY: "0" }, fetchImpl: base,
-    sources: ["fred", "bls", "bea", "worldbank", "imf", "cisa", "pokt"], force: true });
+    sources: ["fred", "bls", "bea", "cisa", "pokt"], force: true });
   const latest = (id) => db.prepare("SELECT observation_time t, metric_value v FROM observations WHERE series_id = ? ORDER BY observation_time DESC LIMIT 2").all(id);
   const set = (id, t, v) => db.prepare("UPDATE observations SET metric_value = ? WHERE series_id = ? AND observation_time = ?").run(v, id, t);
   // CPI: BLS equal to FRED -> agree
@@ -130,11 +130,6 @@ test("Tier 1: CPI and GDP pairs, World Bank vs IMF, CISA vs NVD, Pocket indexer 
   const [g0, g1] = latest("fred:GDPC1");
   const rate = (Math.pow(g0.v / g1.v, 4) - 1) * 100;
   set("bea:NIPA:T10101:1", g0.t, Math.round((rate + 0.1) * 10) / 10);
-  // World Bank vs IMF, latest common year before 2026: GDP 0.5 off -> partial, unemployment 0.1 off -> agree
-  const wbG = latest("worldbank:us:NY.GDP.MKTP.KD.ZG")[0];
-  set("imf:us:NGDP_RPCH", wbG.t, wbG.v + 0.5);
-  const wbU = latest("worldbank:us:SL.UEM.TOTL.ZS")[0];
-  set("imf:us:LUR", wbU.t, wbU.v + 0.1);
   const kev = latest("cisa:kev_added_weekly");
   const fetchImpl = async (url, init, opts) => {
     const u = new URL(url);
@@ -156,8 +151,6 @@ test("Tier 1: CPI and GDP pairs, World Bank vs IMF, CISA vs NVD, Pocket indexer 
   const by = (field, svc) => rows(db).filter((r) => r.field === field && r.upstream_service === svc).map((r) => r.agreement);
   assert.deepEqual(by("series:fred:CPIAUCSL", "bls"), ["agree"]);
   assert.deepEqual(by("series:fred:GDPC1", "bea"), ["agree"]);
-  assert.deepEqual(by("series:worldbank:us:NY.GDP.MKTP.KD.ZG", "imf"), ["partial"]);
-  assert.deepEqual(by("series:worldbank:us:SL.UEM.TOTL.ZS", "imf"), ["agree"]);
   assert.equal(by("series:cisa:kev_added_weekly", "nvd").length, 2, "the 2 complete weeks before the newest");
   assert.ok(kev.length === 2);
   assert.ok(by("series:cisa:kev_added_weekly", "nvd").every((a) => a === "agree"));

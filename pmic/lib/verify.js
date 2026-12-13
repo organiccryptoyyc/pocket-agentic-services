@@ -269,16 +269,6 @@ function checkPairs(db, catalog, ctx) {
         mode: "points", agreeTol: 0.15, partialTol: 0.5, service: "bea" }));
     }
   }
-  // World Bank vs IMF WEO, latest common year before this one (IMF also carries projections)
-  const thisYear = `${ctx.now.getUTCFullYear()}`;
-  const WB_IMF = [["NY.GDP.MKTP.KD.ZG", "NGDP_RPCH"], ["FP.CPI.TOTL.ZG", "PCPIPCH"], ["SL.UEM.TOTL.ZS", "LUR"]];
-  for (const s of catalog.series.filter((x) => x.source_id === "worldbank")) {
-    const m = WB_IMF.find(([wb]) => s.series_id.endsWith(`:${wb}`));
-    const peer = m && `imf:${s.entity_id}:${m[1]}`;
-    if (!peer || !byId.has(peer)) continue;
-    const c = common(s.series_id, peer, thisYear);
-    if (c) once(`verified:pair:${s.series_id}`, c.t, () => pairRow(ctx, { ours: s, peer, ...c, mode: "points", agreeTol: 0.3, partialTol: 1.0, service: "imf" }));
-  }
 }
 
 async function getJson(ctx, url, init) {

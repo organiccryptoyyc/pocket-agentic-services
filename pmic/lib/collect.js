@@ -59,7 +59,6 @@ const ADAPTERS = {
   nifc: require("./adapters/nifc"),
   noaa: require("./adapters/noaa"),
   tsa: require("./adapters/tsa"),
-  imf: require("./adapters/imf"),
   fedreg: require("./adapters/fedreg"),
   cms: require("./adapters/cms"),
   secftd: require("./adapters/secftd"),
