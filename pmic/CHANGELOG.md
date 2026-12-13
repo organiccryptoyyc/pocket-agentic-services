@@ -14,6 +14,23 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Fixes after the batches: supplier time budget, alerts triage, sources retried (2026-12-13, branch pmic/fixes-dec13)
+
+- Supplier compliance (and so /score and the supplier dossier): each record set (screening list, EPA ECHO, OSHA)
+  now has a 22 s budget (SUPPLIER_BUDGET_MS). A set that runs past it answers "unavailable" with the reason, the
+  score drops its confidence as for any unread set, and the relay returns inside Pocket's 30 s limit. The read keeps
+  going and fills the cache, so the next call is fast. Lockheed (ZFN2JJXBLZT3) /score answered on MainNet in 6.6 s
+  and Northrop in 11.8 s on 2026-12-13; the earlier timeouts matched a cold screening-list load after a restart.
+  Test: supplier-risk.test.js +1 (293/293).
+- `bin/alerts.js`: read-only triage of open data-quality alerts (by kind, by kind and source, noisiest series).
+  Pi: `curl -s https://raw.githubusercontent.com/organiccryptoyyc/pocket-agentic-services/main/pmic/bin/alerts.js | docker exec -i -w /app pmic-collector node -`
+- `docs/licensing/permission-requests.md`: Polymarket commercial-use request (ToS 4.2 and 10.6), draft, owner sends;
+  IMF listed as owner to decide.
+- Sources retried: NRC reactor status still refuses automated requests (HTTP 403); we respect that. Its national
+  figure is already covered by EIA's daily nuclear outages (eiaapi nuclear_outage_pct_daily / _mw_daily); per-plant
+  status is not. Customer outages: EAGLE-I's site did not answer, OE-417 is a browser-only form site with no data
+  file, and poweroutage.us refuses automated requests and is commercial. Both stay skipped (free, not paid).
+
 ## Pricing tests and buyer interviews (Batch C.4, built 2026-12-13)
 
 Branch `pmic/pricing-interviews`. Plan R21 (test $0.01 lookups up to $25-$250/month monitoring) and R23
