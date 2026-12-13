@@ -74,7 +74,8 @@ function live() {
       "30d": one("SELECT COUNT(*) n FROM events WHERE fetch_time >= ?", since(30)).n },
     event_types: all("SELECT event_type, COUNT(*) n FROM events GROUP BY event_type ORDER BY n DESC")
       .map((r) => [r.event_type, r.n]),
-    scored_series: one("SELECT COUNT(*) n FROM scores").n,
+    scored_series: one("SELECT COUNT(DISTINCT series_id) n FROM scores").n,
+    score_rows: one("SELECT COUNT(*) n FROM scores").n,
     alerts_open: one("SELECT COUNT(*) n FROM alerts WHERE resolved_at IS NULL").n,
     oldest_observation: one("SELECT MIN(observation_time) t FROM observations").t,
   };
@@ -89,6 +90,7 @@ function main() {
   const kinds = {};
   for (const r of p) for (const [k, n] of Object.entries(r.brief_kinds)) kinds[k] = (kinds[k] || 0) + n;
   const dossiers = p.flatMap((r) => r.dossiers.map((d) => ({ service_id: r.service_id, ...d })));
+  const noPacks = p.length === 0; // the collector image has no packs/: leave pack counts out instead of zeros
   const out = {
     schema: "pmic-coverage/1",
     generated_at: new Date().toISOString(),
@@ -98,8 +100,8 @@ function main() {
       series_by_source: count(c.series, "source_id"),
     },
     since_baseline: { baseline: BASELINE, new_sources: c.sources.length - BASELINE.sources,
-      new_series: c.series.length - BASELINE.series, new_briefs: briefs - BASELINE.briefs,
-      new_packs: p.length - BASELINE.packs },
+      new_series: c.series.length - BASELINE.series, new_briefs: noPacks ? null : briefs - BASELINE.briefs,
+      new_packs: noPacks ? null : p.length - BASELINE.packs },
     scoring: {
       series_scores: c.series.length, series_score_answers: c.series.length * HORIZONS,
       brief_methods: kinds, briefs, packs: p.length,
@@ -111,7 +113,7 @@ function main() {
       series_answers: c.series.length * HORIZONS,
       dossier_section_sets_per_subject: dossiers.map((d) => [d.kind, d.section_sets]),
     },
-    packs: p,
+    packs: noPacks ? "not in this image; run from a source checkout for pack counts" : p,
     live: process.argv.includes("--no-db") ? { available: false, reason: "--no-db" } : live(),
   };
   process.stdout.write(JSON.stringify(out, null, 2) + "\n");
