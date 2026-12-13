@@ -69,7 +69,7 @@ function stats(values) {
 
 function freshness(series, latestMs, nowMs) {
   const age = (nowMs - latestMs) / DAY;
-  const allow = FRESH_ALLOWANCE_DAYS[series.frequency];
+  const allow = series.fresh_allowance_days || FRESH_ALLOWANCE_DAYS[series.frequency];
   if (age <= allow) return 100;
   return Math.max(0, Math.round(100 * (1 - (age - allow) / (1.5 * allow))));
 }

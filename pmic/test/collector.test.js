@@ -220,6 +220,29 @@ test("score fields: ranges, citation, provenance back to the raw payload", async
   assert.notEqual(db.prepare("SELECT pct_change_7d FROM scores WHERE series_id = 'fred:DGS10'").get().pct_change_7d, null);
 });
 
+test("prune closes one-off alerts not seen for 30 days, leaves failures and recent ones open", async () => {
+  const { db, dir } = await fresh({ sources: ["fred"] });
+  const later = new Date(NOW.getTime() + 40 * 86400e3);
+  const ins = db.prepare("INSERT INTO alerts (kind, source_id, series_id, detail, dedupe_key, first_seen, last_seen) VALUES (?, 'fred', 'fred:DGS10', 'd', ?, ?, ?)");
+  const old = NOW.toISOString();
+  ins.run("outlier", "a1", old, old);
+  ins.run("impossible_value", "a2", old, old);
+  ins.run("api_failure", "a3", old, old);
+  ins.run("outlier", "a4", old, new Date(later.getTime() - 86400e3).toISOString());
+  const out = prune(db, catalog, dir, later);
+  assert.equal(out.alerts_closed, 2);
+  const open = db.prepare("SELECT dedupe_key FROM alerts WHERE resolved_at IS NULL ORDER BY dedupe_key").all().map((r) => r.dedupe_key);
+  assert.deepEqual(open, ["a3", "a4"]);
+});
+
+test("a series can carry its own freshness allowance (FAERS publishes with a lag)", () => {
+  const { freshness } = require("../lib/derive");
+  const now = Date.parse("2026-12-13T00:00:00Z");
+  const latest = Date.parse("2026-09-21T00:00:00Z");
+  assert.equal(freshness({ frequency: "weekly" }, latest, now), 0);
+  assert.equal(freshness({ frequency: "weekly", fresh_allowance_days: 130 }, latest, now), 100);
+});
+
 test("retention prunes by class, keeps high-severity events longer, keeps the latest score", async () => {
   const { db, dir } = await fresh({ sources: ["fred", "openfda", "worldbank"] });
   const later = new Date(NOW.getTime() + 500 * 86400e3);
@@ -327,4 +350,11 @@ test("explain follows the horizon: previous is the observation nearest to as_of 
   assert.equal((ex.explanation.match(/Largest step/g) || []).length, 1, "the label is not repeated");
   assert.match(ex.explanation, /Value went from [\d.]+ percent on \d{4}-\d{2}-\d{2} to 4\.2 percent on /);
   assert.ok(ex.largest_steps.every((st) => String(st.change).length <= 6), "no float noise in steps");
+});
+
+test("World Bank governance estimates may be negative (scale -2.5 to 2.5)", () => {
+  const { impossible } = require("../lib/qc");
+  const s = catalog.series.find((x) => x.series_id === "worldbank:br:GOV_WGI_CC.EST");
+  assert.ok(s, "WGI series in the catalog");
+  assert.equal(impossible(s, -0.47), null);
 });

@@ -14,6 +14,32 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Fixes after the batches: supplier time budget, alerts triage, sources retried (2026-12-13, branch pmic/fixes-dec13)
+
+- Supplier compliance (and so /score and the supplier dossier): each record set (screening list, EPA ECHO, OSHA)
+  now has a 22 s budget (SUPPLIER_BUDGET_MS). A set that runs past it answers "unavailable" with the reason, the
+  score drops its confidence as for any unread set, and the relay returns inside Pocket's 30 s limit. The read keeps
+  going and fills the cache, so the next call is fast. Lockheed (ZFN2JJXBLZT3) /score answered on MainNet in 6.6 s
+  and Northrop in 11.8 s on 2026-12-13; the earlier timeouts matched a cold screening-list load after a restart.
+  Test: supplier-risk.test.js +1 (293/293).
+- `bin/alerts.js`: read-only triage of open data-quality alerts (by kind, by kind and source, noisiest series).
+  Pi: `curl -s https://raw.githubusercontent.com/organiccryptoyyc/pocket-agentic-services/main/pmic/bin/alerts.js | docker exec -i -w /app pmic-collector node -`
+- `docs/licensing/permission-requests.md`: Polymarket commercial-use request (ToS 4.2 and 10.6), draft, owner sends;
+  IMF listed as owner to decide.
+- Sources retried: NRC reactor status still refuses automated requests (HTTP 403); we respect that. Its national
+  figure is already covered by EIA's daily nuclear outages (eiaapi nuclear_outage_pct_daily / _mw_daily); per-plant
+  status is not. Customer outages: EAGLE-I's site did not answer, OE-417 is a browser-only form site with no data
+  file, and poweroutage.us refuses automated requests and is commercial. Both stay skipped (free, not paid).
+- Alert triage (Pi, 231 open on 2026-12-13): 128 were World Bank governance estimates (WGI, scale -2.5 to 2.5)
+  rejected because their unit was "index", which must be positive; every negative country score was being dropped.
+  Unit is now "score"; the next World Bank pass re-reads them (the window is retention-based). 4 FAERS series were
+  stale only because FDA publishes adverse-event reports about a quarter late: they now carry fresh_allowance_days 130.
+  One-off alerts (outlier, impossible_value, gap, cross_source_mismatch) now close after 30 days without recurring;
+  api_failure and stale still close only when the source recovers. Left open on purpose: SEC tags a company stopped
+  reporting (Apple interest expense since 2023, Amazon and Pfizer buybacks), CWFIS 502s (Canada's fire server, 2 days),
+  EIA's 2025 holiday gaps, and EIA's own bad forecast value (152,410%, rightly rejected). OECD leading indicators: the Pi's log shows OECD's own "HTTP 500: Internal server error", not a fault in our
+  request; the 13:52Z pass on 2026-12-13 succeeded and closed the 8 alerts. Left as is (hourly retry after a failure). Tests 296/296 (collector.test.js +3).
+
 ## Pricing tests and buyer interviews (Batch C.4, built 2026-12-13)
 
 Branch `pmic/pricing-interviews`. Plan R21 (test $0.01 lookups up to $25-$250/month monitoring) and R23
