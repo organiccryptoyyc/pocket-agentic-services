@@ -14,6 +14,38 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## IMF data replaced by World Bank data (2026-12-13, branch pmic/imf-to-worldbank, not merged)
+
+The IMF's terms need written permission for commercial reuse. The owner emailed copyright@imf.org on
+2026-12-13; the auto-reply sends reuse requests to the Copyright Clearance Center, which is a paid
+licence. Per the standing rule (skip paid sources), IMF data comes out and World Bank data
+(CC BY 4.0, commercial use allowed) replaces it. The owner chose this on 2026-12-13.
+
+- **`imf` source retired and purged.** Its 32 series (WEO growth, inflation, unemployment and debt for 8
+  countries) are removed, `lib/adapters/imf.js` is deleted, and `imf` is on `purged_sources`, so the Pi
+  and the hub delete every stored IMF row and raw file on their next start. The World Bank vs IMF
+  cross-check in `lib/verify.js` goes with it.
+- **`imf-outlook` brief retired (Macro 0.15.0, 27 briefs).** A call for it now gets a 400
+  `retired_vertical` that names `global-compare` as the replacement.
+- **`global-compare` gains central government debt (% of GDP)**, World Bank `GC.DOD.TOTL.GD.ZS`. The
+  World Bank reports it for the US, UK, Brazil and Canada (2024: 115.8%, 130.7%, 81.9%, 64.1%); China,
+  Japan and Germany have none and India's stops in 2018, so those four are skipped. Growth, inflation
+  and unemployment were already in this brief. What is lost: the IMF's projections for future years.
+- **IMF metal prices on FRED replaced too.** Copper, aluminum, nickel, zinc and iron ore on FRED
+  (`PCOPPUSDM` and four others) are IMF Primary Commodity Prices, so IMF terms apply. They are replaced
+  by the same five from the World Bank Pink Sheet (`pinksheet:copper`, `:aluminum`, `:nickel`, `:zinc`,
+  `:iron_ore`), which the hub already reads for gold, silver and platinum. The `commodities` brief now
+  uses them. A new `purged_series` list in `config/sources.json` deletes the five FRED series' stored
+  rows while keeping the rest of FRED.
+- **Live check from this PC (2026-12-13):** Pink Sheet, 8 series, 200 values, no failures (November
+  2026: copper $13,109/t, aluminum $3,093, nickel $15,646, zinc $3,735, iron ore $90.6/dmt). World Bank,
+  146 series, 1,160 values, no failures. No new alerts.
+- **Tests:** 296 pass. New: a purged series is deleted while its source's other series stay. The IMF
+  adapter and cross-check tests are removed.
+- **Card:** the Macro card changes (IMF is no longer named), 3,879 bytes; it needs re-registering.
+- **After merge:** deploy the hub and Macro 0.15.0; owner updates the Pi (pull, rebuild) and runs
+  forced passes for `pinksheet` and `worldbank`; owner re-registers the Macro card.
+
 ## Fixes after the batches: supplier time budget, alerts triage, sources retried (2026-12-13, merged to main as 9e0bb6e)
 
 - Supplier compliance (and so /score and the supplier dossier): each record set (screening list, EPA ECHO, OSHA)

@@ -273,9 +273,9 @@ POST https://agent.pocket.network/v1/pmic-crypto-signals/v1/token-risk
 
 **US and global macro: regime, inflation, labour, rates, credit stress, electricity and the release calendar.**
 
-Scored US and global macro briefs from official public data (FRED, BLS, BEA, EIA, Census, TreasuryDirect, ECB, FDIC, CFPB, World Bank, IMF, OECD), an economic release calendar (BLS, BEA), plus Pocket Network health. Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. Includes a CPI inflation calculator. The fed-consensus brief sets Polymarket's odds for the next FOMC meeting beside the bond market (2-year yield vs fed funds) and the inflation and jobs data, and says whether they agree. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.
+Scored US and global macro briefs from official public data (FRED, BLS, BEA, EIA, Census, TreasuryDirect, ECB, FDIC, CFPB, World Bank, OECD), an economic release calendar (BLS, BEA), plus Pocket Network health. Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. Includes a CPI inflation calculator. The fed-consensus brief sets Polymarket's odds for the next FOMC meeting beside the bond market (2-year yield vs fed funds) and the inflation and jobs data, and says whether they agree. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.
 
-version 0.14.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
+version 0.15.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
 
 | Route | What it does |
 |---|---|
@@ -305,7 +305,7 @@ Briefs (`POST /v1/brief {"vertical": "…"}`; `POST /v1/verticals {}` lists them
 | `fed-consensus` | Do prediction markets, the bond market and the economic data agree on the Fed's next move? | listed |
 | `credit-stress` | Is consumer or bank credit stress rising? | listed |
 | `commodities` | Are energy, metals and freight adding cost pressure? | listed |
-| `global-compare` | How do these economies compare on growth, inflation and jobs? | listed |
+| `global-compare` | How do these economies compare on growth, inflation, jobs and debt? | listed |
 | `housing` | Is US housing heating up or cooling down? | listed |
 | `consumer` | How strong is the US consumer: spending, income and credit? | listed |
 | `country-risk` | How stable and well governed is each of these countries? | listed |
@@ -323,7 +323,6 @@ Briefs (`POST /v1/brief {"vertical": "…"}`; `POST /v1/verticals {}` lists them
 | `supply-chain-pressure` | Are freight costs and inventories signalling supply chain stress? | listed |
 | `food-inflation` | Are grocery and restaurant prices rising faster than usual? | listed |
 | `state-labor` | How do the largest US states compare on unemployment and job growth? | listed |
-| `imf-outlook` | What does the IMF project for growth, inflation, jobs and debt in the major economies? | listed |
 | `economic-calendar` | Which major US data releases are coming up, and how unusual were the latest ones? | listed |
 | `leading-indicators` | Which major economies are heading into an upturn or a slowdown? | listed |
 

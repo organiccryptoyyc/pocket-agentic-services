@@ -25,7 +25,7 @@ async function run(sources, env = ENV) {
 const obs = (db, id) => db.prepare("SELECT observation_time t, metric_value v FROM observations WHERE series_id = ? ORDER BY observation_time").all(id);
 
 test("batch 4 sources collect against the stub", async () => {
-  const { db, summary } = await run(["pokt", "nifc", "noaa", "tsa", "imf", "fedreg", "cms", "secftd"]);
+  const { db, summary } = await run(["pokt", "nifc", "noaa", "tsa", "fedreg", "cms", "secftd"]);
   for (const s of summary.sources) assert.equal(s.failed.length, 0, `${s.source_id}: ${JSON.stringify(s.failed[0])}`);
   for (const id of ["pokt:estimated_relays_weekly", "pokt:claimed_relays_weekly", "pokt:staked_suppliers", "pokt:staked_apps"]) assert.ok(obs(db, id).length >= 20, id);
   assert.ok(obs(db, "pokt:estimated_relays_weekly").every((o) => o.v > 5e9), "relays read as numbers, not strings");
@@ -34,9 +34,6 @@ test("batch 4 sources collect against the stub", async () => {
   assert.ok(obs(db, "noaa:temperature_departure").some((o) => o.v < 0), "departures keep their sign");
   const tsa = obs(db, "tsa:passengers_weekly");
   assert.ok(tsa.length >= 50 && tsa.every((o) => o.v > 1e7), "weekly sums of daily counts");
-  const imf = obs(db, "imf:de:NGDP_RPCH");
-  assert.ok(imf.length >= 5);
-  assert.equal(imf[imf.length - 1].t, "2027-01-01", "projections stop at next year");
   assert.ok(obs(db, "fedreg:significant_rules_monthly").length >= 20);
   const cms = obs(db, "cms:medicare_beneficiaries");
   assert.ok(cms.length >= 12, `cms rows: ${cms.length}`);
@@ -61,12 +58,6 @@ test("tsa table: date and count pairs", () => {
   const { dailyRows } = require("../lib/adapters/tsa");
   const html = '<tr><td class="x">10/2/2026</td><td class="x">2,612,113</td></tr><tr><td>10/1/2026</td><td>2,401,007</td></tr>';
   assert.deepEqual(dailyRows(html), [["2026-10-02", 2612113], ["2026-10-01", 2401007]]);
-});
-
-test("imf SDMX: series per country, observations as numbers", () => {
-  const { seriesOf } = require("../lib/adapters/imf");
-  const xml = '<Series COUNTRY="USA" INDICATOR="LUR" FREQUENCY="A"><Obs TIME_PERIOD="2025" OBS_VALUE="4.2"/><Obs TIME_PERIOD="2026" OBS_VALUE="NaN"/></Series>';
-  assert.deepEqual(seriesOf(xml), [{ country: "USA", indicator: "LUR", obs: [{ year: "2025", value: 4.2 }] }]);
 });
 
 test("cms month names to dates", () => {

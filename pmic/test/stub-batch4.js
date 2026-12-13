@@ -1,7 +1,7 @@
 // Test-only upstream stub for the batch 4 sources, in each API's response shape as seen live on
 // 2026-10-04: the Pocket indexer's GraphQL aliases, ArcGIS statistics,
-// NOAA Climate at a Glance {data}, the TSA passenger table, IMF
-// SDMX XML, Federal Register {count}, data.cms.gov rows and SEC fails-to-deliver zips.
+// NOAA Climate at a Glance {data}, the TSA passenger table,
+// Federal Register {count}, data.cms.gov rows and SEC fails-to-deliver zips.
 "use strict";
 
 const { zip } = require("./stub-batch2");
@@ -101,15 +101,6 @@ function batch4(u, init, now, json) {
       rows.push(`<tr><td class="views-field">${x.getUTCMonth() + 1}/${x.getUTCDate()}/${year}</td><td class="views-field">${(2400000 + (hash(d) % 400000)).toLocaleString("en-US")}</td></tr>`);
     }
     return { status: 200, ok: true, text: `<html><table><thead><tr><th>Date</th><th>Numbers</th></tr></thead><tbody>${rows.join("\n")}</tbody></table></html>`, contentType: "text/html" };
-  }
-  if (u.host === "api.imf.org") {
-    const [countries, indicator] = u.pathname.split("/").pop().split(".");
-    const series = countries.split("+").map((c) => {
-      const obs = [];
-      for (let y = 2000; y <= now.getUTCFullYear() + 5; y++) obs.push(`<Obs TIME_PERIOD="${y}" OBS_VALUE="${(2 + (hash(c + indicator + y) % 600) / 100).toFixed(3)}"/>`);
-      return `<Series COUNTRY="${c}" INDICATOR="${indicator}" FREQUENCY="A" SCALE="0">${obs.join("")}</Series>`;
-    });
-    return { status: 200, ok: true, text: `<?xml version="1.0"?><message:StructureSpecificData><message:DataSet>${series.join("")}</message:DataSet></message:StructureSpecificData>`, contentType: "application/xml" };
   }
   if (u.host === "www.federalregister.gov") {
     if (u.searchParams.get("per_page") === "50") {

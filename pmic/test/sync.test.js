@@ -104,7 +104,21 @@ test("a purged source's rows and raw files are deleted on catalog sync", async (
   require("../lib/raw").purgeSources(dir, purged.purged_sources);
   for (const t of ["observations", "scores", "fetch_logs", "series", "sources"]) assert.equal(db.prepare(`SELECT COUNT(*) n FROM ${t} WHERE source_id = 'nifc'`).get().n, 0, t);
   assert.equal(fs.existsSync(path.join(dir, "raw", "nifc")), false);
-  assert.deepEqual(catalog.purged_sources, ["defillama"]);
+  assert.deepEqual(catalog.purged_sources, ["defillama", "imf"]);
+});
+
+test("a purged series is deleted on catalog sync; the rest of its source stays (2026-12-13)", async () => {
+  const catalog = catalogLib.load();
+  assert.deepEqual(catalog.purged_series, ["fred:PCOPPUSDM", "fred:PALUMUSDM", "fred:PNICKUSDM", "fred:PZINCUSDM", "fred:PIORECRUSDM"]);
+  const now = new Date("2026-10-04T06:00:00Z");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pmic-purge-series-"));
+  const db = dbLib.open({ dataDir: dir });
+  await collectOnce(db, catalog, { now, dataDir: dir, env: {}, sources: ["nifc"], fetchImpl: makeFetch(catalog, { now }) });
+  const [gone, kept] = db.prepare("SELECT series_id FROM series WHERE source_id = 'nifc' ORDER BY series_id LIMIT 2").all().map((r) => r.series_id);
+  assert.ok(db.prepare("SELECT COUNT(*) n FROM observations WHERE series_id = ?").get(gone).n > 0);
+  dbLib.syncCatalog(db, { ...catalog, purged_series: [gone] }, now.toISOString());
+  for (const t of ["observations", "scores", "series"]) assert.equal(db.prepare(`SELECT COUNT(*) n FROM ${t} WHERE series_id = ?`).get(gone).n, 0, t);
+  assert.ok(db.prepare("SELECT COUNT(*) n FROM observations WHERE series_id = ?").get(kept).n > 0, "the source's other series stay");
 });
 
 test("Batch 7.3: the UFLPA list the collector read is pushed whole to the hub once per change and served by /v1/reflist", async () => {

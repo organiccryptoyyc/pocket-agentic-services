@@ -101,8 +101,13 @@ function horizonOf(body, fallback = PACK.default_horizon) {
   return h;
 }
 
+// Briefs taken off sale, with what replaces them, so an old caller gets a clear answer.
+const RETIRED = { "imf-outlook": { use: "global-compare", reason: "IMF data needs a commercial licence; the same indicators now come from the World Bank (CC BY 4.0)", date: "2026-12-13" } };
+
 function verticalOf(body) {
   const id = body.vertical;
+  const old = typeof id === "string" && !VERTICALS.has(id) && RETIRED[id];
+  if (old) throw new ClientError(400, "retired_vertical", `vertical '${id}' was retired on ${old.date}: ${old.reason}. Use '${old.use}'.`, { field: "vertical", use: old.use, see: "POST /v1/verticals" });
   if (typeof id !== "string" || !VERTICALS.has(id)) throw new ClientError(400, "unknown_vertical", `field 'vertical' must be one of: ${[...VERTICALS.keys()].join(", ")}`, { field: "vertical", valid: [...VERTICALS.keys()], see: "POST /v1/verticals" });
   return VERTICALS.get(id);
 }

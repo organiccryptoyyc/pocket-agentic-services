@@ -7,7 +7,7 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 
 | Service ID | Verticals | Needs `entity_id` |
 |---|---|---|
-| `pmic-macro-signals` | macro-regime, inflation, labor, rates, credit-stress, commodities, global-compare, housing, consumer, country-risk, health-systems, education, yield-curve, bank-health, global-rates-fx, treasury-demand, energy-supply, electricity (Batch 7.1), trade-flows, business-formation, pokt-network-health, supply-chain-pressure, food-inflation, state-labor, imf-outlook, economic-calendar, leading-indicators (+ CPI inflation calculator) | no |
+| `pmic-macro-signals` | macro-regime, inflation, labor, rates, credit-stress, commodities, global-compare, housing, consumer, country-risk, health-systems, education, yield-curve, bank-health, global-rates-fx, treasury-demand, energy-supply, electricity (Batch 7.1), trade-flows, business-formation, pokt-network-health, supply-chain-pressure, food-inflation, state-labor, economic-calendar, leading-indicators (+ CPI inflation calculator) | no |
 | `pmic-company-signals` | fundamentals, filing-risk, insider-activity, balance-sheet, peer-ranking, public-attention, earnings-quality, shareholder-returns, interest-coverage, investment-cycle, settlement-fails, institutional-ownership | yes: aapl, msft, nvda, amzn, wmt, jpm, bac, xom, pfe, lly, jnj, unh, nflx, dis |
 | `pmic-pharma-signals` | drug-market, company-safety, clinical-pipeline, drug-shortages, device-safety, drug-prices, fda-enforcement, manufacturing-concentration, api-supply, company-manufacturing | company-safety, clinical-pipeline and company-manufacturing: pfe, lly, jnj |
 | `pmic-public-sector-signals` | product-recalls, political-money, federal-spending, natural-hazards, cyber-threat, disease-activity, hazard-exposure (per state or province: `entity_id` us-tx, ca-bc or a name), wildfire-activity, climate-anomaly, travel-demand, rulemaking, medicare-providers, legislation, environmental-compliance, nonprofit-finance | no |
@@ -17,7 +17,7 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 
 All data is free and public (FRED, BLS, BEA, SEC EDGAR, openFDA, World Bank, ECB, FDIC, CFPB, Wikimedia,
 ClinicalTrials.gov, CPSC, NHTSA, FEC, Senate LDA, USAspending, Treasury, FEMA, USGS, NWS, CISA, NVD, CDC,
-EIA, Census, IMF, OECD, the Pocket Network indexer, NIFC, NOAA NCEI, TSA, Federal Register,
+EIA, Census, OECD, the Pocket Network indexer, NIFC, NOAA NCEI, TSA, Federal Register,
 Congress.gov, EPA ECHO, CMS, IRS Form 990 extracts, SEC fails-to-deliver and 13F data sets, FDA warning
 letters, BLS and BEA release calendars). Paid or
 subscription sources are skipped for now; see `pmic/CHANGELOG.md`.
@@ -319,8 +319,8 @@ for revenue, operating income and operating cash flow; levels for operating marg
 current ratio). Each metric gives first place 100 and last place 0, and a company's score is the mean
 of its positions. It compares companies with each other, unlike every other vertical.
 
-**Country comparison** (global-compare, country-risk, health-systems, education, imf-outlook,
-leading-indicators) ranks the 8 countries on each World Bank, IMF or OECD indicator. It gives each country
+**Country comparison** (global-compare, country-risk, health-systems, education,
+leading-indicators) ranks the 8 countries on each World Bank or OECD indicator. It gives each country
 the mean of its directional scores, which compare the country with its own history.
 **state-labor** is the same table for the 12 largest US states (`unit_word: "states"`); pass
 `countries` as state ids such as `["us-ca","us-tx"]`.

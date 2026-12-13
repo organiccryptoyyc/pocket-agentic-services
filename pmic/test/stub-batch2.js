@@ -37,11 +37,14 @@ function zip(files) {
   return Buffer.concat([...locals, cd, end]);
 }
 
+// Industrial metals ($/mt; iron ore $/dmt), the IMF metal prices on FRED were replaced by these (2026-12-13).
+const METALS = [["Aluminum", 2500], ["Iron ore, cfr spot", 105], ["Copper", 9500], ["Nickel", 16000], ["Zinc", 2800]];
+
 function pinkSheetXlsx(now) {
   const shared = ["World Bank Commodity Price Data (The Pink Sheet)", "Crude oil, average", "Gold", "Silver", "Platinum", "($/troy oz)"];
   const rows = [
     `<row r="1"><c r="A1" t="s"><v>0</v></c></row>`,
-    `<row r="5"><c r="A5"/><c r="B5" t="s"><v>1</v></c><c r="C5" t="s"><v>2</v></c><c r="D5" t="s"><v>4</v></c><c r="E5" t="inlineStr"><is><t>Silver</t></is></c></row>`,
+    `<row r="5"><c r="A5"/><c r="B5" t="s"><v>1</v></c><c r="C5" t="s"><v>2</v></c><c r="D5" t="s"><v>4</v></c><c r="E5" t="inlineStr"><is><t>Silver</t></is></c>${METALS.map(([n], k) => `<c r="${"FGHIJ"[k]}5" t="inlineStr"><is><t>${n}</t></is></c>`).join("")}</row>`,
     `<row r="6"><c r="C6" t="s"><v>5</v></c></row>`,
   ];
   let r = 7;
@@ -49,7 +52,7 @@ function pinkSheetXlsx(now) {
     for (let m = 1; m <= 12; m++) {
       if (Date.UTC(y, m - 1, 1) > now.getTime() - 35 * DAY) continue;
       const i = r;
-      rows.push(`<row r="${r}"><c r="A${r}" t="str"><v>${y}M${String(m).padStart(2, "0")}</v></c><c r="B${r}"><v>${(75 + Math.sin(i)).toFixed(2)}</v></c><c r="C${r}"><v>${(2000 + 10 * i).toFixed(2)}</v></c><c r="D${r}"><v>${(950 + Math.sin(i) * 20).toFixed(2)}</v></c><c r="E${r}"><v>${(24 + Math.cos(i)).toFixed(3)}</v></c></row>`);
+      rows.push(`<row r="${r}"><c r="A${r}" t="str"><v>${y}M${String(m).padStart(2, "0")}</v></c><c r="B${r}"><v>${(75 + Math.sin(i)).toFixed(2)}</v></c><c r="C${r}"><v>${(2000 + 10 * i).toFixed(2)}</v></c><c r="D${r}"><v>${(950 + Math.sin(i) * 20).toFixed(2)}</v></c><c r="E${r}"><v>${(24 + Math.cos(i)).toFixed(3)}</v></c>${METALS.map(([, base], k) => `<c r="${"FGHIJ"[k]}${r}"><v>${(base * (1 + 0.05 * Math.sin(i + k))).toFixed(2)}</v></c>`).join("")}</row>`);
       r++;
     }
   }

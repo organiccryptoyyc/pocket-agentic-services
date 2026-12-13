@@ -19,7 +19,7 @@ function readConfig(name) {
 }
 
 function load() {
-  const { sources, purged_sources: purged = [] } = readConfig("sources.json");
+  const { sources, purged_sources: purged = [], purged_series: purgedSeries = [] } = readConfig("sources.json");
   const cfg = readConfig("series.json");
   const retention = readConfig("retention.json");
   const bySource = new Map(sources.map((s) => [s.source_id, s]));
@@ -206,7 +206,7 @@ function load() {
     s.params = s.params || {};
   }
 
-  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, workforce, distress, energy, manufacturing, purged_sources: purged.map((x) => x.source_id) };
+  return { sources, entities, series, retention, sec: cfg.sec, openfda: cfg.openfda, regions, workforce, distress, energy, manufacturing, purged_sources: purged.map((x) => x.source_id), purged_series: purgedSeries.map((x) => x.series_id) };
 }
 
 module.exports = { load, CONFIG_DIR, ID_RE };

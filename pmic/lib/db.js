@@ -125,6 +125,11 @@ function syncCatalog(db, catalog, now = new Date().toISOString()) {
       db.prepare("DELETE FROM series WHERE source_id = ?").run(id);
       db.prepare("DELETE FROM sources WHERE source_id = ?").run(id);
     }
+    // Purged series (one series of an otherwise allowed source, e.g. IMF prices republished on FRED).
+    for (const id of catalog.purged_series || []) {
+      db.prepare("DELETE FROM observation_revisions WHERE observation_id IN (SELECT id FROM observations WHERE series_id = ?)").run(id);
+      for (const t of ["observations", "derived_metrics", "rollups_weekly", "scores", "alerts", "series"]) db.prepare(`DELETE FROM ${t} WHERE series_id = ?`).run(id);
+    }
   });
 }
 
