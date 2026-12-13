@@ -127,6 +127,17 @@ test("compliance: an unreadable source is reported as such, never as clean", asy
   assert.deepEqual(out.summary.flags, []);
 });
 
+test("compliance: a record set that runs past the time budget answers unavailable, the rest still answer", async () => {
+  const never = () => new Promise(() => {});
+  const t0 = Date.now();
+  const { out } = await R.compliance({ supplier: "acme" }, baseDeps({ csl: never, dol: never, budgetMs: 50 }));
+  assert.ok(Date.now() - t0 < 2000);
+  assert.equal(out.sanctions.status, "unavailable");
+  assert.match(out.sanctions.reason, /Consolidated Screening List took longer than/);
+  assert.equal(out.osha.status, "unavailable");
+  assert.equal(out.epa.status, "ok");
+});
+
 // SEC fixtures: annual frames CYyyyy for flows, CYyyyyQ4I for balances.
 const fy = (y, val, accn = `0001-${y}`) => ({ frame: `CY${y}`, end: `${y}-12-31`, val, accn, form: "10-K" });
 const bs = (y, val) => ({ frame: `CY${y}Q4I`, end: `${y}-12-31`, val, accn: `0001-${y}`, form: "10-K" });

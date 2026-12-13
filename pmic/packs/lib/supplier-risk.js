@@ -233,12 +233,30 @@ async function osha(key, w, deps) {
 
 // ---- compliance ----------------------------------------------------------------------------------------------------
 
+// Resolve to the record set, or to "unavailable" once the budget runs out (the read keeps going and fills the cache,
+// so the next call is usually fast).
+function within(promise, ms, what) {
+  let t;
+  const late = new Promise((resolve) => {
+    t = setTimeout(() => resolve({ status: "unavailable", reason: `${what} took longer than ${Math.round(ms / 1000)} s; try again shortly (the next answer is usually faster)` }), ms);
+    if (t.unref) t.unref();
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(t));
+}
+
 async function compliance(body, deps) {
   const w = S.windowOf(body, deps.now, 1826); // five years by default
   const r = await S.resolve(body.supplier, deps);
   const names = namesOf(r);
   const key = searchKey(names);
-  const [sx, ex, ox] = await Promise.all([sanctions(names, deps), epa(key, w, deps), osha(key, w, deps)]);
+  // Each record set gets a time budget so one slow upstream (the screening list still loading after a restart, a slow
+  // Department of Labor API) answers "unavailable" instead of running the whole relay past its 30 s deadline.
+  const budget = Number(deps.budgetMs || process.env.SUPPLIER_BUDGET_MS || 22000);
+  const [sx, ex, ox] = await Promise.all([
+    within(sanctions(names, deps), budget, "the Consolidated Screening List"),
+    within(epa(key, w, deps), budget, "EPA ECHO"),
+    within(osha(key, w, deps), budget, "the Department of Labor API"),
+  ]);
 
   const flags = [];
   if (sx.status === "match") flags.push({ severity: "severe", source: "sanctions", text: `exact name match on ${[...new Set(sx.matches.filter((m) => m.match === "exact").map((m) => m.list))].join("; ")}` });
