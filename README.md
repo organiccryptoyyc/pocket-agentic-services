@@ -1,5 +1,10 @@
 # pocket-agentic-services
 
+**Using these services?** Start with the [service catalogue](docs/services.md): the 15 services live on Pocket
+MainNet today, each with its routes, price and an example call. Then the [quickstart](docs/quickstart.md), the
+[workflow recipes](docs/workflows/README.md) and the [MCP server](mcp/README.md). Agents and crawlers:
+[`llms.txt`](llms.txt). The rest of this page is the repository's history.
+
 Five standalone [Pocket Network](https://pocket.network) service backends.
 The first four were built for Pocket's Agentic Portal builder contest
 (announced 2026-09-18, submissions due midnight EST 2026-10-12) and all

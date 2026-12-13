@@ -1,6 +1,6 @@
 {
   "name": "pocket-agent-intel-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server for organiccryptoyyc's Pocket Network services: action preflight before an agent signs, counterparty preflight, and the workflow recipes, paid per call in USDC on Base through the Pocket Agentic Portal (x402).",
   "license": "MIT",
   "repository": {

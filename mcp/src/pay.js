@@ -13,7 +13,7 @@ const usdToAtomic = (usd) => BigInt(Math.round(Number(usd) * 1e6)); // USDC has 
 
 export function readConfig(env = process.env) {
   const key = env.POCKET_PRIVATE_KEY || "";
-  const perCall = env.POCKET_MAX_PER_CALL_USD || "0.01";
+  const perCall = env.POCKET_MAX_PER_CALL_USD || "0.03"; // above the highest portal price ($0.025, 2026-12-13)
   const total = env.POCKET_MAX_TOTAL_USD || "";
   const problems = [];
   if (key && !/^0x[0-9a-fA-F]{64}$/.test(key)) problems.push("POCKET_PRIVATE_KEY must be 0x + 64 hex characters");

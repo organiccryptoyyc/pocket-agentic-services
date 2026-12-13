@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { portalUrl, callService } from "../src/portal.js";
 import { readConfig, makeBudget, BASE_NETWORK, BASE_USDC } from "../src/pay.js";
-import { TOOLS, FREE_TOOLS } from "../src/tools.js";
+import { TOOLS, FREE_TOOLS, MAX_PRICE_USD, PRICES_USD } from "../src/tools.js";
 import { verifyAnswer } from "../src/verify.js";
 
 const signed = JSON.parse(fs.readFileSync(new URL("./fixtures/beta-action-preflight-signed.json", import.meta.url), "utf8"));
@@ -56,7 +56,8 @@ test("config: no key is quote-only; a key needs a total; bad values are reported
   assert.match(noTotal.problems.join(), /POCKET_MAX_TOTAL_USD/);
   const ok = readConfig({ POCKET_PRIVATE_KEY: "0x" + "11".repeat(32), POCKET_MAX_TOTAL_USD: "1" });
   assert.equal(ok.canPay, true);
-  assert.equal(ok.perCallAtomic, 10_000n);
+  assert.equal(ok.perCallAtomic, 30_000n); // default cap $0.03, above the highest portal price ($0.025)
+  assert.ok(Number(ok.perCallAtomic) / 1e6 >= MAX_PRICE_USD, "the default cap lets every tool's call through");
   const bad = readConfig({ POCKET_PRIVATE_KEY: "nope" });
   assert.equal(JSON.stringify(bad.problems).includes("nope"), false);
   assert.equal(readConfig({ POCKET_PRIVATE_KEY: "0x" + "11".repeat(32), POCKET_MAX_TOTAL_USD: "1", POCKET_QUOTE_ONLY: "1" }).canPay, false);
@@ -122,6 +123,28 @@ test("stdio server: starts quote-only and lists every tool with its price", asyn
   const line = lines.find((l) => l.includes('"id":2'));
   assert.ok(line, "tools/list answered");
   const list = JSON.parse(line).result.tools;
-  assert.deepEqual(list.map((t) => t.name).sort(), ["action_preflight", "counterparty_preflight", "issuer_diligence", "list_treasuries", "market_risk_brief", "protocol_due_diligence", "treasury_watch", "verify_action_signature"]);
-  assert.match(list.find((t) => t.name === "market_risk_brief").description, /3 x \$0.005 = \$0.015.*Quote-only/);
+  assert.deepEqual(list.map((t) => t.name).sort(), ["action_preflight", "counterparty_preflight", "issuer_diligence", "list_treasuries", "market_brief", "market_risk_brief", "protocol_due_diligence", "treasury_watch", "verify_action_signature"]);
+  assert.match(list.find((t) => t.name === "market_risk_brief").description, /3 calls: pmic-crypto-signals \$0.005 \+ pmic-macro-signals \$0.005 \+ prediction-market-intel \$0.005 = \$0.015.*Quote-only/);
+  assert.match(list.find((t) => t.name === "protocol_due_diligence").description, /= \$0.030/);
+  assert.match(list.find((t) => t.name === "action_preflight").description, /1 call: agent-trust \$0.025 in USDC/);
+});
+
+test("prices: every paid tool's services have a portal price", () => {
+  for (const t of TOOLS) {
+    assert.ok(Array.isArray(t.services) && t.services.length > 0, t.name);
+    for (const id of t.services) assert.equal(typeof PRICES_USD[id], "number", `${t.name}: ${id}`);
+  }
+});
+
+test("market_brief: refuses other services, lists briefs, and passes vertical, entity_id and horizon", async () => {
+  const seen = [];
+  const call = async (id, path, body) => { seen.push({ id, path, body }); return { status: 200, data: { ok: true, path } }; };
+  const mb = TOOLS.find((t) => t.name === "market_brief");
+  const bad = await mb.run(call, { service: "agent-trust", vertical: "x" });
+  assert.equal(bad.error.code, "invalid_input");
+  assert.equal(seen.length, 0, "nothing called for a refused service");
+  await mb.run(call, { service: "pmic-pharma-signals", vertical: "list" });
+  assert.deepEqual(seen.pop(), { id: "pmic-pharma-signals", path: "/v1/verticals", body: {} });
+  await mb.run(call, { service: "pmic-company-signals", vertical: "distress", entity_id: "wmt", horizon: "365d" });
+  assert.deepEqual(seen.pop(), { id: "pmic-company-signals", path: "/v1/brief", body: { vertical: "distress", entity_id: "wmt", horizon: "365d" } });
 });
