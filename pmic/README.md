@@ -132,6 +132,18 @@ curl -s localhost:8088/v1/health
 curl -s -H "Authorization: Bearer $PMIC_API_TOKEN" -d '{"series_id":"fred:UNRATE"}' localhost:8088/v1/signal
 ```
 
+### History vault
+
+What the daily retention prune deletes is kept for good instead of lost (`lib/vault.js`). Before the
+prune, its rows go into one gzipped JSONL file per run, filtered by `config/vault-rights.json`
+(government and open-licence sources; held or unknown sources are kept out), sealed with the PMIC
+attestation key and chained to the previous seal, then timestamped with OpenTimestamps (free,
+anchored in Bitcoin). The Pi sends each sealed file to the hub (`/pmic-ingest/vault/put`, its own
+token, its own volume `pmic-history-vault`), which checks signature, file hash and chain and never
+overwrites a stored file. The Pi keeps each file 30 days after the hub's receipt; seals, timestamps
+and receipts stay on both. `PMIC_VAULT=dry` archives locally and prunes nothing;
+`PMIC_MAINTAIN_HOUR_UTC=10` runs maintenance off-peak. If archiving fails, nothing is pruned.
+
 Without Docker: Node 22.13+, `PMIC_DATA_DIR=/path node bin/collect.js --loop` and `node server.js`.
 Other CLI flags: `--force`, `--source fred,bls`, `--series fred:UNRATE`, `--rescore`, `--maintain`,
 `--push`. CSV export: `node bin/export.js scores | observations <series_id> | events [entity_id]`.
