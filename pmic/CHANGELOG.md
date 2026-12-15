@@ -14,6 +14,22 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Energy and supplier services on Beta; health checks withdrawn (2026-12-14)
+
+- Jinx (PNF) asked for `pmic-energy-signals` and `pmic-supplier-signals` on Beta before listing them.
+  Registered on Beta (100000 CU): energy tx 858283053B3C92746A787CFE184D2BDF0DABAF6565B791C4782EC9E0933922BC,
+  supplier tx 30B0062E03D7975C32D4C46A36FD5DFA250E505D8E3024AAA66BC997958752E0 (block 906,875).
+  Beta relayer routes both to the shared backends. Beta supplier re-staked for 14 services at the same
+  59,999.999977 POKT: tx F7E029C8E187C538172A240BE972157A8DF76E39F36A33F2B681C42A41AC94B2 (block 906,956).
+  Test apps (1,100 POKT each): `test-app-agent-trust` for supplier (tx
+  188C0B6638B73DED9C73721AF174FC67FFE929ACB65481DC319218E897B6154C); `pmic-energy-app` funded (tx
+  471E677E744EF7C3A62D4FE1A4CFC78DDFA0E8064BDAA1B417543D2C27F5E890) and staked for energy.
+- Beta relays passed: supplier `/v1/version` 0.8.0 and `trade-restrictions` 55 "normal"; energy
+  `grid-stress` for Texas 79 "easy", 3 of 3 inputs, confidence 98.
+- Health checks withdrawn: none of the gateway's REST services run active checks, our services have one
+  supplier on one host (a failed check can't steer traffic), and each probe is a paid relay (about 3,000 POKT
+  a day at the proposed 30-second interval, paid from PNF's app stake). See docs/catalog/pnf/LISTING_REQUEST.md.
+
 ## IMF data replaced by World Bank data (2026-12-13, merged to main as eea7819)
 
 The IMF's terms need written permission for commercial reuse. The owner emailed copyright@imf.org on

@@ -1,5 +1,11 @@
 # Listing refresh for portal@pokt.foundation (C.1, 2026-12-13)
 
+> **Status 2026-12-14:** sent to Jinx (PNF). Health checks **withdrawn**: Jinx noted that none of the
+> gateway's REST services run active checks; with one supplier on one host a failed check cannot steer traffic,
+> and each probe is a paid relay (about 3,000 POKT a day at the 30-second interval, paid from PNF's app stake and
+> earned by our supplier). Do not send section 2 again unless we run more than one supplier or host. Jinx also
+> asked for `pmic-energy-signals` and `pmic-supplier-signals` on Beta: registered there 2026-12-14.
+
 Why: on 2026-12-13 the Agentic Portal's catalogue (https://agent.pocket.network/services.json) listed 12 of the 15
 services our supplier serves on MainNet, and the 5 listed PMIC packs were missing 15 briefs added since their last
 descriptor. PNF's `pocket-health-checks.yaml` had entries for only 2 of the 15 (`treasury-capital-score`, PR #8;
@@ -73,7 +79,7 @@ Happy to adjust anything. Thanks!
 organic (organiccryptoyyc)
 ```
 
-## 2. Health-check pull request
+## 2. Health-check pull request (withdrawn 2026-12-14, kept for reference)
 
 Target: `pocket-health-checks.yaml` in https://github.com/pokt-network/pocket-network-resources (the same file as
 PR #8 and PR #9, both merged).
