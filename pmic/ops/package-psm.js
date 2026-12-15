@@ -27,6 +27,10 @@ if (!fs.existsSync(SECRET)) {
   const t = () => crypto.randomBytes(32).toString("hex");
   fs.writeFileSync(SECRET, `PMIC_INGEST_TOKEN=${t()}\nPMIC_API_TOKEN=${t()}\n`, { mode: 0o600 });
 }
+// History vault token (2026-12-15), added once to an existing tokens file; shared with the Pi's PMIC_VAULT_TOKEN.
+if (!/^PMIC_VAULT_TOKEN=[0-9a-f]{64}$/m.test(fs.readFileSync(SECRET, "utf8"))) {
+  fs.appendFileSync(SECRET, `PMIC_VAULT_TOKEN=${crypto.randomBytes(32).toString("hex")}\n`);
+}
 const secrets = fs.readFileSync(SECRET, "utf8");
 const token = (k) => secrets.match(new RegExp(`^${k}=([0-9a-f]+)$`, "m"))[1];
 
@@ -38,6 +42,7 @@ for (const d of ["lib", "bin", "config", "migrations"]) copy(d, `backend/${d}`);
 const compose = fs.readFileSync(path.join(SRC, "ops/psm/docker-compose.template.yaml"), "utf8")
   .replaceAll("{{INGEST_TOKEN}}", token("PMIC_INGEST_TOKEN"))
   .replaceAll("{{API_TOKEN}}", token("PMIC_API_TOKEN"))
+  .replaceAll("{{VAULT_TOKEN}}", token("PMIC_VAULT_TOKEN"))
   // Optional: the Pi's price bank public key (printed by `sh ops/pricebank-setup.sh` on the Pi),
   // added to .secrets/hub.env as PRICEBANK_PUBLIC_KEY=<64 hex>. Public, but kept beside the tokens.
   .replaceAll("{{PRICEBANK_PUBLIC_KEY}}", (secrets.match(/^PRICEBANK_PUBLIC_KEY=([0-9a-f]{64})$/m) || [])[1] || "");
@@ -61,6 +66,8 @@ console.log(JSON.stringify({
   pricebank_push_url: `https://agentic.organiccryptoyyc.com${ROUTE}/ingest/pricebank`,
   pricebank_public_key: /^PRICEBANK_PUBLIC_KEY=[0-9a-f]{64}$/m.test(secrets) ? "set" : "NOT SET (add PRICEBANK_PUBLIC_KEY=<hex> to tokens_file, then rebuild)",
   pi_push_token: "PMIC_INGEST_TOKEN in tokens_file (not printed, so screenshots stay safe)",
+  pi_vault_url: `https://agentic.organiccryptoyyc.com${ROUTE}/vault`,
+  pi_vault_token: "PMIC_VAULT_TOKEN in tokens_file (not printed)",
   packs_hub_url: `http://${DEPLOY_ID}-backend:8080`,
   tokens_file: SECRET,
 }, null, 2));

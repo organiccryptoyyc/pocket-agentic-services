@@ -327,5 +327,5 @@ function loadKeysFile(file = path.join(__dirname, "..", "config", "attestation_k
   }
 }
 
-module.exports = { SCHEMA_VERSION, METHOD_VERSION, MAX_AGE_H, CLASS_OF_SOURCE, keygen, keyIdOf, buildPayloads, sign, keysFrom, loadKeysFile,
+module.exports = { SCHEMA_VERSION, METHOD_VERSION, MAX_AGE_H, CLASS_OF_SOURCE, keygen, loadPrivate, keyIdOf, buildPayloads, sign, keysFrom, loadKeysFile,
   verifyEnvelope, signDue, pending, markPushed, storeEnvelopes, query };

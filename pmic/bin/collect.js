@@ -53,6 +53,14 @@ async function pass(d, catalog) {
       log({ push_error: e.message });
     }
   }
+  // History vault: timestamp new seals and send them to the hub (never fails the pass).
+  if (require("../lib/vault").mode()) {
+    try {
+      log({ vault: await require("../lib/vault").ship(db.DATA_DIR) });
+    } catch (e) {
+      log({ vault_error: String(e.message).slice(0, 200) });
+    }
+  }
   // Signed attestations (Phase 3): never fails the pass.
   try {
     log({ attest: await attestAndPush(d, catalog) });

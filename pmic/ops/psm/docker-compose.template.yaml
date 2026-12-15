@@ -26,8 +26,13 @@ services:
       PMIC_API_TOKEN: "{{API_TOKEN}}"
       # The Pi's price bank PUBLIC key (hex); empty = price bank replica refused (TCS-6 Build B).
       PRICEBANK_PUBLIC_KEY: "{{PRICEBANK_PUBLIC_KEY}}"
+      # History vault (lib/vault.js): the Pi sends sealed daily files to /pmic-ingest/vault/put with
+      # this token; they are kept for good in their own volume (the hub's prune never touches it).
+      PMIC_VAULT_TOKEN: "{{VAULT_TOKEN}}"
+      PMIC_VAULT_DIR: /var/lib/pmic-vault
     volumes:
       - pmic-hub-data:/var/lib/pmic
+      - pmic-history-vault:/var/lib/pmic-vault
     expose:
       - "8080"
       - "8091"
@@ -46,6 +51,8 @@ services:
 
 volumes:
   pmic-hub-data:
+  # Never delete: the only full copy of the attested history (the Pi keeps 30 days).
+  pmic-history-vault:
 
 networks:
   supplier:

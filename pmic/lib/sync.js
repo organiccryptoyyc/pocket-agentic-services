@@ -238,6 +238,18 @@ function startIngest({ openDb, catalog }) {
         const body = await readJsonBody(req, MAX_SYNC_BYTES);
         return sendJson(res, 200, attest.storeEnvelopes(db, body && body.attestations, attest.loadKeysFile()));
       }
+      if (pathname.startsWith("/vault/")) {
+        // History vault (lib/vault.js): its own token and volume; off unless both are set.
+        const vtoken = process.env.PMIC_VAULT_TOKEN;
+        const vroot = process.env.PMIC_VAULT_DIR;
+        if (!vtoken || !vroot) return sendJson(res, 404, { error: { code: "not_found", message: "history vault not enabled" } });
+        if (!tokenOk(req.headers.authorization, vtoken)) return sendJson(res, 401, { error: { code: "unauthorized", message: "bearer token required" } });
+        const vault = require("./vault");
+        if (req.method === "GET" && pathname === "/vault/status") return sendJson(res, 200, vault.status(vroot));
+        if (req.method === "POST" && pathname === "/vault/put") { const r = vault.receive(vroot, await readJsonBody(req, 72 * 1024 * 1024)); return sendJson(res, r.status, r.body); }
+        if (req.method === "POST" && pathname === "/vault/ots") { const r = vault.receiveOts(vroot, await readJsonBody(req, 64 * 1024)); return sendJson(res, r.status, r.body); }
+        return sendJson(res, 404, { error: { code: "not_found", message: "GET /vault/status, POST /vault/put or /vault/ots only" } });
+      }
       if (req.method !== "POST" || pathname !== "/ingest/sync") return sendJson(res, 404, { error: { code: "not_found", message: "POST /ingest/sync, /ingest/attestations, /ingest/pricebank, /ingest/tokenrisk or /ingest/tokenrisk/queue only" } });
       if (!tokenOk(req.headers.authorization, token)) return sendJson(res, 401, { error: { code: "unauthorized", message: "bearer token required" } });
       const body = await readJsonBody(req, MAX_SYNC_BYTES);

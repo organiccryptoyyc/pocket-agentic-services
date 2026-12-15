@@ -7,6 +7,7 @@ const path = require("path");
 const raw = require("./raw");
 const { rollupWeekly } = require("./derive");
 const { kvGet, kvSet } = require("./db");
+const vault = require("./vault");
 
 const DAY = 86400000;
 
@@ -56,11 +57,22 @@ function backup(db, dataDir, keep, now = new Date()) {
 function maintain(db, catalog, dataDir, { now = new Date(), force = false } = {}) {
   const day = now.toISOString().slice(0, 10);
   if (!force && kvGet(db, "maintenance_day") === day) return null;
+  // Off-peak hour (UTC) on the Pi, e.g. PMIC_MAINTAIN_HOUR_UTC=10: the pass waits for it each day.
+  const hour = process.env.PMIC_MAINTAIN_HOUR_UTC;
+  if (!force && hour !== undefined && hour !== "" && now.getUTCHours() < Number(hour)) return null;
   for (const s of catalog.series.filter((x) => x.frequency === "daily")) rollupWeekly(db, s.series_id);
-  const pruned = prune(db, catalog, dataDir, now);
+  // History vault (PMIC_VAULT=1 or dry): keep what the prune is about to delete. If archiving fails,
+  // nothing is pruned and the day is retried on the next pass. A dry run never prunes.
+  let archived = null;
+  try {
+    archived = vault.archive(db, catalog, dataDir, { now });
+  } catch (e) {
+    return { day, vault_error: String(e.message).slice(0, 200), pruned: null };
+  }
+  const pruned = vault.mode() === "dry" ? null : prune(db, catalog, dataDir, now);
   const backupFile = process.env.PMIC_BACKUPS === "0" ? null : backup(db, dataDir, catalog.retention.backups_to_keep, now);
   db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
-  const result = { day, pruned, backup: backupFile && path.relative(dataDir, backupFile) };
+  const result = { day, ...(archived ? { vault: archived } : {}), pruned, backup: backupFile && path.relative(dataDir, backupFile) };
   kvSet(db, "maintenance_day", day);
   kvSet(db, "maintenance_last", result);
   return result;
