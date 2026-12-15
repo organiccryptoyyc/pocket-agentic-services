@@ -23,13 +23,15 @@ Reference client and worker: the `pocket-confidential` worker repository (`src/p
 | `service` | Version | What it returns |
 |---|---|---|
 | `treasury-stress` | 0.2.0 | Mild and severe 30-day shocks against the customer's liquidity floor and limits, plus a `current` scenario: the mild set scaled by today's conditions from public Pocket signals (PMIC macro-regime and credit-stress; PMIC crypto-liquidity, stablecoin-supply and crypto-prices). Ranges, not exact figures, by default. |
-| `covenant-monitor` | 0.1.0 | A watch on the same engine (Service 2). Nothing but `within_limits` while every limit holds; when one is crossed, only which limit, by how much (a band unless `exact`) and the weak public signals that drove it. Never positions, ids, amounts or the floor. |
+| `covenant-monitor` | 0.2.0 | A watch on the same engine (Service 2). Nothing but `within_limits` while every limit holds; when one is crossed, only which limit, by how much (a band unless `exact`) and the weak public signals that drove it. Never positions, ids, amounts or the floor. 0.2.0: with `wallets` + `reserve_usd` instead of positions, every check reads the wallets' stablecoin balances on chain. |
 | `counterparty-screen` | 0.2.0 | Service 3: screens names, wallets and domains against public U.S. screening lists inside the job; the answer is sealed to the customer's `reply_key`, so the queue sees neither the items nor the result. 0.2.0 (v2.1 A4) adds lookalike domains and, only when asked, domain age and TLS checks. |
 | `brand-prelaunch` | 0.1.0 | v2.1 A5: a sealed, not-yet-public name; the job lists the lookalike domains a phishing kit would use (Brand Protection's fuzzers) and any that collide with SDN-listed websites. Only with `live_checks.registration` does it look the first `max_checks` up over RDAP, which shows them (and so the name) to rdap.org and the registries; the answer says so. Sealed to `reply_key`. |
 | `watchlist-screen` | 0.1.0 | v2.1 A3: a sealed watchlist (tickers, names or CIKs) matched inside the job against the public PMIC Company and Pharma per-company briefs; the briefs whose own label is unusual are marked "needs a look". Sealed to `reply_key`. |
 | `private-treasury` | 0.1.0 | v2.1: the TCS-6 method (its scoring core, byte-identical) run inside the job on a treasury you will not publish, ranked against the public TCS-6 reports, plus an exit split (available now, own token, loan collateral, restricted, illiquid now, unresolved) priced with token-risk sale quotes. Sealed to `reply_key`; customer-reported basis, so the score is indicative, never `ready`. |
 | `supplier-screen` | 0.1.0 | Plan Batch 3.3: a sealed supplier list (1-500, by UEI, CIK, ticker or name) matched inside the job against the public PMIC Supplier Intelligence scores in the reference bundle (`suppliers`: the federal suppliers among the companies PMIC Company and Pharma follow). Per supplier: score, band, decision, confidence and flags, and "needs a review" when the score is under `review_below` (default 60), the decision is warn or fail, or the score is not final. Others are listed as not covered, never guessed. MainNet only. Sealed to `reply_key`. |
 | `evidence-chain` | 0.1.0 | Service 4: the job fetches up to 8 https sources from the processor's own network (robots.txt honoured, honest user-agent, no private addresses) and returns an evidence packet sealed to `reply_key`: per source the redirect chain, HTTP status, retrieval time, SHA-256 of the exact bytes, title, and which of your claims appear (200-character excerpts); per claim, which sources agree and which differ, never resolved. The target sites see the requests; Pocket sees only ciphertext. |
+| `reserve-proof` | 0.1.0 | Demo 3: proves that stablecoins held in wallets the customer controls are at least `reserve_usd`, without showing the wallets or balances. Each wallet signs a message naming the verifier's challenge; the job reads the balances on chain itself and signs `covered`, `not_covered` or `not_checked` with the blocks it read. Signed, not sealed: the customer hands it to the verifier. |
+| `payment-check` | 0.1.0 | Demo 4: one sealed call before paying a vendor: the vendor screened against the same lists as `counterparty-screen`, and the reserve checked after the payment (on chain from `wallets`, or on the `treasury-stress` engine from `positions`). Verdict `clear_to_pay`, `review` or `not_checked`. Sealed to `reply_key`. |
 
 ### Live signals
 
@@ -94,6 +96,9 @@ evidence hash. Only companies the packs list are ever sent; nothing depends on a
 job (worker branch `supplier-screen`) matches a buyer's sealed supplier list against it; it is listed as a service
 here once that job is released. Beta has no supplier pack, so a Beta bundle has no `suppliers` part.
 
+Queue 0.11.0 (2026-12-14): lists `reserve-proof` and `payment-check` and documents covenant-monitor's wallet mode;
+no change to the queue's behaviour (the services run in the job).
+
 Queue 0.10.2: lists `supplier-screen` (worker policy v25, build `6953e09`) in the services the bare URL and the
 OpenAPI describe; no change to the queue's behaviour.
 
@@ -143,6 +148,43 @@ not found: usually free), `not_checkable` (the ending's registry publishes no RD
 processor's address, not yours; the answer says so (`live_checks_disclosure`). No DNS resolver is used. A
 registered lookalike is not proof of bad intent; this is a watch list, not a trademark opinion.
 
+### Reserve proof (signed, shareable)
+
+`reserve-proof` input: `wallets` (1-20, each `{chain, address, signature}`; chain one of ethereum, base, arbitrum,
+optimism, polygon), `reserve_usd`, `challenge` (8-128 characters, one line, chosen by the verifier), `salt` (16-128
+characters you keep), optional `label` (up to 80 characters, for example who the proof is for) and `disclosure`
+(`threshold`, the default, or `band` to add the headroom band). Each wallet signs exactly this text (EIP-191
+personal_sign), with its address in lower case:
+
+```
+pocket-confidential reserve-proof
+I control <address>
+challenge: <challenge>
+```
+
+A Safe or other contract wallet passes when its `isValidSignature` (EIP-1271) accepts the same message hash, checked
+on chain. The job reads USDC, USDT/USDT0 and DAI of the wallets that proved control, at face value ($1), at the
+latest block of each chain, through fixed Pocket Network public gateways the queue cannot change, and signs:
+`covered` (at least `reserve_usd`), `not_covered` (every wallet proved control, every balance was read, and the
+total is below), or `not_checked`. The result names the blocks read and a `wallets_commitment` (sha256 of the sorted
+wallet list plus your salt), never the wallets, balances or total; revealing the list and salt to an auditor lets
+them repeat every read. It is signed, not sealed: hand the `request_id` or the signed result to the verifier, who
+checks the signature, their challenge and, on chain, the job key. Other tokens, native coins and protocol positions
+are not counted, a depegged stablecoin still counts at $1, and control does not show what is owed against the funds.
+Not an audit or a solvency opinion.
+
+### Payment check (sealed answer)
+
+`payment-check` input: `vendor` (at least one of `name`, `wallet`, `domain`; optional `chain`), `payment_usd`,
+`reply_key`, the optional `counterparty-screen` settings (`match`, `own_domains`, `live_checks`), and one
+affordability basis: `wallets` (as above, no signatures) + `reserve_usd` (the job reads the stablecoins on chain and
+checks they still cover the reserve after the payment), or `positions` + `liquidity_floor_usd` (+ optional `limits`)
+(the `treasury-stress` engine with the payment taken from liquid stablecoins first). The verdict is `review` when
+the vendor screening flags anything, or when the reserve or floor would be crossed today or in a mild month after
+paying; `not_checked` when the lists or the balances could not be read; otherwise `clear_to_pay`. It never says "do
+not pay": a match is a lead for a person to review. Sealed to `reply_key`.
+
+
 ### Covenant monitor (watch)
 
 `covenant-monitor` takes the `treasury-stress` input without `scenarios`, plus `watch` (one or more of
@@ -155,6 +197,12 @@ it was sealed to changes (Liskov replaces the job every 6 hours, and on every re
 after submission: the status becomes `ended`; seal again to the current `GET /v1/key` to keep watching. Each
 submit and each read is one paid relay; there is no subscription. If the signals are stale, a check says
 `not_checked`, never `within_limits`.
+
+Wallet mode (0.2.0): send `wallets` (1-20, `{chain, address}`, no signatures) and `reserve_usd` instead of
+positions; each check reads the wallets' stablecoin balances on chain itself, so the watch follows what the treasury
+actually holds. Below the reserve is `limit_crossed` with limit `reserve` and a band; a read that is incomplete and
+does not show the reserve covered is `not_checked`. Nothing calls you: read `POST /v1/result`, and seal again to the
+current key when the watch ends (the demo client in the worker repository does both).
 
 ## How to verify a result
 
@@ -218,8 +266,9 @@ your own node removes that.
   chain revokes an old key.
 - The policy digest is not on chain; today only Liskov can vouch for it.
 - Confidentiality rests on the platform under its threat model; it is not an absolute guarantee.
-- `treasury-stress` and `covenant-monitor` results are signed, not encrypted: anyone holding a `request_id` can
-  read the result for 24 hours, so keep it private. The other five services seal their answer to your `reply_key`.
+- `treasury-stress`, `covenant-monitor` and `reserve-proof` results are signed, not encrypted: anyone holding a `request_id` can
+  read the result for 24 hours, so keep it private (for `reserve-proof` that is how you share it). The other services
+  seal their answer to your `reply_key`.
 - Requests up to 128 KiB; at most 1,000 pending; results kept 24 hours.
 - Analysis only: not a recommendation to buy, sell or move assets.
 

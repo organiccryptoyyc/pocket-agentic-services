@@ -391,7 +391,8 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.10.2");
+    assert.strictEqual(r.body.version, "0.11.0");
+    for (const svc of ["reserve-proof", "payment-check"]) assert.ok(r.body.services.includes(svc), `lists ${svc}`);
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
     q.close();
