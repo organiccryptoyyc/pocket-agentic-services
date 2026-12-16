@@ -81,7 +81,7 @@ call a result.
 | Energy | utility or industrial energy buyer, power trader's analyst, grid-risk consultant | grid-stress, power-costs and fuel-supply briefs | Phase 7 |
 | Agent builders | teams building AI agents that call paid APIs (x402 / MPP) | any brief through the portal, agent-trust | all (distribution) |
 
-Existing contacts first, then LinkedIn and community channels where those roles gather. The supplier pilot kit
+Existing contacts first, then LinkedIn and community channels where those roles gather. A first list of 15 candidate organizations and an invitation per segment are in [c4-outreach.md](c4-outreach.md). The supplier pilot kit
 ([supplier-pilot-kit.md](supplier-pilot-kit.md)) already covers the supply chain invitation and one-pager.
 
 **Invitation (draft for the owner to edit and send):**
