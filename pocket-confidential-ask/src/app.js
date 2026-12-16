@@ -18,7 +18,7 @@ const state = { q: null, f: {}, address: null, eth: null, run: null, example: fa
 
 const QUESTIONS = {
   pay: { title: "Is it safe to pay this vendor?", service: "payment-check", blurb: "Screens the vendor against sanctions lists and checks your wallets can cover it." },
-  prove: { title: "Prove I hold at least $X", service: "reserve-proof", blurb: "A signed statement that you hold at least an amount, without showing your wallet or balance." },
+  prove: { title: "Prove I hold at least $X", service: "reserve-proof", blurb: "A signed statement that YOUR connected wallet holds at least an amount, without showing the wallet or balance." },
   watch: { title: "Are my stablecoins above $X?", service: "covenant-monitor", blurb: "Checks your wallets against a minimum and keeps watching for the rest of the day." },
   stress: { title: "Does my treasury survive a bad month?", service: "treasury-stress", blurb: "Stress-tests your holdings against today's market and a bad month. No wallet needed." },
 };
@@ -51,7 +51,7 @@ const FIELDS = {
   ],
   prove: [
     ["reserve_usd", "Prove you hold at least (USD)", "50000", true],
-    ["challenge", "Word or code from whoever asked for the proof (optional)", "e.g. their invoice number", false],
+    ["challenge", "Reference from whoever asked for the proof, e.g. their invoice number (optional: leave blank and we make one)", "INV-2026-0042", false],
   ],
   watch: [["reserve_usd", "Your stablecoins should stay above (USD)", "100000", true]],
   stress: [
@@ -85,7 +85,8 @@ function readFigures() {
     if (!["stable", "major", "own_token", "alt"].some((k) => usd(f[k]))) throw new Error("Enter at least one holding.");
     if (!usd(f.floor)) throw new Error("The cash you must keep must be above zero.");
   } else if (!usd(f.reserve_usd)) throw new Error("The amount must be above zero.");
-  if (f.challenge && (f.challenge.length > 120 || /[\r\n]/.test(f.challenge))) throw new Error("Keep the code to one short line.");
+  if (f.challenge && (f.challenge.length > 120 || /[\r\n]/.test(f.challenge))) throw new Error("Keep the reference to one short line.");
+  if (state.q === "prove" && /^0x[0-9a-fA-F]{40}$/.test(f.challenge || "")) throw new Error("That is a wallet address, not a reference. A proof covers the wallet you connect (it signs for it), so it can't prove someone else's wallet. To check another wallet, go back and pick \"Are my stablecoins above $X?\".");
   state.f = f;
 }
 
@@ -310,7 +311,7 @@ function plain(q, res, extra) {
   }
   if (q === "prove") {
     return `<h3 class="${res.status === "covered" ? "good" : "warn"}">${res.status === "covered" ? "Proven" : "Not proven"}</h3>
-      <p>"${esc(res.statement)}"</p><p>Proof code: <b>${esc(extra.challenge)}</b>. Send the proof (the "Copy for my AI" text) to whoever asked: it names no wallet and no balance.</p>`;
+      <p>"${esc(res.statement)}"</p><p class="small">Your connected wallet, checked on ${esc(res.wallets ? res.wallets.submitted : 5)} chains (Ethereum, Base, Arbitrum, Optimism, Polygon); stablecoins only.</p><p>Proof reference: <b class="wrap">${esc(extra.challenge)}</b>. Send the proof (the "Copy for my AI" text) to whoever asked: it names no wallet and no balance.</p>`;
   }
   if (q === "watch") {
     const latest = res.watch && (res.watch.alert || res.watch.latest);
