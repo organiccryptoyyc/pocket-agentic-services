@@ -8,7 +8,9 @@ import * as pc from "./pc.js";
 const API = new URL("api/", location.href).href;
 const CHAINS = ["ethereum", "base", "arbitrum", "optimism", "polygon"];
 const BASE_CHAIN = { id: 8453, hex: "0x2105", network: "eip155:8453", name: "Base" };
-const WAIT_S = 25;
+// The portal cuts relays off before a long wait ends, so the paid submit does not wait (0); the
+// answer is collected through /api/answer instead.
+const WAIT_S = 0;
 // A well-known public wallet for demos: anyone can check a public address's stablecoins (read only).
 const EXAMPLE_WALLET = "0x94845333028B1204Fbe14E1278Fd4Adde46B22ce";
 const $ = (s) => document.querySelector(s);
@@ -247,13 +249,21 @@ async function run() {
     const { request } = await pc.seal(QUESTIONS[state.q].service, input, r.key.encryption_public_key);
     r.request_id = request.request_id;
     r.commitment = request.input_commitment;
-    let resp = await pay("submit", { request, wait: WAIT_S });
+    let resp = await pay("submit", WAIT_S > 0 ? { request, wait: WAIT_S } : { request });
     r.settlement = resp.settlement;
     let body = unwrap(resp.json);
     if (resp.status >= 400 || !body) {
       const code = body && body.error && body.error.code;
       if (code === "PAYMENT_INVALID") throw new Error("Pocket's payment processor refused the payment, so nothing was charged. Check this wallet holds at least $0.025 USDC on Base, and that it is an ordinary wallet (some smart-contract wallets cannot sign this kind of payment).");
       throw new Error((body && body.error && body.error.message) || `The service answered ${resp.status}.`);
+    }
+    // The paid submit returns at once; collect the answer through this page's server (free: the
+    // request is already paid for). Up to 90 s, then offer a paid check through the portal.
+    for (let i = 0; i < 45 && (body.status === "queued" || body.status === "working"); i++) {
+      status(`Paid. The confidential job is working on your answer (${i * 2} s)...`);
+      await new Promise((ok) => setTimeout(ok, 2000));
+      const a = await api("answer", { request_id: r.request_id });
+      if (a.status === 200 && a.json) body = unwrap(a.json);
     }
     if (body.status === "queued" || body.status === "working") {
       showPending();

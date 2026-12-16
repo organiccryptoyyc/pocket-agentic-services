@@ -59,6 +59,7 @@ function limited(ip, now = Date.now()) {
 const clientIp = (req) => String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",").pop().trim();
 
 function createServer({ fetchImpl = fetch } = {}) {
+  const paidIds = new Map(); // request_id -> when a paid submit through this page was accepted
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://x");
@@ -69,6 +70,17 @@ function createServer({ fetchImpl = fetch } = {}) {
       }
       if (req.method === "GET" && p === "/health") return send(res, 200, { service: "pocket-confidential-ask", status: "ok" });
       if (!p.startsWith("/api/")) return fail(res, 404, "not_found", "not found");
+      if (req.method === "POST" && p === "/api/answer") {
+        // The answer to a request this page submitted and the user paid for, read from our own queue
+        // on the internal network, so collecting it costs nothing more. Only ids this server saw
+        // accepted after a paid submit (in the last hour): it is not a free way into the paid route.
+        const body = await readBody(req);
+        let id = "";
+        try { id = String(JSON.parse(body.toString("utf8")).request_id || ""); } catch { /* below */ }
+        if (!paidIds.has(id) || Date.now() - paidIds.get(id) > 3600_000) return fail(res, 404, "not_found", "no paid request with that id from this page");
+        const r = await fetchImpl(`${CQ_URL}/v1/result`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ request_id: id }), signal: AbortSignal.timeout(10000) });
+        return send(res, r.status, Buffer.from(await r.arrayBuffer()));
+      }
       if (limited(clientIp(req))) return fail(res, 429, "rate_limited", "too many requests; wait a minute");
       if (req.method === "GET" && p === "/api/key") {
         const r = await fetchImpl(`${CQ_URL}/v1/key`, { signal: AbortSignal.timeout(10000) });
@@ -87,7 +99,16 @@ function createServer({ fetchImpl = fetch } = {}) {
       const r = await fetchImpl(PORTAL_URL + route, { method: "POST", headers, body, signal: AbortSignal.timeout(60000) });
       const out = { "content-type": r.headers.get("content-type") || "application/json" };
       for (const h of ["payment-required", "payment-response"]) { const v = r.headers.get(h); if (v) out[h] = v; }
-      return send(res, r.status, Buffer.from(await r.arrayBuffer()), out);
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (sig && route === "/v1/submit" && (r.status === 200 || r.status === 202)) {
+        try {
+          const j = JSON.parse(buf.toString("utf8"));
+          const id = (j.data || j).request_id;
+          if (/^[0-9a-f]{16,64}$/.test(id || "")) paidIds.set(id, Date.now());
+        } catch { /* not json */ }
+        if (paidIds.size > 10000) for (const [k, t] of paidIds) if (Date.now() - t > 3600_000) paidIds.delete(k);
+      }
+      return send(res, r.status, buf, out);
     } catch (e) {
       return fail(res, e.status || 502, e.status ? "bad_request" : "upstream_error", String(e.message).slice(0, 200));
     }

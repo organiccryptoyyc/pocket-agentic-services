@@ -72,8 +72,9 @@ test("forwarder: page files, free key from the queue, portal calls with the paym
   const fetchImpl = async (url, opts = {}) => {
     calls.push({ url, opts });
     if (url.endsWith("/v1/key")) return new Response(JSON.stringify({ announcement: { a: 1 } }), { status: 200 });
+    if (url === "http://pocket-confidential-queue-backend:8080/v1/result") return new Response(JSON.stringify({ status: "done", from: "queue" }), { status: 200 });
     if (!opts.headers["payment-signature"]) return new Response(JSON.stringify({ x402Version: 2 }), { status: 402, headers: { "payment-required": "eyJ4IjoxfQ==" } });
-    return new Response(JSON.stringify({ data: { status: "done" } }), { status: 200, headers: { "payment-response": "eyJzdWNjZXNzIjp0cnVlfQ==" } });
+    return new Response(JSON.stringify({ data: { status: "queued", request_id: "a".repeat(24) } }), { status: 202, headers: { "payment-response": "eyJzdWNjZXNzIjp0cnVlfQ==" } });
   };
   const srv = createServer({ fetchImpl });
   await new Promise((r) => srv.listen(0, "127.0.0.1", r));
@@ -94,10 +95,15 @@ test("forwarder: page files, free key from the queue, portal calls with the paym
     assert.equal(quote.headers.get("payment-required"), "eyJ4IjoxfQ==");
     assert.equal(calls.at(-1).url, "https://agent.pocket.network/v1/pocket-confidential/v1/submit");
 
+    // Before a paid submit, the free answer route knows no id.
+    assert.equal((await fetch(base + "/api/answer", { method: "POST", body: JSON.stringify({ request_id: "a".repeat(24) }) })).status, 404);
     const paid = await fetch(base + "/api/submit", { method: "POST", headers: { "content-type": "application/json", "payment-signature": "eyJhIjoxfQ==" }, body: '{"request":{}}' });
-    assert.equal(paid.status, 200);
+    assert.equal(paid.status, 202);
+    // After it, the answer comes from our own queue, free.
+    assert.deepEqual(await (await fetch(base + "/api/answer", { method: "POST", body: JSON.stringify({ request_id: "a".repeat(24) }) })).json(), { status: "done", from: "queue" });
+    assert.equal((await fetch(base + "/api/answer", { method: "POST", body: JSON.stringify({ request_id: "b".repeat(24) }) })).status, 404);
     assert.equal(paid.headers.get("payment-response"), "eyJzdWNjZXNzIjp0cnVlfQ==");
-    assert.equal(calls.at(-1).opts.headers["payment-signature"], "eyJhIjoxfQ==");
+    assert.equal(calls.filter((c) => c.url.endsWith("/v1/submit")).at(-1).opts.headers["payment-signature"], "eyJhIjoxfQ==");
 
     assert.equal((await fetch(base + "/api/result", { method: "POST", body: "not json" })).status, 400);
     assert.equal((await fetch(base + "/api/submit", { method: "POST", headers: { "payment-signature": "bad header!" }, body: "{}" })).status, 400);
