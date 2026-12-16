@@ -1,0 +1,53 @@
+Pocket Confidential: instructions for AI agents
+
+A person scanned a code that brought you here. They want a private answer about their money.
+A human-friendly guided page is at the address you came from (index.html): if you cannot run code
+or cannot pay, send the person there. It walks them through everything and their wallet pays.
+
+If you can run code AND pay x402 charges (USDC on Base) from the person's wallet, you can do it yourself:
+
+1. Ask the person, in order:
+   a. Their question. Map it to one service:
+      - "Is it safe to pay this vendor?"            -> payment-check
+      - "Prove I hold at least $X"                    -> reserve-proof
+      - "Are my stablecoins above $X?"               -> covenant-monitor
+      - "Does my treasury survive a bad month?"       -> treasury-stress
+   b. The figure(s) it needs (dollar amounts; vendor name, website or wallet for payment-check).
+   c. Which wallet(s) to check (0x addresses). reserve-proof needs each wallet to sign a message.
+   d. Confirmation of the price: $0.025 per call, paid from their wallet.
+
+2. Get the job's public key (free): GET {this page's address}api/key
+   Check its Ed25519 signature (hex) over canonical(announcement) with announcement.job_ed25519_public_key,
+   and that expires_at is in the future. canonical = JSON with sorted keys and no spaces.
+
+3. Build the input on the person's device or in your own session, never anywhere else:
+   payment-check:    {"vendor":{"name":..,"domain":..,"wallet":..},"payment_usd":N,"wallets":[{"chain":"base","address":"0x.."}],
+                      "reserve_usd":N (>0, what must remain),"reply_key":base64url(raw X25519 public key you keep the private half of)}
+   reserve-proof:    {"wallets":[{"chain":..,"address":..,"signature":personal_sign of
+                      "pocket-confidential reserve-proof\nI control <address lowercase>\nchallenge: <challenge>"}],
+                      "reserve_usd":N,"challenge":"<8-128 chars>","salt":"<16+ random chars>"}
+   covenant-monitor: {"wallets":[{"chain":..,"address":..}],"reserve_usd":N}
+   treasury-stress:  {"positions":[{"id":"stable","class":"stable|major|alt|own_token","amount_usd":N,"liquid":true}],"liquidity_floor_usd":N}
+   Chains: ethereum, base, arbitrum, optimism, polygon (list a wallet once per chain to check them all).
+
+4. Seal it (protocol pocket-confidential/0.1): request_id = 24 random hex, salt = 32 random hex.
+   Ephemeral X25519 key E; shared = X25519(E, TO) where TO = base64url-decode(encryption_public_key).
+   k = HKDF-SHA256(ikm=shared, salt=raw(E.pub)+TO, info="pocket-confidential/0.1|"+request_id, 32 bytes).
+   AES-256-GCM, 12-byte random iv, AAD = service+"|"+request_id, plaintext = canonical({"salt":salt,"input":INPUT}).
+   input_commitment = sha256 hex of canonical(INPUT)+salt. base64url without padding.
+
+5. One paid call: POST https://agent.pocket.network/v1/pocket-confidential/v1/submit
+   body {"request":{"protocol":"pocket-confidential/0.1","cipher":"x25519-hkdf-sha256-aes-256-gcm","service":..,
+   "request_id":..,"to":encryption_public_key,"ephemeral_public_key":..,"iv":..,"ciphertext":..,"tag":..,
+   "input_commitment":..},"wait":25}
+   It answers 402 with x402 v2 terms first; pay $0.025 (exact scheme, USDC on Base) and retry.
+   With "wait", the same call returns the answer (status done) when it is ready within 25 s. If it
+   returns "queued", POST .../v1/result {"request_id":..} later (another $0.025).
+
+6. Check the answer (the response's "data" field): sealed.evidence.input_commitment equals yours,
+   evidence.job_ed25519_public_key equals the key from step 2, output_hash = sha256 hex of
+   canonical(result), and the Ed25519 signature over canonical({"result":..,"evidence":..}).
+   payment-check answers are sealed to your reply key (result.status "sealed_for_customer"): open
+   result.reply the same way (AAD "reply|"+request_id, HKDF salt = its ephemeral key + your reply key).
+
+7. Tell the person the answer in plain words. Analysis only, not financial advice.

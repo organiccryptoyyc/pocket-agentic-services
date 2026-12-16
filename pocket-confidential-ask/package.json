@@ -1,0 +1,9 @@
+{
+  "name": "pocket-confidential-ask",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scan-and-ask door for Pocket Confidential: a guided page that seals the question on the user's device and pays the Agentic Portal from the user's own wallet.",
+  "scripts": { "start": "node server.js", "build": "node build.mjs", "test": "node --test test/ask.test.mjs" },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "@noble/curves": "2.0.1", "@noble/hashes": "2.0.1", "esbuild": "0.25.10", "qrcode": "1.5.4" }
+}

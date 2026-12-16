@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><script>if(!location.pathname.endsWith("/"))location.replace(location.pathname+"/"+location.search)</script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ask Pocket Confidential</title>
+<meta name="description" content="Ask a private financial question. Your figures are encrypted on your device and only an attested confidential job can read them. One payment of $0.025 in USDC on Base.">
+<link rel="alternate" type="text/plain" href="agent.txt" title="Instructions for AI agents">
+<style>
+:root{--bg:#0e1621;--card:#16212e;--line:#26364a;--text:#e8eef5;--mute:#9db0c4;--blue:#3b82f6;--good:#34d399;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;margin:6px 0 4px}h2{font-size:19px;margin:0 0 12px}h3{font-size:22px;margin:4px 0 8px}
+.lead{color:var(--mute);margin:0 0 18px;font-size:14.5px}
+.choice{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:14px 16px;margin:0 0 10px;font-size:16px;cursor:pointer}
+.choice b{display:block;font-size:17px}.choice span{color:var(--mute);font-size:14px}.choice:hover{border-color:var(--blue)}
+label{display:block;margin:0 0 12px;font-size:14.5px;color:var(--mute)}
+input,textarea{display:block;width:100%;margin-top:5px;background:#0b121b;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:12px;font-size:16px}
+.btn{display:inline-block;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 16px;font-size:16px;margin:4px 6px 4px 0;cursor:pointer;text-decoration:none}
+.btn.primary{background:var(--blue);border-color:var(--blue);font-weight:600;width:100%;padding:15px}
+.btn:disabled{opacity:.5}.row{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.back{background:none;border:0;color:var(--mute);font-size:15px;cursor:pointer;padding:6px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px}
+.q{font-size:18px;font-weight:600}.small{font-size:13px;color:var(--mute)}
+.status{min-height:22px;margin:12px 0;font-size:15px}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.err{color:var(--bad);font-size:14px;min-height:18px}#addr{font-family:Consolas,monospace;font-size:13px;word-break:break-all}
+pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;background:#0b121b;padding:10px;border-radius:8px;max-height:320px;overflow:auto}
+.note-demo{background:#2a2410;border:1px solid #5c4a12;color:#f5d98b;border-radius:10px;padding:9px 12px;font-size:13.5px;margin:6px 0 12px}
+.steps{display:flex;gap:6px;margin:0 0 16px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+footer{color:var(--mute);font-size:12.5px;margin-top:28px}a{color:#93c5fd}
+</style></head><body><main>
+<h1>Ask Pocket Confidential</h1>
+<p class="note-demo">Demo: this page is not the usual way to use agentic services, which normally run through your own phone, app or device permissions as an individual user. It is here so you can try one yourself.</p>
+<p class="lead">Private answers about your money. Your figures are encrypted on this device and only an attested confidential job can read them. One payment: $0.025 in USDC on Base.</p>
+
+<section class="step" id="s-question"><div class="steps"><i style="background:var(--blue)"></i><i></i><i></i><i></i></div>
+  <h2>1. What do you want to know?</h2><div id="questions"></div></section>
+
+<section class="step" id="s-figures" hidden><div class="steps"><i style="background:var(--blue)"></i><i style="background:var(--blue)"></i><i></i><i></i></div>
+  <h2 id="fig-title"></h2><div id="fields"></div><div class="err" id="fig-error"></div>
+  <p class="small">These figures never leave this device unencrypted.</p>
+  <div class="row"><button class="back" data-back="s-question">&larr; Back</button><button class="btn" id="fig-next">Next &rarr;</button></div></section>
+
+<section class="step" id="s-wallet" hidden><div class="steps"><i style="background:var(--blue)"></i><i style="background:var(--blue)"></i><i style="background:var(--blue)"></i><i></i></div>
+  <h2>3. Connect your wallet</h2><p class="small" id="wallet-why"></p>
+  <div id="wallet-buttons"></div><div class="err" id="wallet-error"></div>
+  <div id="wallet-done" hidden><p>Connected: <span id="addr"></span></p>
+    <div id="example-box" hidden><button class="btn" id="use-example">Demo: check the example wallet instead of mine</button>
+      <p class="small" id="example-note" hidden>Example wallet 0x94845333028B1204Fbe14E1278Fd4Adde46B22ce, a well-known public address. Its stablecoins are read from the public chain; you still pay from your own wallet.</p></div>
+    <label id="check-other" hidden>Also check these wallets (optional, up to 3, separated by spaces)<input id="other-wallets" placeholder="0x..." autocomplete="off"></label>
+    <div class="row"><button class="back" data-back="s-figures">&larr; Back</button><button class="btn" id="wallet-next">Next &rarr;</button></div></div></section>
+
+<section class="step" id="s-review" hidden><div class="steps"><i style="background:var(--blue)"></i><i style="background:var(--blue)"></i><i style="background:var(--blue)"></i><i style="background:var(--blue)"></i></div>
+  <h2>4. Pay and get your answer</h2><div class="card" id="review"></div>
+  <p class="small">Your wallet will ask you to confirm $0.025 in USDC on Base (no gas fee). The question is encrypted before it leaves this device.</p>
+  <button class="btn primary" id="go">Pay $0.025 and get my answer</button>
+  <div class="status" id="status"></div><div id="answer"></div>
+  <button class="back" data-back="s-wallet">&larr; Back</button></section>
+
+<section class="step" id="s-answer" hidden><h2>Your answer</h2><div id="answer-slot"></div>
+  <button class="btn" id="again-start">Ask another question</button></section>
+
+<footer>Run by an independent Pocket Network supplier. Payment goes through Pocket's Agentic Portal; this page never holds your keys or money.
+Answers are signed by a PROOF Liskov job on Acurast. Analysis only, not financial advice. AI agents: see <a href="agent.txt">agent.txt</a>.</footer>
+</main><script src="app.js"></script></body></html>

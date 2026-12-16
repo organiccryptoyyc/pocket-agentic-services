@@ -391,7 +391,7 @@ test("the bare service URL answers 200 with the way in and the current key (port
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.key_status, "available");
     assert.strictEqual(r.body.key.announcement.encryption_public_key, ENC);
-    assert.strictEqual(r.body.version, "0.11.0");
+    assert.strictEqual(r.body.version, "0.12.0");
     for (const svc of ["reserve-proof", "payment-check"]) assert.ok(r.body.services.includes(svc), `lists ${svc}`);
     assert.strictEqual((await q.pub("POST", "/nope", {})).status, 404, "other unknown paths still 404");
   } finally {
@@ -698,4 +698,37 @@ test("reference suppliers: a provisional score is asked again hourly, and a rece
   // A failed call keeps a recent full score; with nothing to keep, the supplier is left out.
   assert.strictEqual(supplierKeep(null, { ...old, scored_at: "2026-12-09T00:00:00.000Z" }, Date.parse("2026-12-09T12:00:00Z")).carried_over.newest_status, "no answer");
   assert.strictEqual(supplierKeep(null, undefined, clock), null);
+});
+
+test("0.12.0: POST /v1/key, and submit with wait returns the answer in the same call", async () => {
+  const t = Date.now();
+  const q = await start(() => Date.now());
+  try {
+    const k = jobKey();
+    assert.strictEqual((await q.job("POST", "/job/keys", announcement(k, ENC, t))).status, 200);
+    assert.strictEqual((await q.pub("POST", "/v1/key", {})).body.announcement.encryption_public_key, ENC);
+
+    // The job answers about 1 s after the submit; the waiting submit returns that answer.
+    const req = sealedRequest(ENC, "e".repeat(24));
+    const good = seal(k, req, { status: "within_limits", scenarios: [] });
+    const answer = (async () => {
+      await new Promise((r) => setTimeout(r, 1000));
+      await q.job("GET", `/job/requests?to=${ENC}&max=5`);
+      await q.job("POST", "/job/results", { request_id: req.request_id, sealed: good });
+    })();
+    const sub = await q.pub("POST", "/v1/submit", { request: req, wait: 10 });
+    await answer;
+    assert.strictEqual(sub.status, 200);
+    assert.strictEqual(sub.body.status, "done");
+    assert.deepStrictEqual(sub.body.sealed, good);
+
+    // Not ready within the wait: 202 queued, with a note; wait is capped.
+    const t0 = Date.now();
+    const late = await q.pub("POST", "/v1/submit", { request: sealedRequest(ENC, "f".repeat(24)), wait: 1 });
+    assert.strictEqual(late.status, 202);
+    assert.match(late.body.note, /not ready within 1 s/);
+    assert.ok(Date.now() - t0 < 3000);
+  } finally {
+    q.close();
+  }
 });

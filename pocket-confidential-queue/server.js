@@ -41,7 +41,8 @@ const { createReference } = require("./lib/reference");
 const { createSupply } = require("./lib/supply");
 
 const SERVICE = "pocket-confidential-queue";
-const VERSION = "0.11.0";
+const VERSION = "0.12.0";
+const MAX_WAIT_S = 25;
 const { forResult } = require("./lib/verified");
 const MAX_BODY = 256 * 1024;
 const MAX_WITNESS_BODY = 1024 * 1024;
@@ -113,7 +114,8 @@ function createApp({ dataDir, jobToken, now = () => Date.now(), signals = null, 
           screening_lists: l ? { built_at: l.built_at, sha256: l.sha256, sources: l.sources } : null,
           reference: reference ? reference.peek() : null });
       }
-      if (route === "GET /v1/key") {
+      // 0.12.0: POST too, because the Agentic Portal's "Try it" box always sends POST.
+      if (route === "GET /v1/key" || route === "POST /v1/key") {
         const a = store.currentAnnouncement();
         if (!a) return err(res, 503, "no_key", "no confidential worker is online; try again later");
         return send(res, 200, { service: SERVICE, ...a, note: "Check the signature, then check on chain that Acurast job acurast_origin + acurast_job_id published job_ed25519_public_key and ran artifact_digest (no Liskov account needed: https://docs.proof.computer/liskov/operate/verify-job-keys) before sealing a request to encryption_public_key." });
@@ -126,32 +128,49 @@ function createApp({ dataDir, jobToken, now = () => Date.now(), signals = null, 
         if (!store.announcementFor(r.to)) return err(res, 409, "stale_key", "the request is sealed to a key that is not current; fetch GET /v1/key and seal again");
         const s = store.submit(r);
         if (!s.ok) return err(res, s.reason === "queue full" ? 503 : 409, s.reason === "queue full" ? "queue_full" : "duplicate", s.reason);
-        return send(res, 202, { service: SERVICE, request_id: r.request_id, status: "queued", input_commitment: r.input_commitment });
+        // 0.12.0: {request, wait: seconds} holds this one call open until the answer is ready (at
+        // most MAX_WAIT_S), so a customer pays once and gets the answer in the same response.
+        const wait = Math.min(MAX_WAIT_S, Math.max(0, Number(body.wait) || 0));
+        if (wait > 0) {
+          const until = Date.now() + wait * 1000;
+          while (Date.now() < until) {
+            await new Promise((ok) => setTimeout(ok, 500));
+            const cur = store.get(r.request_id);
+            if (cur && (cur.status === "done" || cur.status === "error" || (cur.watch && cur.watch.checks > 0))) return resultBody(res, r.request_id, cur);
+          }
+        }
+        return send(res, 202, { service: SERVICE, request_id: r.request_id, status: "queued", input_commitment: r.input_commitment,
+          ...(wait > 0 ? { note: `not ready within ${wait} s; POST /v1/result {request_id} later` } : {}) });
       }
       if (route === "POST /v1/result") {
         const body = await readJson(req);
         const id = String(body.request_id || "");
         const r = store.get(id);
         if (!r) return err(res, 404, "not_found", "no such request (results are kept 24 hours)");
-        const base = { service: SERVICE, request_id: id, input_commitment: r.request.input_commitment };
-        if (r.watch && r.status !== "error") {
-          const w = r.watch;
-          const live = Boolean(store.announcementFor(r.request.to));
-          return send(res, 200, { ...base, status: !live ? "ended" : w.checks ? "watching" : r.status === "leased" ? "working" : "queued",
-            watch: { checks: w.checks, last_checked_at: w.last_checked_at ? new Date(w.last_checked_at).toISOString() : null,
-              ends: live ? "when the job key it was sealed to changes, at most 24 hours after submission; then seal again to GET /v1/key" : "the job key changed; seal again to GET /v1/key",
-              watch_until: new Date(r.received_at + 24 * 3600_000).toISOString(),
-              alert: w.alert, latest: w.latest, last_error: w.last_error } });
-        }
-        // 0.9.0: a done answer also carries the shared `verified` block (pocket-agentic-envelope/2, lib/verified.js).
-        if (r.status === "done") return send(res, 200, { ...base, status: "done", sealed: r.sealed, verified: forResult(r, r.sealed, store.announcementFor(r.request.to), VERSION) });
-        if (r.status === "error") return send(res, 200, { ...base, status: "error", error: r.error });
-        return send(res, 200, { ...base, status: r.status === "leased" ? "working" : "queued" });
+        return resultBody(res, id, r);
       }
       return err(res, 404, "not_found", "GET /v1/key, POST /v1/submit, POST /v1/result, GET /v1/version, GET /v1/health");
     } catch (e) {
       return err(res, e.status || 400, "bad_request", String(e.message).slice(0, 200));
     }
+  }
+
+  // The answer to POST /v1/result, also returned by a waiting POST /v1/submit (0.12.0).
+  function resultBody(res, id, r) {
+    const base = { service: SERVICE, request_id: id, input_commitment: r.request.input_commitment };
+    if (r.watch && r.status !== "error") {
+      const w = r.watch;
+      const live = Boolean(store.announcementFor(r.request.to));
+      return send(res, 200, { ...base, status: !live ? "ended" : w.checks ? "watching" : r.status === "leased" ? "working" : "queued",
+        watch: { checks: w.checks, last_checked_at: w.last_checked_at ? new Date(w.last_checked_at).toISOString() : null,
+          ends: live ? "when the job key it was sealed to changes, at most 24 hours after submission; then seal again to GET /v1/key" : "the job key changed; seal again to GET /v1/key",
+          watch_until: new Date(r.received_at + 24 * 3600_000).toISOString(),
+          alert: w.alert, latest: w.latest, last_error: w.last_error } });
+    }
+    // 0.9.0: a done answer also carries the shared `verified` block (pocket-agentic-envelope/2, lib/verified.js).
+    if (r.status === "done") return send(res, 200, { ...base, status: "done", sealed: r.sealed, verified: forResult(r, r.sealed, store.announcementFor(r.request.to), VERSION) });
+    if (r.status === "error") return send(res, 200, { ...base, status: "error", error: r.error });
+    return send(res, 200, { ...base, status: r.status === "leased" ? "working" : "queued" });
   }
 
   async function jobHandler(req, res) {
