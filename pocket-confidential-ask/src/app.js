@@ -1,5 +1,5 @@
 // Pocket Confidential "scan and ask" page: question -> figures -> wallet -> one payment -> answer.
-// Everything sensitive happens on this device: the figures are sealed here to the attested job's
+// Everything sensitive happens on this device: the figures are sealed here to the PROOF Liskov job's
 // key, the payment is signed by the user's own wallet, and the answer is checked and opened here.
 // The page's server only forwards the sealed request and the signed payment to the Agentic Portal
 // (which does not accept calls from other websites) and hands out the job's public key.
@@ -335,7 +335,7 @@ async function showAnswer(body) {
   if (res && res.status === "sealed_for_customer") res = await pc.openReply(res.reply, r.reply.priv);
   const ev = sealed.evidence;
   const checks = problems.length ? `<p class="bad">Signature check FAILED: ${esc(problems.join("; "))}. Don't rely on this answer.</p>`
-    : `<p class="good small">Signed by the attested confidential job ${esc(ev.acurast_job_id)} (build ${esc(String(ev.artifact_digest).slice(0, 19))}...). The signature, and that it answers exactly what this device sent, both check out. Pocket's servers only ever saw ciphertext.</p>`;
+    : `<p class="good small">Signed by PROOF Liskov job ${esc(ev.acurast_job_id)} on Acurast (release ${esc(String(ev.artifact_digest).slice(0, 19))}...). The signature, and that it answers exactly what this device sent, both check out. Pocket's servers only ever saw ciphertext.</p>`;
   const tx = r.settlement && r.settlement.transaction ? `<p class="small">Payment: <a href="https://basescan.org/tx/${esc(r.settlement.transaction)}" target="_blank" rel="noopener">view on Basescan</a></p>` : "";
   $("#answer").innerHTML = "";
   $("#answer-slot").innerHTML = `<div class="card">${plain(state.q, body.watch ? { ...body, ...res } : res, r)}${checks}${tx}
@@ -344,7 +344,7 @@ async function showAnswer(body) {
   status("Done.", "good");
   $("#tech").onclick = () => { $("#raw").hidden = !$("#raw").hidden; };
   $("#copy").onclick = async () => {
-    const text = `Pocket Confidential answer (signed by an attested PROOF Liskov job on Acurast).\nQuestion: ${summary().replace(/<[^>]+>/g, "")}\n` +
+    const text = `Pocket Confidential answer (signed by a PROOF Liskov job key on Acurast; verify: https://docs.proof.computer/liskov/operate/verify-job-keys).\nQuestion: ${summary().replace(/<[^>]+>/g, "")}\n` +
       `Answer: ${JSON.stringify(res)}\nSigned result (verify: Ed25519 over canonical {result, evidence} with evidence.job_ed25519_public_key; ` +
       `check the job key on chain: https://docs.proof.computer/liskov/operate/verify-job-keys):\n${JSON.stringify(sealed)}`;
     await navigator.clipboard.writeText(text);
