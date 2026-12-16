@@ -105,6 +105,17 @@ async function connect(provider) {
   $("#check-other").hidden = state.q === "prove";
   $("#example-box").hidden = state.q === "prove" || state.q === "stress";
 }
+// Deep links that open this page inside a wallet app's own browser (a phone camera opens it in the
+// ordinary browser, which has no wallet). Only the page address travels: never the figures.
+function walletLinks() {
+  const here = location.origin + location.pathname;
+  return `<a class="btn" href="https://metamask.app.link/dapp/${esc(here.replace(/^https?:\/\//, ""))}">Open in MetaMask</a>
+    <a class="btn" href="https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(here)}">Open in Coinbase Wallet</a>
+    <a class="btn" href="https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(here)}">Open in Trust Wallet</a>`;
+}
+function walletOptions(list) {
+  return list.length ? list : (window.ethereum ? [{ info: { name: "Browser wallet", uuid: "injected" }, provider: window.ethereum }] : []);
+}
 function renderWallet() {
   const needsWallet = state.q !== "stress";
   $("#wallet-why").textContent = needsWallet
@@ -114,13 +125,9 @@ function renderWallet() {
   $("#wallet-done").hidden = !state.address;
   const list = wallets();
   setTimeout(() => {
-    const opts = list.length ? list : (window.ethereum ? [{ info: { name: "Browser wallet", uuid: "injected" }, provider: window.ethereum }] : []);
+    const opts = walletOptions(list);
     if (!opts.length) {
-      const here = location.href;
-      $("#wallet-buttons").innerHTML = `<p>No wallet in this browser. Open this page inside your wallet app:</p>
-        <a class="btn" href="https://metamask.app.link/dapp/${esc(here.replace(/^https?:\/\//, ""))}">Open in MetaMask</a>
-        <a class="btn" href="https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(here)}">Open in Coinbase Wallet</a>
-        <a class="btn" href="https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(here)}">Open in Trust Wallet</a>
+      $("#wallet-buttons").innerHTML = `<p>No wallet in this browser. Open this page inside your wallet app (you'll start again there):</p>${walletLinks()}
         <p class="small">On a computer: install MetaMask, Rabby or Coinbase Wallet in this browser, then reload.</p>`;
       return;
     }
@@ -128,6 +135,8 @@ function renderWallet() {
     for (const b of document.querySelectorAll("#wallet-buttons button")) b.onclick = async () => {
       try { await connect(opts[Number(b.dataset.i)].provider); } catch (e) { $("#wallet-error").textContent = "The wallet did not connect: " + (e.message || e); }
     };
+    // Inside a wallet app there is one wallet: ask it straight away, so this step is just a confirmation.
+    if (opts.length === 1 && !state.address) connect(opts[0].provider).catch(() => { /* the button stays */ });
   }, 150);
 }
 function walletsToCheck() {
@@ -364,4 +373,14 @@ $("#use-example").onclick = () => {
 };
 for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => show(b.dataset.back);
 $("#again-start").onclick = () => { state.q = null; state.f = {}; state.run = null; state.example = false; show("s-question"); };
-show("s-question");
+// Start: without a wallet in this browser (a phone camera opens the ordinary browser), send the
+// user into their wallet app first, so the whole flow runs there and nothing has to be re-entered.
+{
+  const list = wallets();
+  setTimeout(() => {
+    if (walletOptions(list).length) return show("s-question");
+    $("#open-links").innerHTML = walletLinks();
+    show("s-open");
+  }, 300);
+}
+$("#open-anyway").onclick = (e) => { e.preventDefault(); show("s-question"); };

@@ -31,7 +31,12 @@ footer{color:var(--mute);font-size:12.5px;margin-top:28px}a{color:#93c5fd}
 <p class="note-demo"><b>Demonstration front end.</b> Agentic services are built to be called machine-to-machine by an agent acting under your own wallet and device permissions (x402). This page is a human-operated client for the same endpoint, so you can run one request end to end: client-side encryption to an attested PROOF Liskov job on Acurast, one x402 payment settled through Pocket Network's Agentic Portal, and a signed result verified in your browser.</p>
 <p class="lead">Private answers about your money. Your figures are encrypted on this device and only an attested confidential job can read them. One payment: $0.025 in USDC on Base.</p>
 
-<section class="step" id="s-question"><div class="steps"><i style="background:var(--blue)"></i><i></i><i></i><i></i></div>
+<section class="step" id="s-open" hidden><h2>Open this page in your wallet app</h2>
+  <p>This browser has no crypto wallet. Tap your wallet below: the page reopens inside the wallet app, where you'll ask your question and confirm the payment.</p>
+  <div id="open-links"></div>
+  <p class="small">On a computer: install MetaMask, Rabby or Coinbase Wallet in this browser and reload, or <a href="#" id="open-anyway">look around first</a>.</p></section>
+
+<section class="step" id="s-question" hidden><div class="steps"><i style="background:var(--blue)"></i><i></i><i></i><i></i></div>
   <h2>1. What do you want to know?</h2><div id="questions"></div></section>
 
 <section class="step" id="s-figures" hidden><div class="steps"><i style="background:var(--blue)"></i><i style="background:var(--blue)"></i><i></i><i></i></div>
