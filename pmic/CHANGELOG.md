@@ -14,6 +14,19 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Beta relayer points at the current PMIC backends (2026-12-15)
+
+- **Found:** Beta was serving months-old builds (public-sector 0.7.0, crypto 0.6.0, macro 0.9.0, company 0.10.0,
+  pharma 0.10.0). The Beta relayer still routed these five to the old `<id>-beta-backend` containers, so a Beta
+  `hazard-exposure` call failed with an unknown vertical.
+- **Fixed:** `psm_supplier_run` add-service (network beta) now routes each to the shared MainNet backend
+  `http://<id>-backend:8080`, health path `/v1/health`, the same as energy and supplier. Beta-only; no chain change.
+  To undo, run add-service again with the old URL.
+- **Checked over Beta relays:** public-sector 0.18.0, crypto 0.11.0, macro 0.15.0, company 0.20.0, pharma 0.15.0.
+  `hazard-exposure` us-ca 54 "normal" (9/9 inputs, confidence 89); us-fl 41 "normal" (8/8, confidence 89), with
+  1,157 NFIP claims in November 2026, the 12-month high.
+- The old `-beta-backend` containers still run but get no traffic; remove them once Beta has run cleanly for a while.
+
 ## Energy and supplier services on Beta; health checks withdrawn (2026-12-14)
 
 - Jinx (PNF) asked for `pmic-energy-signals` and `pmic-supplier-signals` on Beta before listing them.
