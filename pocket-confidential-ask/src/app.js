@@ -196,6 +196,16 @@ async function pay(path, body) {
     status("Your wallet will ask to switch to Base.");
     await state.eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: BASE_CHAIN.hex }] });
   }
+  // Check the USDC balance first (through the wallet's own connection): a payment the wallet cannot
+  // cover is refused by the facilitator with no clear reason.
+  let bal = null;
+  try {
+    const data = "0x70a08231" + state.address.toLowerCase().slice(2).padStart(64, "0");
+    bal = BigInt(await state.eth.request({ method: "eth_call", params: [{ to: terms.asset, data }, "latest"] }));
+  } catch { /* balance unreadable: let the facilitator decide */ }
+  if (bal !== null && bal < BigInt(terms.amount)) {
+    throw new Error(`This wallet has $${(Number(bal) / 1e6).toFixed(3)} USDC on Base; each answer costs $${(Number(terms.amount) / 1e6).toFixed(3)}. Add USDC on Base and try again. Nothing was paid.`);
+  }
   const now = Math.floor(Date.now() / 1000);
   const auth = { from: state.address, to: terms.payTo, value: terms.amount, validAfter: String(now - 60), validBefore: String(now + Math.max(60, terms.maxTimeoutSeconds)),
     nonce: "0x" + pc.hex(crypto.getRandomValues(new Uint8Array(32))) };
@@ -240,7 +250,11 @@ async function run() {
     let resp = await pay("submit", { request, wait: WAIT_S });
     r.settlement = resp.settlement;
     let body = unwrap(resp.json);
-    if (resp.status >= 400 || !body) throw new Error((body && body.error && body.error.message) || `The service answered ${resp.status}.`);
+    if (resp.status >= 400 || !body) {
+      const code = body && body.error && body.error.code;
+      if (code === "PAYMENT_INVALID") throw new Error("Pocket's payment processor refused the payment, so nothing was charged. Check this wallet holds at least $0.025 USDC on Base, and that it is an ordinary wallet (some smart-contract wallets cannot sign this kind of payment).");
+      throw new Error((body && body.error && body.error.message) || `The service answered ${resp.status}.`);
+    }
     if (body.status === "queued" || body.status === "working") {
       showPending();
       return;
