@@ -123,3 +123,17 @@ test("errors keep code and message and gain request_id and retryable (shared err
   assert.match(r.json.error.request_id, /^req_/);
   assert.equal(r.json.error.retryable, false);
 });
+
+// 1.2.0: attribution. Every 200 names Polymarket and links each listed market to polymarket.com.
+test("attribution: source block on every route and a polymarket.com url on every market", async () => {
+  for (const [route, body] of [["/v1/top-markets", {}], ["/v1/market-momentum", {}], ["/v1/rotation-diff", {}], ["/v1/market-quality", {}]]) {
+    const r = await call("POST", route, JSON.stringify(body));
+    assert.equal(r.status, 200, route);
+    assert.equal(r.json.source.name, "Polymarket", route);
+    assert.match(r.json.source.affiliation, /not affiliated/, route);
+    assert.match(r.json.source.note, /not forecasts/, route);
+  }
+  const top = await call("POST", "/v1/top-markets", JSON.stringify({ limit: 5 }));
+  assert.ok(top.json.markets.length > 0);
+  for (const m of top.json.markets) assert.match(m.url, /^https:\/\/polymarket\.com\/(event|market)\/[^/]+$/, m.slug);
+});

@@ -14,11 +14,14 @@ the full research case (comparable-use-case precedent, the real
 Polymarket Terms of Use clause this was checked against, real rate-limit
 numbers, and the naming decision) that this package was built from.
 
-**Status: designed and locally verified, not yet registered, staked, or
-deployed.** Nothing in this package has touched Pocket's chain or any
-production RelayMiner — that is a separate, explicitly-gated step per
-this repo's standing rule, same as every other package here before its
-own registration pass.
+**Status: live.** Registered and served on Pocket Network MainNet, listed on the Agentic Portal at $0.005 per
+call (see [`../docs/services.md`](../docs/services.md#prediction-market-intel)).
+
+**Attribution (1.2.0, 2026-12-17):** every successful answer carries a `source` object naming Polymarket, linking
+polymarket.com and the Gamma API, stating that this service is not affiliated with Polymarket and that prices are
+market odds, not forecasts or investment advice. Every listed market carries a `url` to its own page on
+polymarket.com (the event page; the market page by slug if the API names no event). Checked live 2026-12-17: all
+352 markets in the pool had an event link, and the pages opened (HTTP 200).
 
 ## Origin and disclosure
 

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Prediction Market Intelligence API",
-    "version": "1.1.0",
-    "description": "prediction-market-intel on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every field is fetched live from Polymarket's free, public Gamma API at request time (via a short cache). Independent project, not affiliated with, endorsed by, or sponsored by Polymarket."
+    "version": "1.2.0",
+    "description": "prediction-market-intel on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every field is fetched live from Polymarket's free, public Gamma API at request time (via a short cache). Every successful answer carries a `source` object naming Polymarket (name, url, api, attribution, affiliation, note), and every listed market a `url` to its page on polymarket.com. Independent project, not affiliated with, endorsed by, or sponsored by Polymarket."
   },
   "servers": [
     {
