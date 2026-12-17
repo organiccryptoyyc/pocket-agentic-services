@@ -52,12 +52,21 @@ function safeJsonArray(v) {
   return [];
 }
 
+// Link to the market's own page on polymarket.com, for attribution: the event page when the
+// API names the event, else the market page by its slug.
+function marketUrl(raw) {
+  const eventSlug = Array.isArray(raw.events) && raw.events[0] && raw.events[0].slug;
+  if (eventSlug) return `https://polymarket.com/event/${eventSlug}`;
+  return raw.slug ? `https://polymarket.com/market/${raw.slug}` : null;
+}
+
 function normalizeMarket(raw) {
   const outcomes = safeJsonArray(raw.outcomes);
   const outcomePrices = safeJsonArray(raw.outcomePrices).map((p) => numOrNull(p));
   return {
     id: String(raw.id),
     slug: raw.slug || null,
+    url: marketUrl(raw),
     question: raw.question || null,
     active: !!raw.active,
     closed: !!raw.closed,
@@ -126,7 +135,7 @@ function recordSnapshot(pool) {
     .slice(0, 100);
   snapshotHistory.push({
     at: now,
-    top: ranked.map((m, i) => ({ rank: i + 1, id: m.id, slug: m.slug, question: m.question, volume_1mo_usd: m.volume_1mo_usd })),
+    top: ranked.map((m, i) => ({ rank: i + 1, id: m.id, slug: m.slug, url: m.url, question: m.question, volume_1mo_usd: m.volume_1mo_usd })),
   });
   const cutoff = now - SNAPSHOT_RETENTION_MS;
   while (snapshotHistory.length && snapshotHistory[0].at < cutoff) snapshotHistory.shift();
