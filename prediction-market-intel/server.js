@@ -21,7 +21,7 @@ const { createServer, ClientError } = require("./lib/http");
 const polymarket = require("./lib/polymarket");
 
 const SERVICE = "prediction-market-intel";
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -44,9 +44,20 @@ function requireEnum(value, allowed, def) {
   return v;
 }
 
+// Every answer credits Polymarket: the data is theirs, read from the public Gamma API.
+const SOURCE = Object.freeze({
+  name: "Polymarket",
+  url: "https://polymarket.com",
+  api: "https://gamma-api.polymarket.com",
+  attribution: "Market data from Polymarket (polymarket.com). Each market links to its page on polymarket.com.",
+  affiliation: "Independent service: not affiliated with, endorsed by or sponsored by Polymarket.",
+  note: "Prices are market odds, not forecasts. Research information only, not investment advice.",
+});
+
 function withMeta(payload, cacheInfo) {
   return {
     service: SERVICE,
+    source: SOURCE,
     fetched_at: new Date().toISOString(),
     cache: { stale: !!cacheInfo.stale, age_ms: cacheInfo.ageMs },
     ...payload,
@@ -57,6 +68,7 @@ function publicMarket(m, extra = {}) {
   return {
     id: m.id,
     slug: m.slug,
+    url: m.url,
     question: m.question,
     end_date: m.end_date,
     outcomes: m.outcomes,
@@ -179,7 +191,7 @@ async function handleRotationDiff(body) {
   const exited = past.top.filter((m) => !nowIds.has(m.id));
   const rankChanges = now.top
     .filter((m) => pastIds.has(m.id))
-    .map((m) => ({ id: m.id, slug: m.slug, question: m.question, rank_now: m.rank, rank_before: pastIds.get(m.id).rank, rank_delta: pastIds.get(m.id).rank - m.rank }))
+    .map((m) => ({ id: m.id, slug: m.slug, url: m.url, question: m.question, rank_now: m.rank, rank_before: pastIds.get(m.id).rank, rank_delta: pastIds.get(m.id).rank - m.rank }))
     .filter((c) => c.rank_delta !== 0)
     .sort((a, b) => Math.abs(b.rank_delta) - Math.abs(a.rank_delta));
   return withMeta(
@@ -248,6 +260,7 @@ async function handleMarketQuality(body) {
 
 // --- wiring --------------------------------------------------------------------
 
+// 1.2.0: every successful answer names Polymarket in `source` and links each market (`url`).
 // 1.1.0: every successful answer also carries the shared `verified` block (pocket-agentic-envelope/2, lib/verified.js).
 const { withVerified } = require("./lib/verified");
 const routes = new Map([

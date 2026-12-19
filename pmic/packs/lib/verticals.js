@@ -365,6 +365,9 @@ function valueOf(s) {
 const FED_PM_LEAN_BP = 10;
 const FED_BOND_LEAN_BP = 25;
 const FED_STALE_HOURS = 48;
+// Polymarket is credited wherever its odds appear. They appear in this brief only: the bundle's hub_scope leaves the
+// source out, so /v1/signals, /v1/signal, /v1/explain and /v1/catalog do not serve the series.
+const PM_ATTRIBUTION = "Odds from Polymarket (polymarket.com). Independent service: not affiliated with, endorsed by or sponsored by Polymarket. Market prices, not forecasts; research information only, not investment advice.";
 const LEAN_WORD = { cut: "a cut", hold: "no change", hike: "a hike" };
 
 function leanOf(x, band) {
@@ -394,6 +397,7 @@ function fedConsensus(brief, members, upcoming, now = Date.now()) {
     observed_at: observed,
     stale: observed ? now - Date.parse(observed) > FED_STALE_HOURS * 3600000 : null,
     url: d ? d.url : null,
+    attribution: PM_ATTRIBUTION,
     lean: leanOf(implied, FED_PM_LEAN_BP),
   };
   const dff = cur("fred:DFF");

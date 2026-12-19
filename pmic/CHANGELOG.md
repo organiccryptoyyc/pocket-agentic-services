@@ -14,6 +14,37 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Macro 0.16.0: Polymarket odds only in the Fed brief, with a not-affiliated statement (2026-12-19, merged to main as 81b267e)
+
+- **Why:** the licensing request sent to Polymarket describes the odds as part of the `fed-consensus` brief only, and says
+  every service states it is not affiliated with Polymarket. A check on 2026-12-19 found neither was true for Macro:
+  `/v1/signals`, `/v1/signal`, `/v1/explain` and `/v1/catalog` also served the four `polymarket:*` series, and no
+  public text carried the statement.
+- **Scope:** `polymarket` is out of the Macro bundle's `hub_scope`. The raw routes now answer 400 (`out_of_scope` or
+  `unknown_series`). The brief still reads the series, as watch items; they never change its score.
+- **Statement:** in the card, OpenAPI and portal descriptor descriptions, the packs README, and the new
+  `fed_consensus.prediction_market.attribution` field (credit, not affiliated, market prices not forecasts, not advice).
+- **Card changed:** re-register `pmic-macro-signals` after the deploy (3,961 bytes).
+- **Deployed to MainNet 2026-12-19** and checked over MainNet relays: `/v1/version` 0.16.0; `/v1/signals` and `/v1/signal`
+  refuse the Polymarket series with 400; `fed-consensus` still shows the odds, with the attribution line. Card
+  re-registered by the owner: tx 8DA8E5D3734690DFF80B391F03A30A679470B4C4EE65AD6C94DB28135082F277, block 1,058,337;
+  the card on chain is 3,961 bytes, dated 2026-12-19, with the not-affiliated statement.
+- **Tests:** a new test covers the statement and all four raw routes. 303 of 304 pass. The one failure, "macro batch 2"
+  (`bank.recent_events` is empty), also fails on main without this change.
+
+## Beta relayer points at the current PMIC backends (2026-12-15)
+
+- **Found:** Beta was serving months-old builds (public-sector 0.7.0, crypto 0.6.0, macro 0.9.0, company 0.10.0,
+  pharma 0.10.0). The Beta relayer still routed these five to the old `<id>-beta-backend` containers, so a Beta
+  `hazard-exposure` call failed with an unknown vertical.
+- **Fixed:** `psm_supplier_run` add-service (network beta) now routes each to the shared MainNet backend
+  `http://<id>-backend:8080`, health path `/v1/health`, the same as energy and supplier. Beta-only; no chain change.
+  To undo, run add-service again with the old URL.
+- **Checked over Beta relays:** public-sector 0.18.0, crypto 0.11.0, macro 0.15.0, company 0.20.0, pharma 0.15.0.
+  `hazard-exposure` us-ca 54 "normal" (9/9 inputs, confidence 89); us-fl 41 "normal" (8/8, confidence 89), with
+  1,157 NFIP claims in November 2026, the 12-month high.
+- The old `-beta-backend` containers still run but get no traffic; remove them once Beta has run cleanly for a while.
+
 ## Energy and supplier services on Beta; health checks withdrawn (2026-12-14)
 
 - Jinx (PNF) asked for `pmic-energy-signals` and `pmic-supplier-signals` on Beta before listing them.

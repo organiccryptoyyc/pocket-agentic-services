@@ -191,6 +191,33 @@ test("fed consensus: prediction market, bond market and data side by side (plan 
   assert.deepEqual(r.inputs.map((m) => m.series_id).sort(), ["fred:CPILFESL", "fred:PAYEMS", "fred:UNRATE"], "the score reads the data only");
 });
 
+test("Polymarket odds: credited in the Fed brief and served nowhere else", async () => {
+  const M = "pmic-macro-signals";
+  const r = (await call(M, "POST", "/v1/brief", { vertical: "fed-consensus" })).json;
+  const a = r.fed_consensus.prediction_market.attribution;
+  assert.match(a, /Polymarket/);
+  assert.match(a, /not affiliated with, endorsed by or sponsored by Polymarket/);
+  assert.match(a, /not forecasts.*not investment advice/);
+  assert.ok(Number.isFinite(r.fed_consensus.prediction_market.p_hold), "the brief still carries the odds");
+  for (const route of ["/v1/signals", "/v1/catalog"]) {
+    const no = await call(M, "POST", route, { source_id: "polymarket" });
+    assert.equal(no.status, 400, route);
+    assert.equal(no.json.error.code, "out_of_scope", route);
+    assert.ok(!no.json.error.valid.includes("polymarket"), route);
+    const byEntity = await call(M, "POST", route, { entity_id: "us-fomc" });
+    assert.ok(!(byEntity.json.series || byEntity.json.signals || []).some((s) => s.series_id.startsWith("polymarket:")), `${route} by entity`);
+  }
+  for (const route of ["/v1/signal", "/v1/explain"]) {
+    const no = await call(M, "POST", route, { series_id: "polymarket:p_hike" });
+    assert.equal(no.status, 400, route);
+    assert.equal(no.json.error.code, "unknown_series", route);
+  }
+  const all = (await call(M, "POST", "/v1/catalog", {})).json.series;
+  assert.ok(all.length > 0 && !all.some((s) => s.series_id.startsWith("polymarket:")));
+  const card = JSON.parse(require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "packs", "ops", M, "card.json"), "utf8"));
+  assert.match(card.description, /not affiliated with, endorsed by or sponsored by Polymarket/);
+});
+
 test("fed consensus leans and agreement, from the numbers alone", () => {
   const V = require("../packs/lib/verticals");
   const m = (id, v) => ({ series_id: id, value: { current: v } });
