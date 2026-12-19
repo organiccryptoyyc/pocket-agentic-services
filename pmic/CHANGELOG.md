@@ -27,7 +27,8 @@
 - **Card changed:** re-register `pmic-macro-signals` after the deploy (3,961 bytes).
 - **Deployed to MainNet 2026-12-19** and checked over MainNet relays: `/v1/version` 0.16.0; `/v1/signals` and `/v1/signal`
   refuse the Polymarket series with 400; `fed-consensus` still shows the odds, with the attribution line. Card
-  re-registration is pending (owner).
+  re-registered by the owner: tx 8DA8E5D3734690DFF80B391F03A30A679470B4C4EE65AD6C94DB28135082F277, block 1,058,337;
+  the card on chain is 3,961 bytes, dated 2026-12-19, with the not-affiliated statement.
 - **Tests:** a new test covers the statement and all four raw routes. 303 of 304 pass. The one failure, "macro batch 2"
   (`bank.recent_events` is empty), also fails on main without this change.
 
