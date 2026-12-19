@@ -15,6 +15,10 @@ service; batch 3 added 9 and batch 4 added 24 to the existing four, so no new re
 | `pmic-crypto-signals` | stablecoin-supply, crypto-liquidity, futures-positioning, crypto-prices, network-fees, pokt-network-health, pokt-staking (+ address check and unit conversion tools) | no |
 | `pmic-supplier-signals` | none: `POST /v1/supplier/profile`, `/v1/supplier/contracts`, `/v1/supplier/relationships` (Batch 3.1), `/v1/supplier/compliance`, `/v1/supplier/financial-risk` (Batch 3.2), `/v1/supplier/score` (Batch 3.3), `/v1/supplier/monitor` and its status, refresh, feed, renew and delete routes (Batch 3.4), `/v1/supplier/supply-chain` (Batch 7.3), live from public records; briefs `trade-dependency` and `trade-restrictions` (Batch 7.3) | `supplier`: a UEI, LEI, CIK, ticker or exact name |
 
+The Macro `fed-consensus` brief shows odds from Polymarket. This is an independent service: not affiliated with,
+endorsed by or sponsored by Polymarket. The odds are market prices, not forecasts; they never change the score, and no
+other route serves them.
+
 All data is free and public (FRED, BLS, BEA, SEC EDGAR, openFDA, World Bank, ECB, FDIC, CFPB, Wikimedia,
 ClinicalTrials.gov, CPSC, NHTSA, FEC, Senate LDA, USAspending, Treasury, FEMA, USGS, NWS, CISA, NVD, CDC,
 EIA, Census, OECD, the Pocket Network indexer, NIFC, NOAA NCEI, TSA, Federal Register,

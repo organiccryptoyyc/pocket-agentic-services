@@ -95,7 +95,7 @@ POST https://agent.pocket.network/v1/brand-protection/v1/brand/scan
 
 Confidential decisions on Pocket Network.
 
-version 0.10.2 · $0.025 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pocket-confidential-queue/README.md)
+version 0.11.0 · $0.025 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pocket-confidential-queue/README.md)
 
 | Route | What it does |
 |---|---|
@@ -199,7 +199,7 @@ POST https://agent.pocket.network/v1/pokt-network-intel/v1/tokenomics
 
 Prediction Market Intelligence. Four REST endpoints turning Polymarket's live public market data into agent-ready strategy/insight signal, not a raw passthrough: POST /v1/top-markets (ranked top-N currently-open markets by trailing volume), POST /v1/market-momentum (biggest observed consensus shifts), POST /v1/rotation-diff (top-100-by-30-day-volume entries/exits since a lookback, reporting insufficient_history honestly rather than fabricating a comparison), POST /v1/market-quality (0-100 liquidity/spread scoring with a reasons[] array). Every field is fetched live from Polymarket's free, public, no-key-required Gamma API at request time via a short cache; results are variable, not deterministic, since upstream data changes continuously. Every response, success or error, is a single JSON object — never HTML or plain text. Independent, standalone project: not affiliated with, endorsed by, or sponsored by Polymarket. Full per-endpoint parameters and behavior: see specs[] and docs.
 
-version 1.1.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/prediction-market-intel/README.md)
+version 1.2.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/prediction-market-intel/README.md)
 
 | Route | What it does |
 |---|---|
@@ -273,9 +273,9 @@ POST https://agent.pocket.network/v1/pmic-crypto-signals/v1/token-risk
 
 **US and global macro: regime, inflation, labour, rates, credit stress, electricity and the release calendar.**
 
-Scored US and global macro briefs from official public data (FRED, BLS, BEA, EIA, Census, TreasuryDirect, ECB, FDIC, CFPB, World Bank, OECD), an economic release calendar (BLS, BEA), plus Pocket Network health. Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. Includes a CPI inflation calculator. The fed-consensus brief sets Polymarket's odds for the next FOMC meeting beside the bond market (2-year yield vs fed funds) and the inflation and jobs data, and says whether they agree. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.
+Scored US and global macro briefs from official public data (FRED, BLS, BEA, EIA, Census, TreasuryDirect, ECB, FDIC, CFPB, World Bank, OECD), an economic release calendar (BLS, BEA), plus Pocket Network health. Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. Includes a CPI inflation calculator. The fed-consensus brief sets Polymarket's odds for the next FOMC meeting beside the bond market (2-year yield vs fed funds) and the inflation and jobs data, and says whether they agree. Independent service: not affiliated with, endorsed by or sponsored by Polymarket. POST /v1/brief with a small JSON body for one scored, cited brief; POST /v1/overview for all of them at once. Results vary as public data updates (5-minute cache). Research signal, not investment advice. Pay per request in USDC; no account, no API key.
 
-version 0.15.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
+version 0.16.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/pmic/packs/README.md)
 
 | Route | What it does |
 |---|---|
