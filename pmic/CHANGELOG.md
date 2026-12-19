@@ -14,7 +14,7 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
-## Macro 0.16.0: Polymarket odds only in the Fed brief, with a not-affiliated statement (2026-12-19, branch pmic/macro-polymarket-scope)
+## Macro 0.16.0: Polymarket odds only in the Fed brief, with a not-affiliated statement (2026-12-19, merged to main as 81b267e)
 
 - **Why:** the licensing request sent to Polymarket describes the odds as part of the `fed-consensus` brief only, and says
   every service states it is not affiliated with Polymarket. A check on 2026-12-19 found neither was true for Macro:
@@ -25,6 +25,9 @@
 - **Statement:** in the card, OpenAPI and portal descriptor descriptions, the packs README, and the new
   `fed_consensus.prediction_market.attribution` field (credit, not affiliated, market prices not forecasts, not advice).
 - **Card changed:** re-register `pmic-macro-signals` after the deploy (3,961 bytes).
+- **Deployed to MainNet 2026-12-19** and checked over MainNet relays: `/v1/version` 0.16.0; `/v1/signals` and `/v1/signal`
+  refuse the Polymarket series with 400; `fed-consensus` still shows the odds, with the attribution line. Card
+  re-registration is pending (owner).
 - **Tests:** a new test covers the statement and all four raw routes. 303 of 304 pass. The one failure, "macro batch 2"
   (`bank.recent_events` is empty), also fails on main without this change.
 
