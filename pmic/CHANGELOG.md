@@ -14,6 +14,20 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Macro 0.16.0: Polymarket odds only in the Fed brief, with a not-affiliated statement (2026-12-19, branch pmic/macro-polymarket-scope)
+
+- **Why:** the licensing request sent to Polymarket describes the odds as part of the `fed-consensus` brief only, and says
+  every service states it is not affiliated with Polymarket. A check on 2026-12-19 found neither was true for Macro:
+  `/v1/signals`, `/v1/signal`, `/v1/explain` and `/v1/catalog` also served the four `polymarket:*` series, and no
+  public text carried the statement.
+- **Scope:** `polymarket` is out of the Macro bundle's `hub_scope`. The raw routes now answer 400 (`out_of_scope` or
+  `unknown_series`). The brief still reads the series, as watch items; they never change its score.
+- **Statement:** in the card, OpenAPI and portal descriptor descriptions, the packs README, and the new
+  `fed_consensus.prediction_market.attribution` field (credit, not affiliated, market prices not forecasts, not advice).
+- **Card changed:** re-register `pmic-macro-signals` after the deploy (3,961 bytes).
+- **Tests:** a new test covers the statement and all four raw routes. 303 of 304 pass. The one failure, "macro batch 2"
+  (`bank.recent_events` is empty), also fails on main without this change.
+
 ## Beta relayer points at the current PMIC backends (2026-12-15)
 
 - **Found:** Beta was serving months-old builds (public-sector 0.7.0, crypto 0.6.0, macro 0.9.0, company 0.10.0,

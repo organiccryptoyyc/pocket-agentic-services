@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "PMIC Macro and Markets Signals",
-    "version": "0.15.0",
-    "description": "Scored US and global macro briefs from official public data (FRED, BLS, BEA, EIA, Census, TreasuryDirect, ECB, FDIC, CFPB, World Bank, OECD), an economic release calendar (BLS, BEA), plus Pocket Network health. Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. Includes a CPI inflation calculator. The fed-consensus brief sets Polymarket's odds for the next FOMC meeting beside the bond market (2-year yield vs fed funds) and the inflation and jobs data, and says whether they agree."
+    "version": "0.16.0",
+    "description": "Scored US and global macro briefs from official public data (FRED, BLS, BEA, EIA, Census, TreasuryDirect, ECB, FDIC, CFPB, World Bank, OECD), an economic release calendar (BLS, BEA), plus Pocket Network health. Each brief is a 0-100 score with label, trend versus the horizon, the inputs that drive it, risk flags, confidence and a citation for every input. Includes a CPI inflation calculator. The fed-consensus brief sets Polymarket's odds for the next FOMC meeting beside the bond market (2-year yield vs fed funds) and the inflation and jobs data, and says whether they agree. Independent service: not affiliated with, endorsed by or sponsored by Polymarket."
   },
   "servers": [
     {
@@ -217,8 +217,7 @@
                       "census",
                       "pokt",
                       "oecd",
-                      "releases",
-                      "polymarket"
+                      "releases"
                     ]
                   },
                   "horizon": {
@@ -1167,6 +1166,10 @@
                   "observed_at": {},
                   "stale": {},
                   "url": {},
+                  "attribution": {
+                    "type": "string",
+                    "description": "Credits Polymarket and states that this service is not affiliated with it."
+                  },
                   "lean": {
                     "description": "cut, hold or hike; null when that view has no reading."
                   }
