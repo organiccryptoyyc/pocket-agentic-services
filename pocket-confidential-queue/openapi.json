@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Pocket Confidential",
-    "version": "0.10.0",
+    "version": "0.12.0",
     "description": "Confidential decisions on Pocket Network. A customer seals a request to the public key of a PROOF Liskov job running on Acurast; only that job can open it. The queue behind this API stores ciphertext, commitments and signed results, never plaintext input. Protocol pocket-confidential/0.1: X25519 + HKDF-SHA256 + AES-256-GCM, Ed25519 job signatures, canonical JSON (sorted keys). Services (the `service` field of a sealed request): treasury-stress (liquidity floor and limits under mild, severe and current-conditions shocks; ranges by default); covenant-monitor (a watch on the same engine, re-checked each time the public signals refresh, about every 30 minutes, until the job key changes; discloses only within_limits or the crossed limit); counterparty-screen (names, wallets and domains screened inside the job against the U.S. Consolidated Screening List and OFAC SDN wallet addresses and websites, plus lookalike domains of the customer's own domains and of SDN websites; registration age and TLS checks only when the customer asks, and the answer says which servers saw each domain; sealed to the customer's reply_key); evidence-chain (up to 8 https sources fetched by the job, robots.txt honoured, each with its redirect chain, status, time, SHA-256 of the exact bytes and which customer claims appear; sealed to reply_key); private-treasury (the TCS-6 method run inside the job on a sealed treasury, ranked against the public TCS-6 reports, with an exit split priced from public token-risk sale quotes; sealed to reply_key; indicative, customer-reported); watchlist-screen (a sealed watchlist matched inside the job against the public PMIC Company and Pharma per-company briefs: filing risk, insider activity, public attention, settlement fails, company safety, clinical pipeline; names outside the coverage listed as not covered; sealed to reply_key); brand-prelaunch (a sealed, not-yet-public name: the lookalike domains a phishing kit would use and any that collide with SDN-listed websites, offline; RDAP registration lookups only with live_checks.registration, and the answer names who saw them; sealed to reply_key); supplier-screen (a sealed supplier list, 1-500 by UEI, CIK, ticker or name, matched against the public PMIC Supplier Intelligence scores of the federal suppliers PMIC Company and Pharma follow; per supplier the score, band, decision, confidence and flags, and \"needs a review\" under review_below (default 60), on warn or fail, or when the score is not final; others listed as not covered; MainNet only; sealed to reply_key); reserve-proof (proves that stablecoins held in wallets the customer controls are at least reserve_usd: each wallet signs a message naming the verifier's challenge (EIP-191, or EIP-1271 for contract wallets such as Safes), the job reads USDC, USDT and DAI at face value on ethereum, base, arbitrum, optimism and polygon itself and signs covered, not_covered or not_checked with the blocks it read; never the wallets or balances; signed, not sealed, so the customer can hand it to the verifier); payment-check (one sealed call before paying a vendor: the vendor screened as in counterparty-screen, and the reserve checked after the payment, read on chain from wallets or on the treasury-stress engine from positions; verdict clear_to_pay, review or not_checked, never do-not-pay; sealed to reply_key). covenant-monitor also takes wallets + reserve_usd instead of positions: each check then reads the wallets' stablecoin balances on chain. A match is a lead for review, not a legal determination. Analysis only, not advice. Every response is a JSON object."
   },
   "paths": {
@@ -154,6 +154,32 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Same as GET /v1/key, for clients that can only POST",
+        "description": "Verify the Ed25519 signature over canonical(announcement) with job_ed25519_public_key, check artifact_digest and policy_digest against the published Liskov policy, then seal requests to encryption_public_key. Announcements last at most 24 hours.",
+        "responses": {
+          "200": {
+            "description": "Signed announcement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No worker online (error code no_key)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/submit": {
@@ -171,6 +197,33 @@
                 "properties": {
                   "request": {
                     "$ref": "#/components/schemas/SealedRequest"
+                  },
+                  "wait": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 25,
+                    "default": 0,
+                    "description": "Seconds to hold this call open for the answer. If it is ready in time the response is the /v1/result body (200); otherwise 202 queued. The Agentic Portal cuts off calls held for about 9 seconds or more, so use 5 or less there and then POST /v1/result."
+                  }
+                }
+              },
+              "examples": {
+                "full_submit": {
+                  "summary": "A complete submit body (a test vector: the live service answers 409 stale_key; seal to GET /v1/key instead)",
+                  "value": {
+                    "request": {
+                      "protocol": "pocket-confidential/0.1",
+                      "cipher": "x25519-hkdf-sha256-aes-256-gcm",
+                      "service": "covenant-monitor",
+                      "request_id": "0102030405060708090a0b0c",
+                      "to": "pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk",
+                      "ephemeral_public_key": "zo060cy2M-x7cMF4FKXHbs0CloUFDTRHRboFhw5YfVk",
+                      "iv": "BwcHBwcHBwcHBwcH",
+                      "ciphertext": "LzOY1wR3zo24FvGPCdh2pbXIbcdY1FyK6prD0fqB2t3naPUp60WVjVAxkPZJokUgriYY1nZWuqTBcSQjLXtwBCYHEIacOcZZsa9SdPpOsa7unItfMr2-TONeiJPFrdHemdCWEFZ5mPh1bCH-9PIWz0XLjgYpK6LPndUGfuUkHz-7xe_Cl-OUgSnTNyu4IfJabqzIqSuocyMCC6HPqgmeIf_uhCWL6uUVn76VVrIoeuq-vYQnsLwaHsRaTvQ5d0H5UaKTJsDRZQQooWZIaqMwkMjDXL063VgP2vaRAYP0qWDvtI5rCYqznA",
+                      "tag": "8AfKN1RxCSDvn0kKj1CHGg",
+                      "input_commitment": "1b791b8a5afc4051fbd62c67f9ea31f44fb821ed8f41fa330b989932c2b34b8f"
+                    },
+                    "wait": 5
                   }
                 }
               }
@@ -178,6 +231,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Only with wait: the answer was ready in time. Same body as POST /v1/result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultResponse"
+                }
+              }
+            }
+          },
           "202": {
             "description": "Queued",
             "content": {
@@ -240,7 +303,8 @@
               }
             }
           }
-        }
+        },
+        "description": "The plaintext you seal is canonical({\"salt\": <hex>, \"input\": <input>}). The input for each `service` is its own schema: treasury-stress = #/components/schemas/Input_treasury_stress; covenant-monitor = #/components/schemas/Input_covenant_monitor; reserve-proof = #/components/schemas/Input_reserve_proof; payment-check = #/components/schemas/Input_payment_check; counterparty-screen = #/components/schemas/Input_counterparty_screen; private-treasury = #/components/schemas/Input_private_treasury; watchlist-screen = #/components/schemas/Input_watchlist_screen; supplier-screen = #/components/schemas/Input_supplier_screen; brand-prelaunch = #/components/schemas/Input_brand_prelaunch; evidence-chain = #/components/schemas/Input_evidence_chain. Never send the input itself to this API. Fields are checked inside the job, so a wrong input is accepted here (202) and comes back from /v1/result as status error, code bad_input, with a message naming the field. Runnable client, inputs and a test vector: docs/AGENT-GUIDE.md and examples/ in the repository."
       }
     },
     "/v1/result": {
@@ -260,6 +324,13 @@
                   "request_id": {
                     "type": "string",
                     "pattern": "^[0-9a-f]{16,64}$"
+                  }
+                }
+              },
+              "examples": {
+                "read": {
+                  "value": {
+                    "request_id": "0102030405060708090a0b0c"
                   }
                 }
               }
@@ -385,6 +456,10 @@
               "expires_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "acurast_origin": {
+                "type": "string",
+                "nullable": true
               }
             }
           },
@@ -566,6 +641,1091 @@
             "nullable": true,
             "description": "Since 0.9.0, on status done: the shared pocket-agentic-envelope/2 block (docs/envelope in the repo). It never describes what the sealed answer says. subject topic:pocket-confidential:<service>; attestation_ref: key_id = the job key that signed, payload_hash = sha256 of the answer, verification_status valid = the queue checked signature and output hash when the answer arrived; evidence: the Acurast job's signed key announcement (job id, artifact digest) while the queue still has it; limitations. Verify the signature yourself as GET /v1/key explains."
           }
+        }
+      },
+      "Input_treasury_stress": {
+        "type": "object",
+        "description": "Mild, severe and current-conditions shocks against your floor and limits. Signed, not sealed.",
+        "required": [
+          "positions",
+          "liquidity_floor_usd"
+        ],
+        "properties": {
+          "positions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "required": [
+                "class",
+                "amount_usd",
+                "liquid"
+              ],
+              "properties": {
+                "class": {
+                  "type": "string",
+                  "enum": [
+                    "stable",
+                    "major",
+                    "alt",
+                    "lp",
+                    "own_token"
+                  ]
+                },
+                "amount_usd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "liquid": {
+                  "type": "boolean"
+                },
+                "lockup_days": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Default 0."
+                }
+              }
+            }
+          },
+          "liquidity_floor_usd": {
+            "type": "number",
+            "minimum": 0,
+            "description": "What liquid assets must not fall below."
+          },
+          "horizon_days": {
+            "type": "number",
+            "default": 30
+          },
+          "limits": {
+            "type": "object",
+            "description": "Shares from 0 to 1.",
+            "properties": {
+              "min_stable_share": {
+                "type": "number"
+              },
+              "max_single_share": {
+                "type": "number"
+              }
+            }
+          },
+          "scenarios": {
+            "type": "object",
+            "description": "Custom shocks by name: {name: {stable, major, alt, lp, own_token}}, each -1 to 1. Replaces the default set.",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "disclosure": {
+            "type": "string",
+            "enum": [
+              "range",
+              "exact"
+            ],
+            "default": "range"
+          }
+        },
+        "example": {
+          "positions": [
+            {
+              "class": "stable",
+              "amount_usd": 2000000,
+              "liquid": true
+            },
+            {
+              "class": "major",
+              "amount_usd": 1500000,
+              "liquid": true
+            },
+            {
+              "class": "own_token",
+              "amount_usd": 4000000,
+              "liquid": false,
+              "lockup_days": 180
+            }
+          ],
+          "liquidity_floor_usd": 1000000,
+          "limits": {
+            "min_stable_share": 0.2
+          }
+        }
+      },
+      "Input_covenant_monitor": {
+        "type": "object",
+        "description": "A watch, re-checked about every 30 minutes until the job key changes (at most 24 hours). Send either wallets + reserve_usd, or positions + liquidity_floor_usd (then limits and watch are also accepted), never both. Signed, not sealed.",
+        "required": [],
+        "properties": {
+          "wallets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "List a wallet once per chain to check it on several chains. No duplicates.",
+            "items": {
+              "type": "object",
+              "required": [
+                "chain",
+                "address"
+              ],
+              "properties": {
+                "chain": {
+                  "type": "string",
+                  "enum": [
+                    "ethereum",
+                    "base",
+                    "arbitrum",
+                    "optimism",
+                    "polygon"
+                  ]
+                },
+                "address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                }
+              }
+            }
+          },
+          "reserve_usd": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000000,
+            "description": "What must remain, in US dollars (more than 0)."
+          },
+          "positions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "required": [
+                "class",
+                "amount_usd",
+                "liquid"
+              ],
+              "properties": {
+                "class": {
+                  "type": "string",
+                  "enum": [
+                    "stable",
+                    "major",
+                    "alt",
+                    "lp",
+                    "own_token"
+                  ]
+                },
+                "amount_usd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "liquid": {
+                  "type": "boolean"
+                },
+                "lockup_days": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Default 0."
+                }
+              }
+            }
+          },
+          "liquidity_floor_usd": {
+            "type": "number",
+            "minimum": 0,
+            "description": "What liquid assets must not fall below."
+          },
+          "limits": {
+            "type": "object",
+            "description": "Shares from 0 to 1.",
+            "properties": {
+              "min_stable_share": {
+                "type": "number"
+              },
+              "max_single_share": {
+                "type": "number"
+              }
+            }
+          },
+          "horizon_days": {
+            "type": "number",
+            "default": 30
+          },
+          "watch": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "current",
+                "mild",
+                "severe"
+              ]
+            },
+            "default": [
+              "current"
+            ],
+            "description": "Positions mode only."
+          },
+          "disclosure": {
+            "type": "string",
+            "enum": [
+              "range",
+              "exact"
+            ],
+            "default": "range"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "wallets",
+              "reserve_usd"
+            ]
+          },
+          {
+            "required": [
+              "positions",
+              "liquidity_floor_usd"
+            ]
+          }
+        ],
+        "example": {
+          "wallets": [
+            {
+              "chain": "ethereum",
+              "address": "0x000000000000000000000000000000000000dEaD"
+            },
+            {
+              "chain": "base",
+              "address": "0x000000000000000000000000000000000000dEaD"
+            }
+          ],
+          "reserve_usd": 1000
+        }
+      },
+      "Input_reserve_proof": {
+        "type": "object",
+        "description": "A signed statement that stablecoins in wallets you control are at least reserve_usd, to hand to a verifier. Signed, not sealed. Every wallet must sign the challenge message.",
+        "required": [
+          "wallets",
+          "reserve_usd",
+          "challenge",
+          "salt"
+        ],
+        "properties": {
+          "wallets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "List a wallet once per chain to check it on several chains. No duplicates.",
+            "items": {
+              "type": "object",
+              "required": [
+                "chain",
+                "address",
+                "signature"
+              ],
+              "properties": {
+                "chain": {
+                  "type": "string",
+                  "enum": [
+                    "ethereum",
+                    "base",
+                    "arbitrum",
+                    "optimism",
+                    "polygon"
+                  ]
+                },
+                "address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                "signature": {
+                  "type": "string",
+                  "pattern": "^0x([0-9a-fA-F]{2}){65,2000}$",
+                  "description": "EIP-191 personal_sign (or EIP-1271 for contract wallets) of exactly: \"pocket-confidential reserve-proof\\nI control <address in lower case>\\nchallenge: <challenge>\""
+                }
+              }
+            }
+          },
+          "reserve_usd": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000000,
+            "description": "What must remain, in US dollars (more than 0)."
+          },
+          "challenge": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "description": "One line, chosen by the verifier."
+          },
+          "salt": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128,
+            "description": "Random text you keep; hides the wallet list in wallets_commitment."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "One line."
+          },
+          "disclosure": {
+            "type": "string",
+            "enum": [
+              "threshold",
+              "band"
+            ],
+            "default": "threshold"
+          }
+        },
+        "example": {
+          "wallets": [
+            {
+              "chain": "base",
+              "address": "0x000000000000000000000000000000000000dEaD",
+              "signature": "0x1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+            }
+          ],
+          "reserve_usd": 1000,
+          "challenge": "verifier-2026-001",
+          "salt": "replace-with-16-or-more-random-chars"
+        }
+      },
+      "Input_payment_check": {
+        "type": "object",
+        "description": "Screens a vendor and checks you can afford the payment. Send either wallets + reserve_usd, or positions + liquidity_floor_usd, never both. Sealed to reply_key.",
+        "required": [
+          "vendor",
+          "payment_usd",
+          "reply_key"
+        ],
+        "properties": {
+          "vendor": {
+            "type": "object",
+            "description": "At least one of name, wallet, domain.",
+            "minProperties": 1,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "wallet": {
+                "type": "string"
+              },
+              "domain": {
+                "type": "string"
+              },
+              "chain": {
+                "type": "string"
+              }
+            }
+          },
+          "payment_usd": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000000,
+            "description": "The payment, in US dollars."
+          },
+          "reply_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "Your raw 32-byte X25519 public key, base64url without padding. The answer is encrypted to it; keep the private half."
+          },
+          "wallets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "List a wallet once per chain to check it on several chains. No duplicates.",
+            "items": {
+              "type": "object",
+              "required": [
+                "chain",
+                "address"
+              ],
+              "properties": {
+                "chain": {
+                  "type": "string",
+                  "enum": [
+                    "ethereum",
+                    "base",
+                    "arbitrum",
+                    "optimism",
+                    "polygon"
+                  ]
+                },
+                "address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                }
+              }
+            }
+          },
+          "reserve_usd": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000000,
+            "description": "What must remain, in US dollars (more than 0)."
+          },
+          "positions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "required": [
+                "class",
+                "amount_usd",
+                "liquid"
+              ],
+              "properties": {
+                "class": {
+                  "type": "string",
+                  "enum": [
+                    "stable",
+                    "major",
+                    "alt",
+                    "lp",
+                    "own_token"
+                  ]
+                },
+                "amount_usd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "liquid": {
+                  "type": "boolean"
+                },
+                "lockup_days": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Default 0."
+                }
+              }
+            }
+          },
+          "liquidity_floor_usd": {
+            "type": "number",
+            "minimum": 0,
+            "description": "What liquid assets must not fall below."
+          },
+          "limits": {
+            "type": "object",
+            "description": "Shares from 0 to 1.",
+            "properties": {
+              "min_stable_share": {
+                "type": "number"
+              },
+              "max_single_share": {
+                "type": "number"
+              }
+            }
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "broad"
+            ],
+            "default": "standard"
+          },
+          "own_domains": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string"
+            },
+            "description": "Your own domains, for the lookalike check."
+          },
+          "live_checks": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "domain_age": {
+                "type": "boolean"
+              },
+              "tls": {
+                "type": "boolean"
+              }
+            },
+            "description": "Off by default. When on, outside servers see the domain."
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "wallets",
+              "reserve_usd"
+            ]
+          },
+          {
+            "required": [
+              "positions",
+              "liquidity_floor_usd"
+            ]
+          }
+        ],
+        "example": {
+          "vendor": {
+            "name": "Example Supplies LLC",
+            "domain": "example.com"
+          },
+          "payment_usd": 250,
+          "wallets": [
+            {
+              "chain": "ethereum",
+              "address": "0x000000000000000000000000000000000000dEaD"
+            }
+          ],
+          "reserve_usd": 1000,
+          "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+        }
+      },
+      "Input_counterparty_screen": {
+        "type": "object",
+        "description": "Names, wallets and domains against U.S. screening lists, plus lookalike domains. Sealed to reply_key.",
+        "required": [
+          "items",
+          "reply_key"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "value"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "wallet",
+                    "domain"
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "chain": {
+                  "type": "string"
+                },
+                "ref": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "description": "Your own label; comes back unchanged."
+                }
+              }
+            }
+          },
+          "reply_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "Your raw 32-byte X25519 public key, base64url without padding. The answer is encrypted to it; keep the private half."
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "broad"
+            ],
+            "default": "standard"
+          },
+          "own_domains": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string"
+            },
+            "description": "Your own domains, for the lookalike check."
+          },
+          "live_checks": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "domain_age": {
+                "type": "boolean"
+              },
+              "tls": {
+                "type": "boolean"
+              }
+            },
+            "description": "Off by default. When on, outside servers see the domain."
+          }
+        },
+        "example": {
+          "items": [
+            {
+              "type": "name",
+              "value": "Example Trading Ltd",
+              "ref": "v-1"
+            },
+            {
+              "type": "domain",
+              "value": "example.com"
+            }
+          ],
+          "own_domains": [
+            "example.org"
+          ],
+          "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+        }
+      },
+      "Input_private_treasury": {
+        "type": "object",
+        "description": "The TCS-6 method on a treasury you do not publish. Indicative: figures are customer-reported. Sealed to reply_key.",
+        "required": [
+          "positions",
+          "reply_key"
+        ],
+        "properties": {
+          "positions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "required": [
+                "class",
+                "amount_usd"
+              ],
+              "properties": {
+                "class": {
+                  "type": "string",
+                  "enum": [
+                    "cash_equivalent",
+                    "fiat_stablecoin",
+                    "major_crypto",
+                    "liquid_alt",
+                    "lp_position",
+                    "native_token",
+                    "locked_unverifiable",
+                    "private_equity"
+                  ]
+                },
+                "amount_usd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "chain": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$",
+                  "description": "Token contract."
+                },
+                "flags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "depeg_history",
+                      "depeg_active",
+                      "thin_depth",
+                      "unlock_pending",
+                      "redemption_limits",
+                      "legal_restriction",
+                      "lockup",
+                      "custody_concentration",
+                      "no_orderly_exit"
+                    ]
+                  }
+                },
+                "correlation_group": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "own_token": {
+                  "type": "boolean"
+                },
+                "collateral": {
+                  "type": "boolean"
+                },
+                "lockup_days": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "ref": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "description": "Your own label; comes back unchanged."
+                }
+              }
+            }
+          },
+          "reply_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "Your raw 32-byte X25519 public key, base64url without padding. The answer is encrypted to it; keep the private half."
+          },
+          "obligations_usd": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Leave out if not known: unknown is never treated as zero."
+          },
+          "obligations_visibility": {
+            "type": "string",
+            "enum": [
+              "adequate",
+              "partial",
+              "unknown"
+            ]
+          },
+          "cash_uses_12m_usd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "flows_12m": {
+            "type": "object",
+            "required": [
+              "inflows_usd",
+              "uses_usd"
+            ],
+            "properties": {
+              "inflows_usd": {
+                "type": "number",
+                "minimum": 0
+              },
+              "uses_usd": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 10000000000000
+              },
+              "repeatable": {
+                "type": "boolean"
+              }
+            }
+          },
+          "governance": {
+            "type": "object",
+            "properties": {
+              "multisig": {
+                "type": "object",
+                "required": [
+                  "threshold",
+                  "signers"
+                ],
+                "properties": {
+                  "threshold": {
+                    "type": "integer"
+                  },
+                  "signers": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "timelock": {
+                "type": "boolean"
+              },
+              "treasury_policy": {
+                "type": "boolean"
+              },
+              "transparent": {
+                "type": "boolean"
+              }
+            }
+          },
+          "disclosure": {
+            "type": "string",
+            "enum": [
+              "range",
+              "exact"
+            ],
+            "default": "range"
+          }
+        },
+        "example": {
+          "positions": [
+            {
+              "class": "fiat_stablecoin",
+              "amount_usd": 3000000
+            },
+            {
+              "class": "native_token",
+              "amount_usd": 9000000,
+              "flags": [
+                "thin_depth"
+              ]
+            }
+          ],
+          "obligations_usd": 500000,
+          "obligations_visibility": "partial",
+          "cash_uses_12m_usd": 1200000,
+          "governance": {
+            "multisig": {
+              "threshold": 3,
+              "signers": 5
+            },
+            "timelock": true
+          },
+          "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+        }
+      },
+      "Input_watchlist_screen": {
+        "type": "object",
+        "description": "Companies on your list whose public PMIC briefs are unusual (14 large US companies and 3 drug makers covered; others are listed as not covered). Sealed to reply_key.",
+        "required": [
+          "items",
+          "reply_key"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "description": "At least one of ticker, name, cik.",
+              "properties": {
+                "ticker": {
+                  "type": "string",
+                  "maxLength": 12
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "cik": {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,10}$"
+                },
+                "ref": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "description": "Your own label; comes back unchanged."
+                }
+              }
+            }
+          },
+          "reply_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "Your raw 32-byte X25519 public key, base64url without padding. The answer is encrypted to it; keep the private half."
+          },
+          "verticals": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "filing-risk",
+                "insider-activity",
+                "public-attention",
+                "settlement-fails",
+                "company-safety",
+                "clinical-pipeline"
+              ]
+            }
+          }
+        },
+        "example": {
+          "items": [
+            {
+              "ticker": "AAPL"
+            },
+            {
+              "name": "Pfizer Inc"
+            }
+          ],
+          "verticals": [
+            "filing-risk",
+            "insider-activity"
+          ],
+          "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+        }
+      },
+      "Input_supplier_screen": {
+        "type": "object",
+        "description": "U.S. federal supplier scores for your list. MainNet only. Sealed to reply_key.",
+        "required": [
+          "items",
+          "reply_key"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "description": "At least one of uei, cik, ticker, name.",
+              "properties": {
+                "uei": {
+                  "type": "string",
+                  "description": "12-character SAM.gov UEI."
+                },
+                "cik": {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,10}$"
+                },
+                "ticker": {
+                  "type": "string",
+                  "maxLength": 12
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "ref": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "description": "Your own label; comes back unchanged."
+                }
+              }
+            }
+          },
+          "reply_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "Your raw 32-byte X25519 public key, base64url without padding. The answer is encrypted to it; keep the private half."
+          },
+          "review_below": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 60
+          }
+        },
+        "example": {
+          "items": [
+            {
+              "ticker": "MSFT",
+              "ref": "s-1"
+            },
+            {
+              "name": "Example Parts Inc"
+            }
+          ],
+          "review_below": 60,
+          "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+        }
+      },
+      "Input_brand_prelaunch": {
+        "type": "object",
+        "description": "Lookalike domains for a name you have not launched. Sealed to reply_key.",
+        "required": [
+          "name",
+          "reply_key"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 40,
+            "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+            "description": "The label only, no ending and no double hyphen."
+          },
+          "planned_tlds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "string"
+            },
+            "default": [
+              "com"
+            ]
+          },
+          "reply_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "Your raw 32-byte X25519 public key, base64url without padding. The answer is encrypted to it; keep the private half."
+          },
+          "live_checks": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "registration": {
+                "type": "boolean"
+              }
+            },
+            "description": "Off by default. When on, rdap.org and the registries see the names."
+          },
+          "max_checks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "default": 40
+          }
+        },
+        "example": {
+          "name": "examplebrand",
+          "planned_tlds": [
+            "com",
+            "io"
+          ],
+          "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+        }
+      },
+      "Input_evidence_chain": {
+        "type": "object",
+        "description": "Fetches and hashes web sources and shows which claims appear. The sites see the requests. Sealed to reply_key.",
+        "required": [
+          "sources",
+          "reply_key"
+        ],
+        "properties": {
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "url"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "Public https address, no credentials."
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            }
+          },
+          "claims": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "reply_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "Your raw 32-byte X25519 public key, base64url without padding. The answer is encrypted to it; keep the private half."
+          }
+        },
+        "example": {
+          "sources": [
+            {
+              "url": "https://example.com/",
+              "label": "Example"
+            }
+          ],
+          "claims": [
+            "Example Domain"
+          ],
+          "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
         }
       }
     }

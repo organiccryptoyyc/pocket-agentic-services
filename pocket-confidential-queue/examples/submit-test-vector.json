@@ -1,0 +1,38 @@
+{
+  "note": "Test keys only, never use them: a live call must use the key from GET /v1/key and fresh random values. With these values your sealing code must produce exactly this submit body. The live service answers it with 409 stale_key.",
+  "service": "covenant-monitor",
+  "input": {
+    "wallets": [
+      {
+        "chain": "ethereum",
+        "address": "0x000000000000000000000000000000000000dEaD"
+      },
+      {
+        "chain": "base",
+        "address": "0x000000000000000000000000000000000000dEaD"
+      }
+    ],
+    "reserve_usd": 1000
+  },
+  "canonical_input": "{\"reserve_usd\":1000,\"wallets\":[{\"address\":\"0x000000000000000000000000000000000000dEaD\",\"chain\":\"ethereum\"},{\"address\":\"0x000000000000000000000000000000000000dEaD\",\"chain\":\"base\"}]}",
+  "recipient_private_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+  "request_id": "0102030405060708090a0b0c",
+  "salt": "000102030405060708090a0b0c0d0e0f",
+  "iv": "BwcHBwcHBwcHBwcH",
+  "ephemeral_private": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+  "submit_body": {
+    "request": {
+      "protocol": "pocket-confidential/0.1",
+      "cipher": "x25519-hkdf-sha256-aes-256-gcm",
+      "service": "covenant-monitor",
+      "request_id": "0102030405060708090a0b0c",
+      "to": "pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk",
+      "ephemeral_public_key": "zo060cy2M-x7cMF4FKXHbs0CloUFDTRHRboFhw5YfVk",
+      "iv": "BwcHBwcHBwcHBwcH",
+      "ciphertext": "LzOY1wR3zo24FvGPCdh2pbXIbcdY1FyK6prD0fqB2t3naPUp60WVjVAxkPZJokUgriYY1nZWuqTBcSQjLXtwBCYHEIacOcZZsa9SdPpOsa7unItfMr2-TONeiJPFrdHemdCWEFZ5mPh1bCH-9PIWz0XLjgYpK6LPndUGfuUkHz-7xe_Cl-OUgSnTNyu4IfJabqzIqSuocyMCC6HPqgmeIf_uhCWL6uUVn76VVrIoeuq-vYQnsLwaHsRaTvQ5d0H5UaKTJsDRZQQooWZIaqMwkMjDXL063VgP2vaRAYP0qWDvtI5rCYqznA",
+      "tag": "8AfKN1RxCSDvn0kKj1CHGg",
+      "input_commitment": "1b791b8a5afc4051fbd62c67f9ea31f44fb821ed8f41fa330b989932c2b34b8f"
+    },
+    "wait": 5
+  }
+}

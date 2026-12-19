@@ -282,11 +282,11 @@ are refused (`stale_key`, `Q server.js:123`), and a `covenant-monitor` watch rep
   processor" attestation covers, are platform properties. The code's own statement is the `LIMITS` text: the
   attestation covers the processor's account, not the job key (`W src/protocol.ts:215`).
 
-This paper makes no claim of hardware isolation for the job. Note: three project texts still use stronger
+This paper makes no claim of hardware isolation for the job. Note: two project texts still use stronger
 words that this paper does not make. The manifest `metadata.description`
-(`W .liskov/application-manifest.json:6`), the worker README (`W README.md:5`, `:11`) and a header comment
-(`W src/protocol.ts:3`) name a hardware-isolation term. The worker README also says the queue is "not built
-yet" (`W README.md:58`), which is out of date. They should be reworded before review (§10, item F1).
+(`W .liskov/application-manifest.json:6`) and a header comment
+(`W src/protocol.ts:3`) name a hardware-isolation term. They should be reworded with the next worker release
+(§10, item F1). The worker README was corrected on 2026-12-19.
 
 ---
 

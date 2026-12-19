@@ -4,7 +4,7 @@
   "private": true,
   "description": "Pocket side of the confidential decision layer: holds sealed requests and signed results for the pocket-confidential Liskov worker. Never holds a decryption key.",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "test": "node --test test/queue.test.js" },
+  "scripts": { "start": "node server.js", "test": "node --test test/queue.test.js test/agent-docs.test.mjs" },
   "engines": { "node": ">=20" },
   "dependencies": {}
 }

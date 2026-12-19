@@ -1,0 +1,157 @@
+{
+  "treasury-stress": {
+    "positions": [
+      {
+        "class": "stable",
+        "amount_usd": 2000000,
+        "liquid": true
+      },
+      {
+        "class": "major",
+        "amount_usd": 1500000,
+        "liquid": true
+      },
+      {
+        "class": "own_token",
+        "amount_usd": 4000000,
+        "liquid": false,
+        "lockup_days": 180
+      }
+    ],
+    "liquidity_floor_usd": 1000000,
+    "limits": {
+      "min_stable_share": 0.2
+    }
+  },
+  "covenant-monitor": {
+    "wallets": [
+      {
+        "chain": "ethereum",
+        "address": "0x000000000000000000000000000000000000dEaD"
+      },
+      {
+        "chain": "base",
+        "address": "0x000000000000000000000000000000000000dEaD"
+      }
+    ],
+    "reserve_usd": 1000
+  },
+  "reserve-proof": {
+    "wallets": [
+      {
+        "chain": "base",
+        "address": "0x000000000000000000000000000000000000dEaD",
+        "signature": "0x1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+      }
+    ],
+    "reserve_usd": 1000,
+    "challenge": "verifier-2026-001",
+    "salt": "replace-with-16-or-more-random-chars"
+  },
+  "payment-check": {
+    "vendor": {
+      "name": "Example Supplies LLC",
+      "domain": "example.com"
+    },
+    "payment_usd": 250,
+    "wallets": [
+      {
+        "chain": "ethereum",
+        "address": "0x000000000000000000000000000000000000dEaD"
+      }
+    ],
+    "reserve_usd": 1000,
+    "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+  },
+  "counterparty-screen": {
+    "items": [
+      {
+        "type": "name",
+        "value": "Example Trading Ltd",
+        "ref": "v-1"
+      },
+      {
+        "type": "domain",
+        "value": "example.com"
+      }
+    ],
+    "own_domains": [
+      "example.org"
+    ],
+    "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+  },
+  "private-treasury": {
+    "positions": [
+      {
+        "class": "fiat_stablecoin",
+        "amount_usd": 3000000
+      },
+      {
+        "class": "native_token",
+        "amount_usd": 9000000,
+        "flags": [
+          "thin_depth"
+        ]
+      }
+    ],
+    "obligations_usd": 500000,
+    "obligations_visibility": "partial",
+    "cash_uses_12m_usd": 1200000,
+    "governance": {
+      "multisig": {
+        "threshold": 3,
+        "signers": 5
+      },
+      "timelock": true
+    },
+    "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+  },
+  "watchlist-screen": {
+    "items": [
+      {
+        "ticker": "AAPL"
+      },
+      {
+        "name": "Pfizer Inc"
+      }
+    ],
+    "verticals": [
+      "filing-risk",
+      "insider-activity"
+    ],
+    "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+  },
+  "supplier-screen": {
+    "items": [
+      {
+        "ticker": "MSFT",
+        "ref": "s-1"
+      },
+      {
+        "name": "Example Parts Inc"
+      }
+    ],
+    "review_below": 60,
+    "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+  },
+  "brand-prelaunch": {
+    "name": "examplebrand",
+    "planned_tlds": [
+      "com",
+      "io"
+    ],
+    "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+  },
+  "evidence-chain": {
+    "sources": [
+      {
+        "url": "https://example.com/",
+        "label": "Example"
+      }
+    ],
+    "claims": [
+      "Example Domain"
+    ],
+    "reply_key": "Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI"
+  }
+}

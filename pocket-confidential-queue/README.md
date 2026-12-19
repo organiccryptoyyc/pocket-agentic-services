@@ -4,19 +4,25 @@ The Pocket side of the confidential decision layer. Customers and agents call th
 Network (service ID `pocket-confidential`); the work runs in a PROOF Liskov job on Acurast that holds the
 only decryption key. This server never sees plaintext input.
 
+**Calling it from an agent? Start with [`docs/AGENT-GUIDE.md`](docs/AGENT-GUIDE.md)**: the input for each job, a full
+submit example, a runnable client ([`examples/client.mjs`](examples/client.mjs)) and how to check the answer.
+
+Status: live on Pocket MainNet and Beta TestNet (queue 0.12.0). All ten services below are released.
+
 ## Flow (protocol `pocket-confidential/0.1`)
 
-1. `GET /v1/key`: the job's signed key announcement. Check the Ed25519 signature over the canonical
+1. `GET /v1/key` (or `POST`, since 0.12.0): the job's signed key announcement. Check the Ed25519 signature over the canonical
    (sorted-key) JSON of `announcement` with `job_ed25519_public_key`, and check `artifact_digest` and
    `policy_digest` against the published Liskov policy for application `app-de6e28366b387125fe2d51512a0d2b32`.
 2. Seal the input to `encryption_public_key`: ephemeral X25519, HKDF-SHA256, AES-256-GCM. Add
    `input_commitment` = sha256(canonical(input) + salt). Keep the salt.
-3. `POST /v1/submit {request}` returns `202 queued`.
+3. `POST /v1/submit {request}` returns `202 queued`. Since 0.12.0 an optional `wait` (0-25 seconds) holds the call
+   open and returns the answer itself when it is ready in time.
 4. `POST /v1/result {request_id}` until `status` is `done`. Verify the result: signed by the same job key,
    `evidence.input_commitment` equals yours, `evidence.output_hash` = sha256(canonical(result)).
 
-Reference client and worker: the `pocket-confidential` worker repository (`src/protocol.ts`:
-`verifyAnnouncement`, `encryptRequest`, `verifyResult`).
+Reference client: [`examples/client.mjs`](examples/client.mjs) (Node.js 20+, no packages). The worker's source is in a
+private repository.
 
 ## Services
 
@@ -73,7 +79,7 @@ SDN list (treasury.gov) every 12 hours, keeps only names, wallet addresses and w
 bundle to the job; `GET /v1/health` shows its date and fingerprint. The job matches your items inside itself
 and encrypts the answer to `reply_key` (protocol `reply` envelope, AAD `reply|<request_id>`) before signing
 it, so `POST /v1/result` returns `result.status: "sealed_for_customer"` and ciphertext only. Open it with
-`openReply` in the worker repository's `src/protocol.ts`. The answer lists flagged items only (with the list
+`open` in [`examples/client.mjs`](examples/client.mjs). The answer lists flagged items only (with the list
 entry matched and why) and unflagged items as a count. Names match by their words (legal suffixes and word
 order ignored); wallets and websites match exactly as OFAC lists them. Since 0.2.0, domains are also compared
 for lookalikes (another ending, lookalike letters, one or two typos, the name plus a word such as "billing")
@@ -85,7 +91,7 @@ processor's address, never you or the rest of your list, and the answer says so 
 A domain registered under 90 days ago, with no RDAP record, or with an untrusted certificate is flagged. A
 match is a lead for review, not a legal determination.
 
-### Supplier scores for supplier-screen (queue 0.10.0; job release pending)
+### Supplier scores for supplier-screen (since queue 0.10.0)
 
 Plan Batch 3.3. On MainNet the queue adds a `suppliers` part to the public reference bundle every 12 hours: the
 PMIC Supplier Intelligence score (`POST /v1/supplier/score` on `pmic-supplier-signals`, method
@@ -93,8 +99,7 @@ PMIC Supplier Intelligence score (`POST /v1/supplier/score` on `pmic-supplier-si
 time with a 4-second gap. Each row keeps the score, band, decision, confidence, coverage, up to 12 flags, the
 record's UEI and the UEIs of other parent records of the same name, the SEC CIK, the windows and the answer's
 evidence hash. Only companies the packs list are ever sent; nothing depends on a customer. The `supplier-screen`
-job (worker branch `supplier-screen`) matches a buyer's sealed supplier list against it; it is listed as a service
-here once that job is released. Beta has no supplier pack, so a Beta bundle has no `suppliers` part.
+job (released 2026-12-09) matches a buyer's sealed supplier list against it. Beta has no supplier pack, so a Beta bundle has no `suppliers` part.
 
 Queue 0.11.0 (2026-12-14): lists `reserve-proof` and `payment-check` and documents covenant-monitor's wallet mode;
 no change to the queue's behaviour (the services run in the job).
@@ -281,4 +286,4 @@ your own node removes that.
   `GET /peer/witness/latest?source=`), internal Docker
   network only: no Caddy route, no host port. Task sets are kept 7 days; at most 20 open.
 
-Tests: `node --test test/queue.test.js`.
+Tests: `node --test test/queue.test.js test/agent-docs.test.mjs`.
