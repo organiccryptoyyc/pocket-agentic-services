@@ -30,3 +30,14 @@ test("build-listings.js output equals the committed files", () => {
   assert.strictEqual(fs.readFileSync(path.join(out, "pocket-health-checks-entry.yaml"), "utf8"), want);
   fs.rmSync(out, { recursive: true, force: true });
 });
+
+test("supplier portal schema takes both shapes of summary and score", () => {
+  const read = (f) => JSON.parse(fs.readFileSync(path.join(OPS, "pmic-supplier-signals", f), "utf8"));
+  const props = read("portal-descriptor.json").outputSchema.properties;
+  assert.deepStrictEqual(props.summary.type, ["object", "string"]);          // supplier routes; briefs
+  assert.deepStrictEqual(props.score.type, ["object", "number", "null"]);    // /v1/supplier/score; briefs; insufficient_data
+  // OpenAPI types each route on its own, so the supplier routes stay objects there.
+  const api = read("openapi.json").components.schemas.Supplier.properties;
+  assert.strictEqual(api.summary.type, "object");
+  assert.strictEqual(api.score.type, "object");
+});

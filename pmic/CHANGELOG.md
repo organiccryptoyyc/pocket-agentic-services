@@ -14,6 +14,15 @@
   "Paid or licensed sources (review list)"), so it can be reconsidered later.
 - Never merge to `main` without the owner's go-ahead.
 
+## Supplier portal descriptor: summary and score take both shapes (2026-12-21, branch pmic/supplier-descriptor-types)
+
+- **Why:** the portal reported that `/v1/brief` on `pmic-supplier-signals` answers `summary` as text and `score` as a
+  number or null, while the descriptor's one shared schema allowed objects only. The portal widened its own copy.
+- **Fix:** `portal-descriptor.json` now allows object or text for `summary`, and object, number or null for `score`.
+  Listing file only: no service change, no deploy, card unchanged. Test: listings.test.js +1.
+- **Open:** the portal saw one uncached Boeing `/v1/supplier/compliance` call fail at about 15 s. The same call direct to
+  the Beta relay miner took 13.1 s and succeeded; PSM's miner template allows 30 s. Where the 15 s limit sits is unknown.
+
 ## Macro 0.16.0: Polymarket odds only in the Fed brief, with a not-affiliated statement (2026-12-19, merged to main as 81b267e)
 
 - **Why:** the licensing request sent to Polymarket describes the odds as part of the `fed-consensus` brief only, and says

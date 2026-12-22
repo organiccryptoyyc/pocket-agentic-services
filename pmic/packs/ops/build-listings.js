@@ -202,6 +202,13 @@ const SUPPLIER_OUTPUT = {
   },
   required: ["service", "supplier", "resolution", "as_of"],
 };
+// The portal holds one schema for every route. Supplier routes answer summary and score as objects; /v1/brief answers
+// summary as text and score as a number, or null with insufficient_data. OpenAPI types each route on its own.
+const supplierPortalProps = (props) => ({
+  ...props,
+  summary: { ...props.summary, type: ["object", "string"], description: `Text on briefs; an object on supplier routes. ${props.summary.description}` },
+  score: { ...props.score, type: ["object", "number", "null"], description: `A number 0-100 on briefs, or null when status is insufficient_data; an object on /v1/supplier/score. ${props.score.description}` },
+});
 const SUPPLIER_BODIES = {
   "/v1/supplier/profile": { summary: "Who a federal supplier is: name, UEI, record level (parent, child or standalone), alternate names, business types, small-business status, location and congressional district, parent record, obligations over the latest 12 months, and the GLEIF legal record with its accounting parents when the registry holds its LEI. Batch 5.2: carries hazard_exposure, the hazard-exposure brief of the supplier's state from its USAspending address (score, label, trend, drivers, dated loss events), which never changes the supplier score.", props: {} },
   "/v1/supplier/contracts": { summary: "Prime contract awards with actions in a window (default the last 365 days, at most five years), across the corporate family when the supplier is a parent record: obligations in the window by awarding agency and by NAICS (the whole family), the top agency's share, and the largest awards (or the newest) with agency, dates, NAICS, PSC, lifetime amount and a USAspending link.", props: { from: { type: "string", format: "date" }, to: { type: "string", format: "date" }, sort: { type: "string", enum: ["amount", "start_date"] }, limit: { type: "integer", minimum: 1, maximum: 50 }, family: { type: "boolean", description: "Default true: a parent record's children are included." } } },
@@ -280,7 +287,8 @@ function supplierPortal(b) {
       required: ["supplier"],
     },
     // One schema for every route (the portal fix of 2026-12-07): nothing required, since /v1/health has no supplier.
-    outputSchema: (({ required, ...rest }) => ({ ...rest, description: `One schema for every route, so nothing is required: supplier answers carry service, supplier, resolution and as_of; /v1/health and /v1/version return their own objects. ${rest.description}` }))(SUPPLIER_OUTPUT),
+    // summary and score also take the briefs' text and number (portal report of 2026-12-21).
+    outputSchema: (({ required, ...rest }) => ({ ...rest, properties: supplierPortalProps(rest.properties), description: `One schema for every route, so nothing is required: supplier answers carry service, supplier, resolution and as_of; /v1/health and /v1/version return their own objects. ${rest.description}` }))(SUPPLIER_OUTPUT),
     methods,
     example: { method: "POST", path: "/v1/supplier/profile", request: SUPPLIER_SAMPLE.request, responseSummary: SUPPLIER_SAMPLE.response },
     pocket: {
