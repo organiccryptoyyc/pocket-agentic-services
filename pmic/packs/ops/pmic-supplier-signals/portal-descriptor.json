@@ -70,8 +70,11 @@
         }
       },
       "summary": {
-        "type": "object",
-        "description": "contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards. compliance: sanctions status, epa and osha counts, flags. financial-risk: highest_severity and flags ({severity: info|watch|warn|severe, source, text, url?})."
+        "type": [
+          "object",
+          "string"
+        ],
+        "description": "Text on briefs; an object on supplier routes. contracts: obligated_in_window_usd, top_agency, top_agency_share, awards_listed, more_awards. compliance: sanctions status, epa and osha counts, flags. financial-risk: highest_severity and flags ({severity: info|watch|warn|severe, source, text, url?})."
       },
       "by_agency": {
         "type": "array",
@@ -158,8 +161,12 @@
         "description": "score: the compliance and financial windows used."
       },
       "score": {
-        "type": "object",
-        "description": "score: value (0-100, higher is less risk found; null when too little could be read), band (low, moderate, elevated, high), status (ok, provisional, insufficient_data), confidence, coverage_pct and decision (pass, warn, fail, unknown)."
+        "type": [
+          "object",
+          "number",
+          "null"
+        ],
+        "description": "A number 0-100 on briefs, or null when status is insufficient_data; an object on /v1/supplier/score. score: value (0-100, higher is less risk found; null when too little could be read), band (low, moderate, elevated, high), status (ok, provisional, insufficient_data), confidence, coverage_pct and decision (pass, warn, fail, unknown)."
       },
       "components": {
         "type": "object",
