@@ -16,6 +16,7 @@
 const crypto = require("crypto");
 const { ClientError } = require("./http");
 const { isValidLei } = require("./gleif");
+const pay = require("./payment");
 
 const BUDGET_MS = Number(process.env.PREFLIGHT_BUDGET_MS || 8000);
 const CHAINS = ["eth", "base", "arbitrum", "polygon"];
@@ -73,7 +74,9 @@ function parseInput(body, isValidDomain) {
     since = typeof b.since === "string" ? Date.parse(b.since) : NaN;
     if (!Number.isFinite(since)) throw new ClientError(422, "invalid_input", "field 'since' must be an RFC 3339 timestamp, e.g. 2026-11-01T00:00:00Z");
   }
-  return { url, domain, address, evm, chain, name, lei, since };
+  // 1.12.0: read and check the payment request the url answers with. Only when asked: it contacts the endpoint itself.
+  const payment = pay.parsePayment(b.payment, url);
+  return { url, domain, address, evm, chain, name, lei, since, payment };
 }
 
 // --- one check ---------------------------------------------------------------
@@ -206,17 +209,42 @@ function track(subjectKey, checks, nowIso) {
 
 // runners: { domainTrust(domain), brandVerify(domain), sellerTrust(url), sanctionsName(name),
 //            sanctionsAddress(address, waitMs), reputation(chain, address), brandLookup(domain) | null,
-//            ownership(lei) | null (1.11.0) }
+//            ownership(lei) | null (1.11.0), paymentQuote(url, method, waitMs) (1.12.0) }
 // Each returns the existing route's response (or for the new sources their own shape) and may throw.
 async function runPreflight(input, runners, { budgetMs = BUDGET_MS, now = () => Date.now() } = {}) {
   const started = now();
-  const run = (label, fn) => {
+  const run = (label, fn, ms = budgetMs) => {
     let timer;
-    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ __timeout: label }), budgetMs); });
+    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ __timeout: label }), ms); });
     return Promise.race([Promise.resolve().then(fn).then((v) => ({ v }), (e) => ({ e })), timeout]).finally(() => clearTimeout(timer));
   };
   const unknown = (id, why) => check(id, "unknown", "definitive", why);
   const why = (r, what) => (r.__timeout ? `${what} did not answer within ${budgetMs / 1000} s` : `${what} failed: ${String((r.e && r.e.message) || r.e).slice(0, 160)}`);
+
+  // 1.12.0: the seller's payment request, then its payees screened in what is left of the budget.
+  async function paymentChecks() {
+    const left = () => Math.max(1, budgetMs - (now() - started));
+    const p = input.payment;
+    const waitMs = Math.min(pay.QUOTE_WAIT_MS, budgetMs);
+    const r = await run("the payment request", () => runners.paymentQuote(input.url, p.method, waitMs), waitMs + 250);
+    if (r.v === undefined || r.__timeout) return [check("payment_quote", "unknown", "heuristic", r.__timeout ? "the endpoint did not answer in time" : why(r, "the payment request"))];
+    const { check: quote, quote: q } = pay.quoteCheck(r.v, p.method);
+    if (!q) return [quote];
+    const all = pay.payeesOf(q.options);
+    const wallets = [...new Map(all.filter((x) => x.is_address).map((x) => [x.address, x])).values()];
+    const screened = wallets.slice(0, pay.MAX_PAYEES);
+    const unscreened = wallets.length - screened.length + all.filter((x) => !x.is_address).length;
+    const readable = all.filter((x) => x.chain).slice(0, pay.MAX_PAYEES);
+    const each = (list, label, fn, map) => Promise.all(list.map(async (x) => {
+      const o = await run(label, () => fn(x), left());
+      return { address: x.address, chain: x.chain, check: o.v !== undefined && !o.__timeout ? map(o.v) : unknown(label, o.__timeout ? `${label} did not answer in time` : why(o, label)) };
+    }));
+    const [sanctions, reputation] = await Promise.all([
+      each(screened, "the OFAC SDN list", (x) => runners.sanctionsAddress(x.address, Math.max(0, left() - 250)), sanctionsAddressCheck),
+      each(readable, "the address reputation check", (x) => runners.reputation(x.chain, x.address), reputationCheck),
+    ]);
+    return [quote, pay.termsCheck(q.options, p), pay.payeeSanctionsCheck(sanctions, unscreened), pay.payeeReputationCheck(reputation)];
+  }
 
   const jobs = [];
   const add = (ids, label, fn, map) => jobs.push(run(label, fn).then((r) => (r.v !== undefined && !r.__timeout ? map(r.v) : ids.map((id) => unknown(id, why(r, label))))));
@@ -249,9 +277,11 @@ async function runPreflight(input, runners, { budgetMs = BUDGET_MS, now = () => 
     else jobs.push(Promise.resolve([check("address_reputation", "not_available", "heuristic", "reputation covers EVM 0x addresses only")]));
   }
 
+  if (input.payment) jobs.push(paymentChecks());
+
   const checks = (await Promise.all(jobs)).flat();
   const nowIso = new Date(now()).toISOString();
-  const subject = { url: input.url, domain: input.domain, address: input.address, chain: input.chain, name: input.name, ...(input.lei ? { lei: input.lei } : {}) };
+  const subject = { url: input.url, domain: input.domain, address: input.address, chain: input.chain, name: input.name, ...(input.lei ? { lei: input.lei } : {}), ...(input.payment ? { payment: input.payment } : {}) };
   track(sha256(subject), checks, nowIso);
   const verdict = verdictOf(checks);
   const order = { fail: 0, warn: 1, unknown: 2, pass: 3, not_available: 4 };

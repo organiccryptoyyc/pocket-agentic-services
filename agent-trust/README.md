@@ -58,6 +58,10 @@ One call runs every check that applies to one counterparty and returns one verdi
 | `sanctions_name` | `name` | Consolidated Screening List: an exact name match is a fail, a similar name a warn | definitive / heuristic |
 | `sanctions_address` | `address` | OFAC SDN digital currency addresses, exact match (EVM addresses ignore case). Unlisted is a pass for that list only: no wallet clustering | definitive |
 | `address_reputation` | EVM `address` (`chain` defaults to `eth`) | The `/v1/reputation` check: a scam flag is a fail, little or no history a warn | heuristic |
+| `payment_quote` (1.12.0) | `payment` | One unpaid request to `url`: does it answer with a readable x402 payment request | heuristic |
+| `payment_terms` (1.12.0) | `payment` | The quote against the wallet, network, asset and top price you expect | definitive |
+| `payment_payee_sanctions` (1.12.0) | `payment` | Every wallet the quote would pay, on the OFAC SDN list | definitive |
+| `payment_payee_reputation` (1.12.0) | `payment` | Those wallets' on-chain history (Ethereum, Base, Arbitrum, Polygon) | heuristic |
 
 Each check answers `pass`, `warn`, `fail`, `unknown` or `not_available`, with its `method`, a `summary`, an
 `evidence_hash` and `changed_at`. Verdict: `fail` if a definitive check fails; `warn` if a heuristic check
@@ -86,6 +90,37 @@ isn't registered and for a TLD whose registry publishes no RDAP (for example `.c
 `/v1/seller-trust` scores the certificate alone (`score_basis: "certificate_only"`), and the preflight
 `domain_registration` check is `unknown` (so the verdict is `unknown`, never a pass). A 404 for a covered TLD is
 still "not registered".
+
+## Payment check (`payment` on `/v1/preflight`, 1.12.0)
+
+Is this seller safe to pay right now? Send the paid endpoint as `url`, with `payment: true` or the terms you expect:
+
+```json
+{"url": "https://seller.example/v1/data",
+ "payment": {"method": "POST", "expected_pay_to": "0x…", "network": "eip155:8453",
+             "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "max_amount": "10000"}}
+```
+
+The service sends that endpoint one request without paying (GET by default; POST sends `{}`), and reads the x402
+payment request it answers with (v2 `PAYMENT-REQUIRED` header or v1 body). It never pays or signs anything.
+
+- **Terms:** `pass` if every payment option matches, `warn` if only some do (`matching_options` lists them), `fail` if
+  none does. With no terms given the check is `not_available`. `max_amount` is in the asset's smallest unit.
+- **Payees:** a wallet on the OFAC SDN list is a `fail`. A payee that can't be screened (not an address, or more than
+  10 of them) is `unknown`, never a pass.
+- **History:** a wallet that only receives x402 payments sends no transactions of its own, so a thin history is shown
+  but not counted. A scam flag still fails.
+- **Other answers:** no payment asked for is `not_available`; a redirect, 4xx or no answer is `unknown`; 5xx or an
+  unreadable 402 is `warn`.
+
+Limits: https on the default port only, redirects not followed, 5 s, 256 KB. The connection goes to the address that
+passed the SSRF guard. Seller text is repeated only where it fits a strict pattern; descriptions never are. The answer
+is never cached. It describes one moment: a seller can quote other terms on the next request, so compare the quote you
+are about to pay. `response_ms` is one sample, not an uptime or speed measurement. Nothing here says whether the
+seller delivers what was paid for.
+
+No marketplace catalog is used: Coinbase's developer terms (section 9, read 2026-12-23) forbid sharing data obtained
+through its APIs with third parties without written permission.
 
 ## Ownership (`POST /v1/ownership`, 1.11.0)
 
@@ -221,8 +256,8 @@ government-API developer signup, no cost) before staking this service.
 
 ## SSRF guard
 
-`/v1/domain-trust`, `/v1/brand-verify`, and `/v1/seller-trust` make live
-outbound DNS and TLS connections to whatever domain the caller names.
+`/v1/domain-trust`, `/v1/brand-verify`, `/v1/seller-trust` and `/v1/preflight` make live
+outbound DNS and TLS connections (and, with `payment`, one HTTPS request) to whatever domain the caller names.
 Before connecting, `lib/checks.js`'s `resolveSafely()` resolves the domain
 and refuses to proceed if any resolved address is private, loopback,
 link-local, or otherwise non-public (RFC 1918, RFC 3927, `::1`, ULA, etc.),

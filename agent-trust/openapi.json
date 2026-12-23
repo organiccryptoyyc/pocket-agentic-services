@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Agent Trust and Compliance API",
-    "version": "1.11.1",
+    "version": "1.12.0",
     "description": "agent-trust on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every check is a real live call (RDAP, DNS, a live TLS handshake, the U.S. Consolidated Screening List, the public Blockscout explorer, or Pocket Network's public RPC) made at request time. POST /v1/preflight runs every check that applies to one counterparty and returns one verdict. Since 1.8.0: POST /v1/action-preflight checks a proposed on-chain transaction against the agent's stated intent (decode, simulate, compare, screen) and returns a signed verdict; GET /v1/signing-key returns the public key. Since 1.9.0: an optional mandate (ERC-8196 field names) is checked rule by rule; the answer says inside or outside and why."
   },
   "servers": [
@@ -495,7 +495,7 @@
     "/v1/preflight": {
       "post": {
         "summary": "Counterparty preflight: every check that applies to one domain, URL, wallet address or name, and one verdict",
-        "description": "Runs, in parallel under an 8 s budget: domain registration and DNS posture (RDAP, DNS), the TLS certificate, brand impersonation (lookalike findings of the brands watched by the brand-protection service), seller trust (url only), the U.S. Consolidated Screening List (name), the OFAC SDN list of sanctioned wallet addresses (exact match, refreshed daily), address reputation (EVM addresses), and since 1.11.0 the GLEIF legal entity, its parents and their screening (lei). Verdict: fail if a definitive check fails; warn if a heuristic check fails or any check warns; unknown if any check could not answer (unknown never counts as a pass); otherwise pass. not_available checks (no coverage or not applicable) are left out. With since, only checks whose result changed after that time are returned. Not legal advice.",
+        "description": "Runs, in parallel under an 8 s budget: domain registration and DNS posture (RDAP, DNS), the TLS certificate, brand impersonation (lookalike findings of the brands watched by the brand-protection service), seller trust (url only), the U.S. Consolidated Screening List (name), the OFAC SDN list of sanctioned wallet addresses (exact match, refreshed daily), address reputation (EVM addresses), and since 1.11.0 the GLEIF legal entity, its parents and their screening (lei). Since 1.12.0, payment also reads the x402 payment request the url answers with (one unpaid request; nothing is paid or signed), compares it with the terms you expect, and screens every wallet it would pay. Verdict: fail if a definitive check fails; warn if a heuristic check fails or any check warns; unknown if any check could not answer (unknown never counts as a pass); otherwise pass. not_available checks (no coverage or not applicable) are left out. With since, only checks whose result changed after that time are returned. Not legal advice.",
         "requestBody": {
           "required": true,
           "content": {
@@ -539,6 +539,46 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9]{18}[0-9]{2}$",
                     "description": "Since 1.11.0. A legal entity's ISO 17442 LEI (check digits verified). Adds legal_entity (GLEIF record and LEI registration, definitive), ownership (direct and ultimate parents or the reason none is named, heuristic) and sanctions_owner (the entity's and its parents' legal names on the U.S. Consolidated Screening List). An LEI GLEIF does not know is a definitive fail."
+                  },
+                  "payment": {
+                    "description": "Since 1.12.0. true, or the terms you expect. Needs an https url on the default port. Sends the endpoint one unpaid request (redirects are not followed) and adds payment_quote, payment_terms, payment_payee_sanctions and payment_payee_reputation. Without it the endpoint is not contacted for a payment request.",
+                    "oneOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "GET",
+                              "POST"
+                            ],
+                            "default": "GET",
+                            "description": "The endpoint's method. POST sends an empty JSON object"
+                          },
+                          "expected_pay_to": {
+                            "type": "string",
+                            "description": "The wallet you expect to pay"
+                          },
+                          "network": {
+                            "type": "string",
+                            "description": "CAIP-2 id or x402 v1 name, e.g. eip155:8453 or base"
+                          },
+                          "asset": {
+                            "type": "string",
+                            "description": "The token address you expect to pay in"
+                          },
+                          "max_amount": {
+                            "type": "string",
+                            "pattern": "^[0-9]{1,78}$",
+                            "description": "The most you would pay, in the asset's smallest unit (10000 is 0.01 USDC). Needs asset"
+                          }
+                        }
+                      }
+                    ]
                   }
                 }
               }
@@ -601,7 +641,14 @@
                               "seller_trust",
                               "sanctions_name",
                               "sanctions_address",
-                              "address_reputation"
+                              "address_reputation",
+                              "legal_entity",
+                              "ownership",
+                              "sanctions_owner",
+                              "payment_quote",
+                              "payment_terms",
+                              "payment_payee_sanctions",
+                              "payment_payee_reputation"
                             ]
                           },
                           "result": {
@@ -635,6 +682,10 @@
                             "type": "string",
                             "format": "date-time",
                             "description": "When this backend last saw this check's result change for this subject"
+                          },
+                          "response_ms": {
+                            "type": "integer",
+                            "description": "payment_quote only: time to the endpoint's response headers, one sample from this server"
                           }
                         }
                       }
