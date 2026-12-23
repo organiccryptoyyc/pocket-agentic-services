@@ -29,12 +29,17 @@ function isPrivateOrReservedIp(ip) {
     if (a === 127) return true; // loopback
     if (a === 169 && b === 254) return true; // link-local / cloud metadata
     if (a === 0) return true; // "this network"
+    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 shared (CGNAT)
+    if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 benchmarking
+    if (a === 192 && b === 0 && Number(ip.split(".")[2]) === 0) return true; // 192.0.0.0/24
     if (a >= 224) return true; // multicast/reserved
     return false;
   }
   if (net.isIPv6(ip)) {
     const low = ip.toLowerCase();
-    if (low === "::1") return true; // loopback
+    if (low === "::1" || low === "::") return true; // loopback, unspecified
+    if (low.startsWith("ff") || low.startsWith("64:ff9b:")) return true; // multicast; NAT64 (wraps any IPv4)
+    if (low.startsWith("::ffff:") && !net.isIPv4(low.slice(7))) return true; // IPv4-mapped in hex form
     if (low.startsWith("fe80:") || low.startsWith("fe8") || low.startsWith("fe9") || low.startsWith("fea") || low.startsWith("feb")) return true; // link-local
     if (low.startsWith("fc") || low.startsWith("fd")) return true; // unique local
     if (low.startsWith("::ffff:")) return isPrivateOrReservedIp(low.slice(7)); // IPv4-mapped

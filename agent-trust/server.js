@@ -18,7 +18,7 @@ const checks = require("./lib/checks");
 const { cached, fetchJSON: fetchJSONNet, withRetry: withRetryNet } = require("./lib/net");
 
 const SERVICE = "agent-trust";
-const VERSION = "1.11.1";
+const VERSION = "1.12.0";
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -440,6 +440,7 @@ const SOURCE_GLEIF = { name: "GLEIF (Global Legal Entity Identifier Foundation) 
 
 const preflight = require("./lib/preflight");
 const sdn = require("./lib/sdn");
+const payment = require("./lib/payment");
 const { fetchJSON } = require("./lib/net");
 
 // brand-protection's internal lookup (its :8091 listener on the pocket-supplier network).
@@ -480,6 +481,11 @@ const preflightRunners = {
   },
   brandLookup: BP_LOOKUP_URL ? brandLookup : null,
   ownership: (lei) => ownershipOf(lei),
+  // 1.12.0: one unpaid request to the seller. Never cached: a payment request is only good for now.
+  paymentQuote: async (url, method, waitMs) => {
+    const ips = await checks.resolveSafely(new URL(url).hostname);
+    return payment.fetchQuote(url, ips.find((ip) => !ip.includes(":")) || ips[0], method, { waitMs });
+  },
 };
 
 async function handlePreflight(body) {
@@ -558,6 +564,7 @@ async function handleSigningKey() {
 
 // --- wiring ------------------------------------------------------------------
 
+// 1.12.0: preflight takes `payment`: the seller's x402 payment request, read unpaid and checked (lib/payment.js).
 // 1.4.0: POST /v1/preflight (lib/preflight.js): all checks on one counterparty, one verdict; adds the
 // OFAC SDN wallet-address list (lib/sdn.js) and brand-protection's lookalike findings (BP_LOOKUP_URL).
 // 1.3.0: the RPC path (base, arbitrum, polygon; eth fallback) adds Sourcify verified source and the

@@ -31,7 +31,7 @@ const V2 = {
   "/v1/sanctions-check": { cache_s: 21600, scope: "One name or address searched as text in the U.S. Consolidated Screening List.", lim: ["No match is not a clearance: names are matched as text and wallets are not clustered."] },
   "/v1/reputation": { cache_s: 300, scope: "One EVM address on one chain: on-chain history, verified source and ENS name.", lim: [NOT_PROOF] },
   "/v1/action-preflight": { cache_s: null, scope: "One proposed EVM transaction: its decoded call, a simulation on the latest block, the stated intent, and screening of every counterparty and the token.", lim: ["A simulation runs on the latest block: state can change before the transaction lands, and a clean simulation does not guarantee safety.", "Sanctions screening is an exact-address match on the OFAC SDN list; no wallet clustering.", NOT_PROOF] },
-  "/v1/preflight": { cache_s: null, scope: "Every check that applies to the one counterparty given (domain or URL, address and chain, name, LEI).", lim: [NOT_PROOF, "unknown never counts as pass; not_available checks are left out of the verdict."] },
+  "/v1/preflight": { cache_s: null, scope: "Every check that applies to the one counterparty given (domain or URL, address and chain, name, LEI, the payment request of a URL when asked).", lim: [NOT_PROOF, "unknown never counts as pass; not_available checks are left out of the verdict."] },
   "/v1/ownership": { cache_s: 21600, scope: "One legal entity by LEI: its GLEIF record, its direct and ultimate accounting parents (or the reason it gives for naming none), and the U.S. Consolidated Screening List for its and its parents' legal names.", lim: [NOT_PROOF, "GLEIF parents are accounting-consolidation parents reported by the entity; they are not beneficial owners, and people who own or control it are never named.", "Screening matches legal names as text; no match is not a clearance."] },
 };
 const ACTION = {
@@ -98,6 +98,9 @@ function checkRefs(route, c, out) {
     case "brand_impersonation": return [`brand-protection:${dom}`];
     case "seller_trust": return [`rdap:${dom}`, `dns:${dom}`, `tls:${dom}:443`];
     case "sanctions_name": case "sanctions_owner": return ["csl", ...(c.id === "sanctions_owner" ? gleifRefs() : [])];
+    case "payment_quote": case "payment_terms": return [`x402:${dom}`];
+    case "payment_payee_sanctions": return [`x402:${dom}`, "ofac-sdn"];
+    case "payment_payee_reputation": return [`x402:${dom}`, ...(c.data ? ["rpc:payees"] : [])];
     case "sanctions_address": return ["ofac-sdn"];
     case "address_reputation": return [`rpc:${s.chain}:${s.address}`];
     case "counterparty_reputation": return [`rpc:${t.chain}:reputation`];
@@ -218,7 +221,10 @@ function withVerified(route, out, version, nowMs = Date.now()) {
       ev.push(C.evidence({ source_ref: `brand-protection:${s.domain}`, title: `Brand Protection stored lookalike findings for ${s.domain}`, publisher: "brand-protection (Pocket service, same operator)", retrieved_at: at, observation_time: at, source_tier: 2, rights_status: OK, authority_type: "secondary" }));
     }
     if (s.name) ev.push(csl(at));
-    if (s.address) ev.push(ofac(at));
+    const payRan = (id) => (out.checks || []).some((c) => c.id === id && c.data);
+    if (s.payment) ev.push(C.evidence({ source_ref: `x402:${s.domain}`, title: `Payment request (HTTP 402) answered by ${s.domain} to an unpaid ${s.payment.method}`, publisher: `${s.domain} (the seller)`, url: s.url, retrieved_at: out.as_of, observation_time: out.as_of, source_tier: 1, rights_status: OK, authority_type: "self_reported" }));
+    if (payRan("payment_payee_reputation")) ev.push(C.evidence({ source_ref: "rpc:payees", title: "On-chain activity of the wallets the payment request names", publisher: "Pocket Network public RPC, or Blockscout for Ethereum", retrieved_at: out.as_of, observation_time: out.as_of, source_tier: 1, rights_status: OK, authority_type: "onchain_record" }));
+    if (s.address || payRan("payment_payee_sanctions")) ev.push(ofac(at));
     if (s.lei) for (const c of (out.checks || []).filter((x) => x.id === "legal_entity" || x.id === "ownership")) {
       const dd = c.data || {};
       if (c.id === "legal_entity" && dd.lei) ev.push(gleifRec({ lei: dd.lei, legal_name: dd.legal_name || dd.lei, record_url: `https://search.gleif.org/#/record/${dd.lei}` }, at));
@@ -228,7 +234,7 @@ function withVerified(route, out, version, nowMs = Date.now()) {
     if (s.address && cid) ev.push(C.evidence({ source_ref: `rpc:${s.chain}:${s.address}`, title: `On-chain activity of ${s.address}`, publisher: s.chain === "eth" ? "Blockscout, or Pocket Network public RPC as fallback" : "Pocket Network public RPC", url: `https://${POCKET_RPC_HOSTS[s.chain]}`, retrieved_at: at, observation_time: at, source_tier: 1, rights_status: OK, authority_type: "onchain_record" }));
     const gaps = (out.checks || []).filter((c) => c.result === "unknown" || c.result === "not_available")
       .map((c) => C.gap(c.id, c.summary, c.result === "unknown" ? "the verdict cannot be pass while this check is unknown" : "left out of the verdict"));
-    if (s.address) gaps.push(C.gap("sanctions_address_scope", "exact-address match on the OFAC SDN list; no wallet clustering", "funds one hop away from a listed wallet are not flagged"));
+    if (s.address || payRan("payment_payee_sanctions")) gaps.push(C.gap("sanctions_address_scope", "exact-address match on the OFAC SDN list; no wallet clustering", "funds one hop away from a listed wallet are not flagged"));
     v = build3(route, out, { ...base, as_of: out.as_of, subject,
       assessment: C.assessment({ status: out.verdict === "unknown" ? "insufficient_data" : "ok", native_status: out.verdict, label: out.verdict, decision }),
       evidence: ev, gaps });
