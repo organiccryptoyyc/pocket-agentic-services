@@ -313,6 +313,58 @@ test("risk score: not registered, full impersonation, parked", () => {
   assert.strictEqual(sharesOfficialDns(shared, [shared.join(",")]), false, "registrar default nameservers prove nothing");
 });
 
+test("bp-risk/6: Shopify's page for a shop that hasn't opened isn't a login, and a copy of it still is", () => {
+  const form = '<form method="post" action="/password" id="login_form" class="storefront-password-form"><input type="hidden" name="form_type" value="storefront_password" /><input type="password" name="password"></form>';
+  const at = (over = {}) => ({ final_ip: "23.227.38.65", final_url: "https://connectpocket.fr/password", truncated: false, body: Buffer.from(`<title>ConnectPocket</title>${form}`), ...over });
+  const is = fingerprint.isShopifyPasswordPage;
+  assert.strictEqual(is(at()), true);
+  assert.strictEqual(is(at({ final_ip: "2620:127:f00f:5::" })), true);
+  assert.strictEqual(is(at({ final_url: "https://x.fr/fr/password" })), true);
+  for (const [why, over] of Object.entries({
+    "copied to another host": { final_ip: "203.0.113.10" },
+    "just outside the range": { final_ip: "23.227.64.1" },
+    "address unknown": { final_ip: undefined },
+    "a shop's customer login": { final_url: "https://x.fr/account/login" },
+    "not all of the page was read": { truncated: true },
+    "a second password field": { body: Buffer.from(`${form}<input type="password" name="pin">`) },
+    "the form posts elsewhere": { body: Buffer.from(form.replace('"/password"', '"https://evil.example/password"')) },
+    "another form": { body: Buffer.from(form.replace("storefront_password", "customer_login")) },
+  })) assert.strictEqual(is(at(over)), false, why);
+
+  // connectpocket.fr on 2026-12-25, and the same page served from anywhere else.
+  const args = { dns: { exists: true, resolves: true, mx: ["mx.example"], ns: ["ns1.example.net"] }, rdap: { registered: true, age_days: 5 }, cert: { currently_valid: true, issued_days_ago: 5 }, official: { domains: ["pocket.network"], title: "Pocket Network", icon_sha256: "i", ns_sets: [] }, fuzzer: "added-word" };
+  const page = { reachable: true, title: "ConnectPocket", brand_in_title: true, brand_terms_in_title: ["pocket"], brand_in_page: true, has_password_form: true, final_host: "connectpocket.fr" };
+  const copy = riskScore({ ...args, page });
+  const shop = riskScore({ ...args, page: { ...page, store_not_open: true } });
+  assert.strictEqual(copy.level, "high");
+  assert.ok(copy.reasons.some((r) => r.startsWith("page asks for a password")));
+  assert.strictEqual(shop.level, "medium");
+  assert.ok(!shop.reasons.some((r) => /password.*\(\+/.test(r)), shop.reasons.join("; "));
+  assert.strictEqual(riskScore({ ...args, page: { ...page, store_not_open: true, wallet_prompt: true } }).level, "high", "other signals still count");
+});
+
+test("bp-risk/6: age, certificate and an ordinary brand word can't make a finding high, however it was found", () => {
+  const found = (brand, page, over = {}) => riskScore({
+    dns: { exists: true, resolves: true, mx: ["mx.example"], ns: ["ns1.example.net"] }, rdap: { registered: true, age_days: 0 },
+    cert: { currently_valid: true, issued_days_ago: 0 }, ct: { seen: true }, fuzzer: "ct-log",
+    official: { domains: [brand], title: "Official", icon_sha256: "i", ns_sets: [] },
+    page: { reachable: true, brand_in_title: true, brand_in_page: true, ...page }, ...over,
+  });
+  // Real Beta findings of 2026-12-25, all other businesses; each scored 70 or 75.
+  for (const [brand, title, word, host] of [["pocket.network", "Pocket Pickleball", "pocket", "pocket-pickleball.com"], ["wise.com", "HeatWise", "wise", "heat-wise.com"], ["wise.com", "Recharge Wise: How Mobile Top-Ups and PIN Recharges Work", "wise", "recharge-wise.com"], ["pocket.network", "ConnectPocket", "pocket", "connectpocket.fr"]]) {
+    const r = found(brand, { title, brand_terms_in_title: [word], final_host: host, ...(host === "connectpocket.fr" ? { has_password_form: true, store_not_open: true } : {}) });
+    assert.strictEqual(r.score, 69, host);
+    assert.strictEqual(r.level, "medium", host);
+    assert.match(r.reasons.at(-1), /^held at 69/);
+  }
+  const word = { title: "Pocket Rewards", brand_terms_in_title: ["pocket"] };
+  for (const [why, extra] of Object.entries({
+    "wallet prompt": { wallet_prompt: true }, "login": { has_password_form: true }, "same icon": { icon_sha256: "i" },
+    "same title": { title: "Official", brand_terms_in_title: ["pocket"] }, "host warning": { host_phishing_warning: true }, "bank claim": { bank_claim: true },
+  })) assert.strictEqual(found("pocket.network", { ...word, ...extra }).level, "high", why);
+  assert.strictEqual(found("pancakeswap.finance", { title: "PancakeSwap Rewards", brand_terms_in_title: ["pancakeswap"] }).level, "high", "a distinctive brand in the title is evidence");
+});
+
 test("homepage analysis and robots.txt", () => {
   const html = Buffer.from('<html><head><title>Uniswap | Claim</title><link rel="shortcut icon" href="/i.png"></head><body><input type="password"> Connect Wallet</body></html>');
   const s = fingerprint.analyzeHtml(html, ["uniswap"]);

@@ -3,6 +3,7 @@
 // never returned to callers (raw bytes stay on the collector).
 "use strict";
 
+const net = require("net");
 const checks = require("./checks");
 const provenance = require("./provenance");
 
@@ -19,6 +20,10 @@ const HOST_WARNING_RE = /cdn-cgi\/phish-bypass/i;
 // only the title and a host's own error code count.
 const TAKEN_DOWN_TITLE_RE = /^(?:deployment unavailable|account suspended|website suspended|site suspended|suspended (?:domain|page|website)|this account has been suspended)\b/i;
 const TAKEN_DOWN_BODY_RE = /DEPLOYMENT_DISABLED/;
+// Shopify's own networks (ARIN: SHOPIFY-NET, SHOPIFY-V6-2; checked 2026-12-25). Only Shopify answers from these.
+const SHOPIFY_NETS = new net.BlockList();
+SHOPIFY_NETS.addSubnet("23.227.32.0", 19, "ipv4");
+SHOPIFY_NETS.addSubnet("2620:127:f000::", 44, "ipv6");
 const TITLE_RE = /<title[^>]*>([\s\S]{0,300}?)<\/title>/i;
 const ICON_RE = /<link\b[^>]*\brel\s*=\s*["'][^"']*\bicon\b[^"']*["'][^>]*>/i;
 const HREF_RE = /\bhref\s*=\s*["']([^"']+)["']/i;
@@ -62,6 +67,19 @@ function analyzeHtml(body, keywords) {
   };
 }
 
+// A Shopify shop that hasn't opened shows a "/password" page, whose one password field is for the owner's preview.
+// The page is easy to copy, so its markup alone proves nothing: the answer must also come from Shopify's network,
+// and any other password field on the page rules it out.
+function isShopifyPasswordPage(page) {
+  const family = net.isIP(page.final_ip || "");
+  if (!family || !SHOPIFY_NETS.check(page.final_ip, family === 6 ? "ipv6" : "ipv4")) return false;
+  if (page.truncated || !/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?password\/?$/i.test(new URL(page.final_url).pathname)) return false;
+  const text = page.body.toString("utf8");
+  const forms = (text.match(/<form\b[\s\S]*?<\/form>/gi) || []).filter((f) => PASSWORD_RE.test(f));
+  if (forms.length !== 1 || (text.match(new RegExp(PASSWORD_RE.source, "gi")) || []).length !== 1) return false;
+  return /^<form\b[^>]*\baction\s*=\s*["'](?:\/[a-z]{2}(?:-[a-z]{2})?)?\/password["']/i.test(forms[0]) && /\bvalue\s*=\s*["']storefront_password["']/i.test(forms[0]);
+}
+
 async function homepage(domain, keywords, opts = {}) {
   const fetched_at = new Date().toISOString();
   let base = `https://${domain}/`;
@@ -97,6 +115,7 @@ async function homepage(domain, keywords, opts = {}) {
   const finalHost = new URL(page.final_url).hostname.toLowerCase();
   if (MARKETPLACE_HOSTS.some((h) => finalHost === h || finalHost.endsWith(`.${h}`))) rest.parked = true;
   if (page.status === 451) rest.taken_down = true;
+  if (rest.has_password_form && isShopifyPasswordPage(page)) rest.store_not_open = true;
   // Who signed the page's images and whether they say AI-made (evidence only, never scored).
   let artwork_provenance;
   if (opts.artwork !== false && page.status === 200 && !rest.parked && !rest.taken_down) {
@@ -131,4 +150,4 @@ async function homepage(domain, keywords, opts = {}) {
   };
 }
 
-module.exports = { homepage, analyzeHtml, walletTerms };
+module.exports = { homepage, analyzeHtml, isShopifyPasswordPage, walletTerms };

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Brand Protection Monitor",
-    "version": "0.2.0",
+    "version": "0.3.2",
     "description": "Lookalike domains, certificates and copied homepages for a brand, with deterministic risk scores and evidence hashes. Detection and evidence only."
   },
   "paths": {
@@ -397,6 +397,31 @@
           },
           "evidence_id": {
             "type": "string"
+          },
+          "hosting": {
+            "type": "object",
+            "nullable": true,
+            "description": "Since 0.3.0. The network of this lookalike's address at scan time (IPinfo Lite); null when it has no public address or was not looked up. Never scored.",
+            "properties": {
+              "ip": {
+                "type": "string"
+              },
+              "asn": {
+                "type": "string",
+                "nullable": true
+              },
+              "network": {
+                "type": "string",
+                "nullable": true
+              },
+              "country_code": {
+                "type": "string",
+                "nullable": true
+              },
+              "behind_cdn": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -485,6 +510,10 @@
                 "type": "string"
               }
             }
+          },
+          "hosting": {
+            "type": "object",
+            "description": "Since 0.3.0. status (ok, partial, unavailable, no_address, not_configured), looked_up, failed, networks (which networks hold the lookalikes returned here, most first: asn, network, behind_cdn, lookalikes, domains), note, and source: IPinfo Lite, CC BY-SA 4.0, whose attribution text must stay with the data."
           }
         }
       },
@@ -524,11 +553,15 @@
           "homepage": {
             "type": "object",
             "nullable": true,
-            "description": "Derived fields and a SHA-256 of the page; never the page itself. Since 0.1.13 it may hold artwork_provenance (bp-provenance/1): up to 4 page images with SHA-256, whether they carry C2PA Content Credentials, the signing certificate's subject and issuer, an AI-generated mark, an unsigned IPTC AI label, and a statement a takedown file can quote. Signatures are read, not validated; the trust list is not checked; it never affects the score"
+            "description": "Derived fields and a SHA-256 of the page; never the page itself. Since 0.1.13 it may hold artwork_provenance (bp-provenance/1): up to 4 page images with SHA-256, whether they carry C2PA Content Credentials, the signing certificate's subject and issuer, an AI-generated mark, an unsigned IPTC AI label, and a statement a takedown file can quote. Signatures are read, not validated; the trust list is not checked; it never affects the score. Since 0.3.1 store_not_open is true when the page is Shopify's own password page for a shop that hasn't opened, served from Shopify's network; its password field isn't scored"
           },
           "ct_log_entry": {
             "type": "object",
             "nullable": true
+          },
+          "hosting": {
+            "type": "object",
+            "description": "Since 0.3.0. The network and country of the lookalike's address: status, ip, asn, network, country, country_code, behind_cdn, source (IPinfo Lite, CC BY-SA 4.0). Never scored."
           }
         }
       },

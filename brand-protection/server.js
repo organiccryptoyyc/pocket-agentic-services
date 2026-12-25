@@ -20,9 +20,10 @@ const store = require("./lib/store");
 const { scanBrand, brandIdFor } = require("./lib/scan");
 const { startIngest } = require("./lib/ingest");
 const photo = require("./lib/photo");
+const { addHosting, evidenceHosting } = require("./lib/hosting-report");
 
 const SERVICE = "brand-protection";
-const VERSION = "0.2.0";
+const VERSION = "0.3.2";
 const QUICK = {
   deadlineMs: Number(process.env.BP_QUICK_DEADLINE_MS || 9000),
   maxCandidates: Number(process.env.BP_QUICK_MAX_CANDIDATES || 120),
@@ -161,10 +162,10 @@ async function handleScan(body) {
     queued = true;
   }
   const full = doc.scan_type === "full";
-  return report(doc, opts, {
+  return addHosting(report(doc, opts, {
     full_scan: full ? "done" : (watch.added === false && watch.reason ? "not_queued_watch_list_full" : "queued"),
     ...(queued || !full ? { next_step: "A full scan (registry, certificate and homepage checks) runs on the collector's next cycle; call again later." } : {}),
-  });
+  }), store.loadEvidence);
 }
 
 async function handleLookalikes(body) {
@@ -172,12 +173,13 @@ async function handleLookalikes(body) {
   const opts = sinceAndLimit(body);
   const brand_id = brandIdFor([domain]);
   const stored = store.loadBrand(brand_id);
-  if (stored) return report(stored, opts, { source: "watch_list" });
+  if (stored) return addHosting(report(stored, opts, { source: "watch_list" }), store.loadEvidence);
   const { value } = await cached(`lookalikes:${brand_id}`, 3_600_000, () => scanBrand({ brand: domain, official_domains: [domain] }, QUICK));
-  return report({ ...value, scan_type: "quick" }, opts, {
+  const byId = new Map((value.evidence || []).map((e) => [e.evidence_id, e]));
+  return addHosting(report({ ...value, scan_type: "quick" }, opts, {
     source: "live_dns_only",
     next_step: "Call POST /v1/brand/scan to add this brand to the watch list for full checks.",
-  });
+  }), (id) => byId.get(id) || null);
 }
 
 async function handleEvidence(body) {
@@ -187,7 +189,7 @@ async function handleEvidence(body) {
   }
   const e = store.loadEvidence(id);
   if (!e) throw new ClientError(404, "not_found", `no evidence record '${id}' (records are kept while their finding is current, and 30 days after)`);
-  return { service: SERVICE, version: VERSION, fetched_at: new Date().toISOString(), ...e };
+  return { service: SERVICE, version: VERSION, fetched_at: new Date().toISOString(), ...e, hosting: await evidenceHosting(e) };
 }
 
 async function handleWatched() {
@@ -223,6 +225,10 @@ async function handlePhoto(body) {
   }
 }
 
+// 0.3.2: bp-risk/6 also holds a finding at 69 when only its age, certificate and an ordinary brand word point at it.
+// 0.3.1: bp-risk/6, Shopify's "store not open yet" password page isn't read as a login.
+// 0.3.0: scan, lookalikes and evidence add `hosting`: the network and country behind each lookalike's address
+// (lib/hosting.js, IPinfo Lite; never scored). Off without IPINFO_TOKEN.
 // 0.1.11: no paid-API change; a third, internal-only listener (lib/lookup.js, :8091) answers
 // GET /internal/domain for agent-trust's /v1/preflight (never routed by Caddy or the RelayMiner).
 // 0.1.10: no API change; the image also runs ct-follow.js (certificate-log follower, own container,

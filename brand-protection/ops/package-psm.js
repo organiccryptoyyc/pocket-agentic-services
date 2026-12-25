@@ -77,6 +77,7 @@ fs.mkdirSync(path.join(OUT, "deploy"), { recursive: true });
 fs.writeFileSync(path.join(OUT, "deploy/docker-compose.yaml"), compose);
 // PSM 0.1.27 wants {"routes": [...]} (older versions also took a bare list).
 fs.writeFileSync(path.join(OUT, "deploy/routes.json"), JSON.stringify({ routes: [{ path: ROUTE, port: 8090 }] }, null, 2) + "\n");
+copy("ops/psm/settings.json", "deploy/settings.json");
 copy("card.json", "card.json");
 copy("service.json", "service.json");
 console.log(JSON.stringify({ network: NETWORK, deploy_id: DEPLOY_ID, backend_url: `http://${DEPLOY_ID}-backend:8080`, ingest_route: ROUTE, ct_follower: WITH_CT, folder: OUT }));

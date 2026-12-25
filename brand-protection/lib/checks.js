@@ -266,7 +266,7 @@ async function fetchVetted(urlStr, opts = {}) {
       current = next.toString();
       continue;
     }
-    return { ...res, final_url: current, chain };
+    return { ...res, final_url: current, final_ip: ips[0], chain };
   }
   throw new UpstreamError(`too many redirects from ${urlStr}`);
 }

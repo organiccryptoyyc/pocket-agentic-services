@@ -1,0 +1,13 @@
+{
+  "settings": [
+    {
+      "env": "IPINFO_TOKEN",
+      "label": "IPinfo token",
+      "help": "Adds the network and country behind a site's address. Free: sign in at ipinfo.io and copy the token from the dashboard. Without it, answers say hosting is not configured.",
+      "type": "text",
+      "secret": true,
+      "required": false,
+      "pattern": "^[A-Za-z0-9_-]{8,200}$"
+    }
+  ]
+}

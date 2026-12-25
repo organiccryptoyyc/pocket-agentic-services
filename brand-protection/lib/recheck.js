@@ -133,7 +133,7 @@ function corroboration({ rdap, cert, page, official, status, fuzzer }) {
     else if (page.brand_in_page) weak.push("page text contains the brand word");
     if (page.wallet_prompt && title.kind === "none" && !asksSecret) weak.push("page mentions a wallet, without the brand in its title");
     // Any shop with accounts has a password field, so this never corroborates by itself.
-    if (page.has_password_form) weak.push("page has a password field");
+    if (page.has_password_form && !page.store_not_open) weak.push("page has a password field");
   }
   if (rdap && rdap.registered && rdap.age_days != null && rdap.age_days <= 30) weak.push("registered in the last 30 days");
   if (cert && cert.currently_valid && cert.issued_days_ago != null && cert.issued_days_ago <= 30) weak.push("TLS certificate issued in the last 30 days");

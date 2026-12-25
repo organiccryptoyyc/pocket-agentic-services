@@ -18,7 +18,7 @@ const report = (over = {}) => ({
   service: "brand-protection", version: "0.1.9", fetched_at: "2026-11-11T18:00:00.000Z",
   brand_id: "aave.com", brand: "Aave", official_domains: ["aave.com", "app.aave.com"],
   as_of: "2026-11-11T09:40:00.000Z", age_hours: 8.3, scan_type: "full", full_scan: "done", collector_warnings: [],
-  method: "bp-risk/5",
+  method: "bp-risk/6",
   coverage: { candidates_generated: 900, candidates_dns_checked: 900, dns_errors: 0, existing: 40, full_checks: 40, ct_hits: 0, partial: false, duration_ms: 1 },
   since: null, findings_total: 2, findings_returned: 2,
   findings: [{ domain: "aave-claim.com", risk: 80, risk_level: "high", evidence_id: "a".repeat(24) }, { domain: "aavee.com", risk: 20, risk_level: "low", evidence_id: "b".repeat(24) }],
@@ -57,7 +57,7 @@ test("lookalikes on a quick, partial scan: the limits become gaps", async () => 
 test("evidence: the lookalike domain, linked to the brand, one item per lookup that answered", async () => {
   const rec = {
     service: "brand-protection", version: "0.1.9", fetched_at: "2026-11-11T18:00:00.000Z",
-    evidence_id: "a".repeat(24), brand_id: "aave.com", domain: "aave-claim.com", collected_at: "2026-11-11T09:40:00.000Z", method: "bp-risk/5",
+    evidence_id: "a".repeat(24), brand_id: "aave.com", domain: "aave-claim.com", collected_at: "2026-11-11T09:40:00.000Z", method: "bp-risk/6",
     sources: [
       { kind: "dns", url: "dns:aave-claim.com", fetched_at: "2026-11-11T09:40:00.000Z", ok: true },
       { kind: "rdap", url: "rdap:aave-claim.com", fetched_at: "2026-11-11T09:40:01.000Z", ok: true },

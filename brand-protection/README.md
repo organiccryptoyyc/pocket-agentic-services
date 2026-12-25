@@ -85,7 +85,7 @@ means "authentic" or "human-made": most sites don't add them, and many hosts str
 Survey behind it (2026-11-16): 0 of 332 images on 41 official brand sites carried credentials; 21 of 960 images on 7 of
 184 lookalike sites did, mostly OpenAI-signed AI images.
 
-## How a finding is made (`bp-risk/5`)
+## How a finding is made (`bp-risk/6`)
 
 1. **Candidates:** our own permutations in priority order: TLD swap,
    added word (`-claim`, `-airdrop`, `-wallet` …), ASCII and IDN homoglyphs,
@@ -127,6 +127,15 @@ Survey behind it (2026-11-16): 0 of 332 images on 41 official brand sites carrie
    name's shape no longer counts when the site shows a real title of its own (not a placeholder, an error page, a bare
    "Sign in" or its hostname) and nothing points at the brand. Distinctive brands are unchanged.
 
+   `bp-risk/6` (from 0.3.1) stops counting the password field on Shopify's page for a shop that hasn't opened yet
+   (connectpocket.fr scored 100 on it). That page is easy to copy, so it is recognised (`store_not_open`) only when
+   Shopify's own network serves it and it holds no other password field. Every other signal still counts.
+   From 0.3.2 a new domain, a fresh certificate and an ordinary brand word in the title can't make a finding high by
+   themselves, however the name was found: it is held at 69 unless the page shows a wallet prompt, a branded login, a
+   copied icon or title, a host's warning, a bank claim, or a distinctive brand in its title. Added-word names keep the
+   stricter `bp-risk/3` rule. Stored findings keep their `bp-risk/5` score until the collector, which has its own copy
+   of `lib/`, is updated and scans again.
+
 Statuses: `copies_brand`, `live`, `resolves`, `parked`, `registered_not_live`,
 `redirects_to_official`, `likely_brand_owned`, `taken_down`, `refused_private_address`,
 `no_longer_seen` (kept 30 days so `since` callers learn about it).
@@ -136,6 +145,14 @@ Statuses: `copies_brand`, `live`, `resolves`, `parked`, `registered_not_live`,
 Own DNS, registry RDAP, our own TLS handshake and page fetch, and Certificate
 Transparency logs read directly. No third-party phishing feed is used: the free
 ones (URLhaus, OpenPhish, PhishTank) do not allow use in a paid product.
+
+**Hosting (0.3.0).** Scan, lookalikes and evidence answers carry `hosting`: the network and country of each
+lookalike's address, and `hosting.networks`, the networks that hold several of them. It is looked up when the
+answer is made, from the address the scan stored, so the collector is unchanged, and `bp-risk` never reads it.
+Source: [IPinfo Lite](https://ipinfo.io), CC BY-SA 4.0, commercial use allowed with credit (checked 2026-12-25);
+answers carry the credit. **IP address data is powered by [IPinfo](https://ipinfo.io).** Needs `IPINFO_TOKEN`
+(Pocket Service Manager, Services, Settings); without it the field says `not_configured`. `lib/hosting.js` is a copy
+of agent-trust's, and a test checks they match.
 
 ## Running
 

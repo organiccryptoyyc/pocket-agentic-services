@@ -32,6 +32,12 @@ services:
       # Internal domain lookup for agent-trust (lib/lookup.js). Never in routes.json.
       BP_LOOKUP_HOST: 0.0.0.0
       BP_LOOKUP_PORT: "8091"
+    # 0.3.0: IPINFO_TOKEN (free, https://ipinfo.io) for the `hosting` fields. The owner sets it in
+    # Pocket Service Manager (Services, Settings; declared in settings.json), which keeps it on the server in
+    # ../settings.env, never in this folder. Without it those fields say not_configured.
+    env_file:
+      - path: ../settings.env
+        required: false
     volumes:
       - brand-protection-data:/var/lib/brand-protection
     expose:

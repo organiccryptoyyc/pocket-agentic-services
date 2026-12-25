@@ -77,10 +77,10 @@ function forEvidence(out, version, nowMs) {
     },
     as_of: out.collected_at,
     assessment: C.notScored("evidence record"),
-    evidence: sources.filter((s) => s.ok).map((s) => {
+    evidence: [...sources.filter((s) => s.ok).map((s) => {
       const k = KINDS[s.kind] || { publisher: String(s.kind), tier: null, what: String(s.kind) };
       return C.evidence({ source_ref: `${s.kind}:${out.domain}`, title: `${k.what} of ${out.domain}`, publisher: k.publisher, url: s.url, retrieved_at: s.fetched_at, observation_time: s.fetched_at, source_tier: k.tier, rights_status: OK });
-    }),
+    }), ...(out.hosting && out.hosting.status === "ok" ? [C.evidence({ source_ref: `ipinfo:${out.hosting.ip}`, title: `Network and country of ${out.hosting.ip} (IP address data is powered by IPinfo)`, publisher: "IPinfo Lite (CC BY-SA 4.0)", url: "https://ipinfo.io", retrieved_at: out.hosting.looked_up_as_of, observation_time: out.hosting.looked_up_as_of, source_tier: 2, rights_status: OK })] : [])],
     gaps: sources.filter((s) => !s.ok).map((s) => C.gap(`sources.${s.kind}`, s.error || "lookup failed", `${(KINDS[s.kind] || { what: s.kind }).what} not assessed`)),
   });
 }

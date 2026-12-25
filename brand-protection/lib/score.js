@@ -3,7 +3,15 @@
 // what was observed ("copies the brand, wallet prompt"), not "fraud".
 "use strict";
 
-const METHOD = "bp-risk/5";
+const METHOD = "bp-risk/6";
+
+// bp-risk/6 (2026-12-25): the password field on Shopify's "store not open yet" page isn't a login, so it no longer
+// counts (connectpocket.fr scored 100 on it). Only when Shopify's own network serves the page: lib/fingerprint.js.
+// Everything else about such a site still counts, so a copied icon or a wallet prompt can still make it high.
+// Also: a new domain, a fresh certificate and an ordinary brand word in the title can't make a finding high by
+// themselves, however the name was found (pocket-pickleball.com, found in a certificate log, scored 75). bp-risk/3
+// already held added-word names this way. A distinctive brand in the title or a bank claim still counts as evidence.
+// Of 19 high findings for 12 brands on Beta, this moves the 4 with nothing on the page, all of them other businesses.
 
 // bp-risk/5 (2026-11-07) stops ordinary-word brands ("badger", "chime") flagging other
 // businesses, from a rescore of all 2,494 stored MainNet findings (invoicebadger.com, a UK
@@ -139,9 +147,11 @@ function riskScore({ dns, rdap, cert, page, official, ct, fuzzer }) {
 
   const fresh = ageKnown && rdap.age_days <= COMMON_FRESH_DAYS;
   const commonTitleSupported = (supported && (!ageKnown || fresh)) || sameIcon || sameTitle || walletPrompt;
-  const brandedLogin = !!(pageRead && page.has_password_form && (title.kind === "distinctive" || (title.kind === "common" && supported)));
+  const passwordField = !!(pageRead && page.has_password_form && !page.store_not_open);
+  const brandedLogin = !!(passwordField && (title.kind === "distinctive" || (title.kind === "common" && supported)));
   const hostWarning = !!(pageRead && page.host_phishing_warning);
   let copiesBrand = false;
+  let bankClaim = false;
   let toOfficial = false;
   const sameOwner = !!(official && sharesOfficialDns(dns.ns, official.ns_sets));
   if (sameOwner) add(-40, `uses the same nameservers as the official site (${dns.ns.slice(0, 2).join(", ")}), likely the brand's own`);
@@ -164,9 +174,10 @@ function riskScore({ dns, rdap, cert, page, official, ct, fuzzer }) {
       copiesBrand = true;
     }
     if (brandedLogin) add(30, "page asks for a password under the brand's name");
-    else if (page.has_password_form && renewalNeedsNoSupport) add(10, "page has a password field");
+    else if (page.store_not_open) reasons.push("the password field is Shopify's own page for a shop that hasn't opened, so it isn't counted");
+    else if (passwordField && renewalNeedsNoSupport) add(10, "page has a password field");
     if (walletPrompt) add(20, "page asks to connect a wallet or enter a recovery phrase");
-    if (page.bank_claim && (title.kind !== "none" || page.brand_in_page) && supported) add(15, "page presents itself as a bank or regulated service");
+    if (page.bank_claim && (title.kind !== "none" || page.brand_in_page) && supported) { bankClaim = true; add(15, "page presents itself as a bank or regulated service"); }
     if (hostWarning) add(40, "the site's host shows a suspected-phishing or misleading-site warning");
   }
 
@@ -179,7 +190,8 @@ function riskScore({ dns, rdap, cert, page, official, ct, fuzzer }) {
   if (shapeCounts) add(ADDED_WORD_POINTS, "name adds a phishing-style word to the brand");
 
   score = Math.max(0, Math.min(100, score));
-  if (shapeCounts && score > 69 && !walletPrompt && !sameIcon && !sameTitle && !brandedLogin && !hostWarning) {
+  const pageEvidence = walletPrompt || sameIcon || sameTitle || brandedLogin || hostWarning || (!shapeCounts && (title.kind === "distinctive" || bankClaim));
+  if (score > 69 && !pageEvidence) {
     score = 69;
     reasons.push("held at 69: the page itself shows no wallet prompt, branded login or copied icon or title");
   }
