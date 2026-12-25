@@ -366,8 +366,7 @@ async function runActionPreflight(input, runners, { budgetMs = 10_000, now = () 
   if (trk && trk.v && trk.v.verified) components.push({ component: "token_risk", service: "pmic-crypto-signals", route: "/v1/token-risk", verified: trk.v.verified });
   treasuries.forEach((t, i) => { if (tres[i] && tres[i].v && tres[i].v.verified) components.push({ component: "treasury_context", service: "treasury-capital-score", route: "/v1/tcs6/score", entity_id: t.entity_id, verified: tres[i].v.verified }); });
   const verdict = preflight.verdictOf(checks);
-  const order = { fail: 0, warn: 1, unknown: 2, pass: 3, not_available: 4 };
-  const reasons = checks.filter((c) => c.result !== "pass" && c.result !== "not_available").sort((a, b) => order[a.result] - order[b.result]).map((c) => `${c.id}: ${c.result} - ${c.summary}`);
+  const reasons = preflight.reasonsOf(checks);
   const callHash = sha256hex(canonicalCall(input));
   return {
     transaction: { chain: input.chain, chain_id: input.chain_id, from: input.from, to: input.to, value: input.value.toString(), data_bytes: (input.data.length - 2) / 2, call_hash: `sha256:${callHash}` },

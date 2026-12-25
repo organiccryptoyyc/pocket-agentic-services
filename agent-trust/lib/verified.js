@@ -17,6 +17,8 @@ const dns = (d, at) => C.evidence({ source_ref: `dns:${d}`, title: `DNS records 
 const tls = (d, at) => C.evidence({ source_ref: `tls:${d}:443`, title: `TLS certificate presented by ${d}:443`, publisher: "TLS handshake (live)", url: `https://${d}/`, retrieved_at: at, observation_time: at, source_tier: 1, rights_status: OK, authority_type: "self_reported" });
 const csl = (at) => C.evidence({ source_ref: "csl", title: "U.S. Consolidated Screening List search (OFAC SDN and 10+ other U.S. lists)", publisher: "International Trade Administration (data.trade.gov)", url: "https://www.trade.gov/consolidated-screening-list", retrieved_at: at, observation_time: at, source_tier: 1, rights_status: OK, authority_type: "government" });
 const ofac = (at) => C.evidence({ source_ref: "ofac-sdn", title: "OFAC Specially Designated Nationals list, digital currency address ids", publisher: "U.S. Treasury, Office of Foreign Assets Control", url: "https://ofac.treasury.gov/specially-designated-nationals-and-blocked-persons-list-sdn-human-readable-lists", retrieved_at: at, observation_time: at, source_tier: 1, rights_status: OK, authority_type: "government" });
+// 1.13.0: the network behind the site's address; only when IPinfo answered.
+const ipinfo = (h, at) => (h && h.status === "ok" ? [C.evidence({ source_ref: `ipinfo:${h.ip}`, title: `Network and country of ${h.ip} (IP address data is powered by IPinfo)`, publisher: "IPinfo Lite (CC BY-SA 4.0)", url: "https://ipinfo.io", retrieved_at: h.looked_up_as_of || at, observation_time: h.looked_up_as_of || at, source_tier: 2, rights_status: OK, authority_type: "aggregator" })] : []);
 // GLEIF: one item per LEI record read (the entity and each reported parent); the hash covers every record the
 // lookup read (entity, parents, relationship and exception records), as one sha256.
 const gleifRec = (e, at, published, hash) => C.evidence({ source_ref: `gleif:${e.lei}`, title: `GLEIF LEI record for ${e.legal_name} (${e.lei})`, publisher: "GLEIF (Global Legal Entity Identifier Foundation)", url: e.record_url, retrieved_at: at, observation_time: at, source_tier: 1, rights_status: OK, authority_type: "registry", published_at: published, content_hash: hash || null });
@@ -30,6 +32,7 @@ const V2 = {
   "/v1/seller-trust": { cache_s: 900, scope: "One seller URL: registration, DNS and TLS of its host.", lim: [NOT_PROOF] },
   "/v1/sanctions-check": { cache_s: 21600, scope: "One name or address searched as text in the U.S. Consolidated Screening List.", lim: ["No match is not a clearance: names are matched as text and wallets are not clustered."] },
   "/v1/reputation": { cache_s: 300, scope: "One EVM address on one chain: on-chain history, verified source and ENS name.", lim: [NOT_PROOF] },
+  "/v1/code-trust": { cache_s: 900, scope: "One npm package version, one GitHub repository, or both: public registry facts and published security advisories. No source code is read.", lim: ["A pass is not a security audit: nothing was downloaded, installed or run, and the package's dependencies were not checked.", "Downloads and stars can be bought, and a package's repository link is written by its publisher.", NOT_PROOF] },
   "/v1/action-preflight": { cache_s: null, scope: "One proposed EVM transaction: its decoded call, a simulation on the latest block, the stated intent, and screening of every counterparty and the token.", lim: ["A simulation runs on the latest block: state can change before the transaction lands, and a clean simulation does not guarantee safety.", "Sanctions screening is an exact-address match on the OFAC SDN list; no wallet clustering.", NOT_PROOF] },
   "/v1/preflight": { cache_s: null, scope: "Every check that applies to the one counterparty given (domain or URL, address and chain, name, LEI, the payment request of a URL when asked).", lim: [NOT_PROOF, "unknown never counts as pass; not_available checks are left out of the verdict."] },
   "/v1/ownership": { cache_s: 21600, scope: "One legal entity by LEI: its GLEIF record, its direct and ultimate accounting parents (or the reason it gives for naming none), and the U.S. Consolidated Screening List for its and its parents' legal names.", lim: [NOT_PROOF, "GLEIF parents are accounting-consolidation parents reported by the entity; they are not beneficial owners, and people who own or control it are never named.", "Screening matches legal names as text; no match is not a clearance."] },
@@ -44,10 +47,10 @@ const SELLER = { trusted: "pass", proceed_with_caution: "warn", high_risk: "fail
 
 function v2Extras(route, out, at, version) {
   const x = V2[route];
-  const decision = route === "/v1/preflight" || route === "/v1/action-preflight" || route === "/v1/ownership" ? out.verdict : route === "/v1/seller-trust" ? SELLER[out.recommendation] || null : null;
+  const decision = route === "/v1/preflight" || route === "/v1/action-preflight" || route === "/v1/ownership" || route === "/v1/code-trust" ? out.verdict : route === "/v1/seller-trust" ? SELLER[out.recommendation] || null : null;
   const a = decision && ACTION[decision];
   const refresh = x.cache_s ? new Date(Date.parse(at) + x.cache_s * 1000).toISOString() : null;
-  const unavailable = route === "/v1/preflight" || route === "/v1/action-preflight" || route === "/v1/ownership" ? (out.checks || []).filter((c) => c.result === "unknown").length : null;
+  const unavailable = route === "/v1/preflight" || route === "/v1/action-preflight" || route === "/v1/ownership" || route === "/v1/code-trust" ? (out.checks || []).filter((c) => c.result === "unknown").length : null;
   return {
     decision,
     extras: {
@@ -106,6 +109,10 @@ function checkRefs(route, c, out) {
     case "counterparty_reputation": return [`rpc:${t.chain}:reputation`];
     case "token_risk": return [`pmic-crypto-signals:token-risk:${d.token}`];
     case "legal_entity": case "ownership": return gleifRefs();
+    case "repo_exists": case "repo_status": case "repo_age": case "repo_activity": return [`github:${s.repo}`];
+    case "package_downloads": return [`npm-downloads:${s.package}`];
+    case "package_advisories": return [`github-advisories:${s.package}`];
+    case "package_repo_link": case "package_exists": case "package_deprecated": case "package_age": case "package_install_scripts": case "package_provenance": return [`npm:${s.package}`];
     default: return out.simulation ? [`rpc:${t.chain}:eth_simulateV1@${out.simulation.block}`] : [];
   }
 }
@@ -126,6 +133,7 @@ function headline(route, out) {
     case "/v1/ownership": return out.resolved
       ? `${out.entity.legal_name} (LEI ${out.entity.lei}): ${out.verdict}; ${(out.checks || []).find((c) => c.id === "ownership").summary}`
       : `"${out.query.name}" does not resolve to one legal entity in GLEIF (${out.status}, ${out.candidates.length} candidate${out.candidates.length === 1 ? "" : "s"})`;
+    case "/v1/code-trust": return `${[out.subject.package && `npm ${out.subject.package}${out.subject.version ? `@${out.subject.version}` : ""}`, out.subject.repo && `GitHub ${out.subject.repo}`].filter(Boolean).join(" and ")}: ${out.verdict}; ${out.reasons[0] || "every check that applies passed"}`;
     default: return `Verdict ${out.verdict}: ${(out.reasons || [])[0] || "every check that applies passed"}`;
   }
 }
@@ -147,7 +155,7 @@ function withVerified(route, out, version, nowMs = Date.now()) {
   if (route === "/v1/domain-trust") {
     v = build3(route, out, { ...base, subject: domainSubject(out.domain),
       assessment: C.assessment({ status: "ok", score: out.trust_score, scale: C.SCALE_0_100 }),
-      evidence: [rdap(out.domain, at), dns(out.domain, at)], gaps: domainGaps(out) });
+      evidence: [rdap(out.domain, at), dns(out.domain, at), ...ipinfo(out.hosting, at)], gaps: domainGaps(out) });
   } else if (route === "/v1/brand-verify") {
     v = build3(route, out, { ...base, subject: domainSubject(out.domain),
       assessment: C.assessment({ status: "ok", score: out.brand_verify_score, scale: C.SCALE_0_100, label: out.brand_name ? (out.brand_name_match ? "brand name matches" : "brand name does not match") : null }),
@@ -156,7 +164,7 @@ function withVerified(route, out, version, nowMs = Date.now()) {
     const h = out.hostname;
     v = build3(route, out, { ...base, subject: { ...domainSubject(h), identifiers: { domain: h, url: out.url } },
       assessment: C.assessment({ status: "ok", native_status: out.recommendation, score: out.seller_trust_score, scale: C.SCALE_0_100, label: out.recommendation, decision }),
-      evidence: [rdap(h, at), dns(h, at), tls(h, at)],
+      evidence: [rdap(h, at), dns(h, at), tls(h, at), ...ipinfo(out.hosting, at)],
       gaps: domainGaps({ certificate: out.certificate_trust && out.certificate_trust.certificate }) });
   } else if (route === "/v1/sanctions-check") {
     // A screening query is an address or a name, with no chain: an EVM address is keyed chain-free.
@@ -269,6 +277,21 @@ function withVerified(route, out, version, nowMs = Date.now()) {
         ? C.assessment({ status: out.verdict === "unknown" ? "insufficient_data" : "ok", native_status: out.verdict, label: out.verdict, decision })
         : C.assessment({ status: "insufficient_data", native_status: out.status, label: out.status }),
       evidence: ev, gaps });
+  } else if (route === "/v1/code-trust") {
+    const s = out.subject;
+    const name = s.package ? `npm:${s.package}${s.version ? `@${s.version}` : ""}` : `github:${s.repo}`;
+    const answered = (id) => (out.checks || []).some((c) => c.id === id && c.result !== "unknown" && c.result !== "not_available");
+    const item = (source_ref, title, publisher, url, authority_type) => C.evidence({ source_ref, title, publisher, url, retrieved_at: at, observation_time: at, source_tier: 1, rights_status: OK, authority_type });
+    const ev = [];
+    if (answered("package_exists")) ev.push(item(`npm:${s.package}`, `npm registry record for ${s.package}`, "npm public registry", `https://www.npmjs.com/package/${s.package}`, "registry"));
+    if (answered("package_downloads")) ev.push(item(`npm-downloads:${s.package}`, `npm download count for ${s.package}, last week`, "npm public registry", `https://www.npmjs.com/package/${s.package}`, "registry"));
+    if (answered("package_advisories")) ev.push(item(`github-advisories:${s.package}`, `Security advisories affecting ${s.package}@${s.version}`, "GitHub Advisory Database (CC BY 4.0)", `https://github.com/advisories?query=${encodeURIComponent(`ecosystem:npm ${s.package}`)}`, "aggregator"));
+    if (answered("repo_exists")) ev.push(item(`github:${s.repo}`, `GitHub repository record for ${s.repo}`, "GitHub REST API", `https://github.com/${s.repo}`, "registry"));
+    v = build3(route, out, { ...base,
+      subject: { kind: "topic", id: C.id("topic", "code", name), name, identifiers: { ...(s.package ? { npm_package: s.package, ...(s.version ? { version: s.version } : {}) } : {}), ...(s.repo ? { github_repo: s.repo } : {}) } },
+      assessment: C.assessment({ status: out.verdict === "unknown" ? "insufficient_data" : "ok", native_status: out.verdict, label: out.verdict, decision }),
+      evidence: ev,
+      gaps: (out.checks || []).filter((c) => c.result === "unknown" || c.result === "not_available").map((c) => C.gap(c.id, c.summary, c.result === "unknown" ? "the verdict cannot be pass while this check is unknown" : "left out of the verdict")) });
   } else {
     return out;
   }

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Agent Trust and Compliance API",
-    "version": "1.12.0",
+    "version": "1.13.1",
     "description": "agent-trust on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every check is a real live call (RDAP, DNS, a live TLS handshake, the U.S. Consolidated Screening List, the public Blockscout explorer, or Pocket Network's public RPC) made at request time. POST /v1/preflight runs every check that applies to one counterparty and returns one verdict. Since 1.8.0: POST /v1/action-preflight checks a proposed on-chain transaction against the agent's stated intent (decode, simulate, compare, screen) and returns a signed verdict; GET /v1/signing-key returns the public key. Since 1.9.0: an optional mandate (ERC-8196 field names) is checked rule by rule; the answer says inside or outside and why."
   },
   "servers": [
@@ -121,6 +121,9 @@
                         "type": "string"
                       },
                       "description": "The checks this answer ran (1.5.0)."
+                    },
+                    "hosting": {
+                      "$ref": "#/components/schemas/Hosting"
                     }
                   }
                 }
@@ -255,6 +258,9 @@
                         "certificate_only"
                       ],
                       "description": "certificate_only when the registry publishes no RDAP: the score is the TLS certificate trust alone (1.6.0)."
+                    },
+                    "hosting": {
+                      "$ref": "#/components/schemas/Hosting"
                     }
                   }
                 }
@@ -1128,6 +1134,169 @@
           }
         }
       }
+    },
+    "/v1/code-trust": {
+      "post": {
+        "summary": "Is this GitHub repository or npm package what it claims to be? Registry facts, known vulnerabilities and malware reports, one verdict",
+        "description": "Since 1.13.0. Give repo, package (npm), or both; with only a package, the repository it names is checked too. Checks: package_exists, package_deprecated, package_age, package_install_scripts, package_downloads, package_provenance, package_advisories (GitHub Advisory Database: malware fails, a high or critical vulnerability warns), package_repo_link, repo_exists, repo_status, repo_age, repo_activity. Verdict as in /v1/preflight; unknown never counts as a pass. Nothing is downloaded, installed or run, no source code is read, and the package's dependencies are not checked. No personal data is returned. Cached 15 min.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "repo, package, or both",
+                "properties": {
+                  "repo": {
+                    "type": "string",
+                    "description": "GitHub \"owner/name\" or a github.com URL"
+                  },
+                  "package": {
+                    "type": "string",
+                    "maxLength": 214,
+                    "description": "npm package name, e.g. \"express\" or \"@types/node\""
+                  },
+                  "version": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "One exact version of the package; default the latest"
+                  }
+                }
+              },
+              "examples": {
+                "package": {
+                  "value": {
+                    "package": "express"
+                  }
+                },
+                "both": {
+                  "value": {
+                    "package": "esbuild",
+                    "repo": "evanw/esbuild"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subject": {
+                      "type": "object",
+                      "properties": {
+                        "repo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "package": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "repo_from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "request",
+                            "package",
+                            null
+                          ]
+                        }
+                      }
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "warn",
+                        "fail",
+                        "unknown"
+                      ]
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "pass",
+                              "warn",
+                              "fail",
+                              "unknown",
+                              "not_available"
+                            ]
+                          },
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "definitive",
+                              "heuristic"
+                            ]
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "data": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    },
+                    "sources": {
+                      "type": "object"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "$ref": "#/components/schemas/Verified"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bad input, or npm and GitHub could not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1226,6 +1395,71 @@
               "object",
               "null"
             ]
+          }
+        }
+      },
+      "Hosting": {
+        "type": "object",
+        "description": "The network and country of the site's address (IPinfo Lite). Evidence only: never part of a score or verdict. behind_cdn true means a content delivery network fronts the site and its own server is hidden.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_configured",
+              "no_address",
+              "unavailable"
+            ]
+          },
+          "ip": {
+            "type": "string"
+          },
+          "asn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "behind_cdn": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "looked_up_as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "object",
+            "description": "IPinfo Lite, CC BY-SA 4.0; keep the attribution text when you show this data"
           }
         }
       }

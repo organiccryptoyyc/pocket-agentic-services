@@ -43,6 +43,31 @@ packages, adapted from the `pocket-service-builder` toolkit's own
 | `/v1/reputation` | `eth`: the public [Blockscout](https://www.blockscout.com) explorer, falling back to Pocket Network's public RPC when it does not answer. `base`, `arbitrum`, `polygon`: Pocket Network's public RPC (`*.api.pocket.network`; their explorers' free APIs sit behind a bot check), plus [Sourcify](https://sourcify.dev) for verified contract source and the address's Ethereum ENS name (read on chain, accepted only when it resolves forward to the same address); returned with `coverage: "basic"`, `score_max_possible: 60` (1.3.0) | No |
 | `/v1/ownership` (1.11.0) | [GLEIF](https://www.gleif.org/en/lei-data/gleif-api) LEI records and Level 2 relationship data (CC0 1.0): the legal entity, its direct and ultimate parents; their names screened on the Consolidated Screening List. See "Ownership" below | No (screening uses the `/v1/sanctions-check` key) |
 | `/v1/preflight` (1.4.0) | Every check above that applies to one subject (`url`, `domain`, `address`, `name`), plus the [OFAC SDN list](https://ofac.treasury.gov/specially-designated-nationals-and-blocked-persons-list-sdn-human-readable-lists)'s sanctioned wallet addresses (downloaded once a day, exact match) and the lookalike findings of the brands the `brand-protection` service watches (its internal lookup, `BP_LOOKUP_URL`). One verdict; see "Preflight" below | Only the name check (same key as `/v1/sanctions-check`) |
+| `/v1/code-trust` (1.13.0) | npm's public registry and download counts, GitHub's REST API and [Advisory Database](https://github.com/advisories) (CC BY 4.0). See "Code trust" below | No; `GITHUB_TOKEN` raises GitHub's limit from 60 to 5,000 requests an hour |
+| `hosting` on `/v1/domain-trust` and `/v1/seller-trust` (1.13.0) | [IPinfo Lite](https://ipinfo.io): the network and country of the site's address. Never scored. CC BY-SA 4.0: **IP address data is powered by [IPinfo](https://ipinfo.io)** | `IPINFO_TOKEN` (free); without it the field says `not_configured` |
+
+## Code trust (`POST /v1/code-trust`, 1.13.0)
+
+`{"package": "express"}`, `{"repo": "owner/name"}`, or both, with an optional exact `version`. With only a package,
+the repository it names is checked too. Same check format and verdict rule as preflight.
+
+| Check | Result |
+|---|---|
+| `package_exists` | fail if npm has no such package or version, or npm removed it for security |
+| `package_advisories` | fail on a malware report; warn on a high or critical vulnerability |
+| `package_age` | warn if the package is under 30 days old or the version under 3 |
+| `package_install_scripts` | warn if installing it runs its own code (many honest packages do) |
+| `package_deprecated`, `package_downloads` | warn if deprecated, or under 100 downloads a week |
+| `package_provenance` | pass if npm lists a build provenance statement (its signature is not verified here) |
+| `package_repo_link` | warn if the package names a different repository from `repo`, or none |
+| `repo_exists`, `repo_status`, `repo_age`, `repo_activity` | fail if missing or disabled; warn if moved, archived, a fork, under 30 days old, or no push in 2 years |
+
+`reasons` lists the most serious first (1.13.1), so a malware report leads, ahead of a warning about a new package.
+
+Nothing is downloaded, installed or run, no source code is read, and dependencies are not checked: a pass is not a
+security audit. Maintainers' names and e-mail addresses are never returned. An answer with an unanswered check is not
+cached. Terms checked 2026-12-25: GitHub's API terms bar selling users' personal information and going around rate
+limits, so use one token.
 
 ## Preflight (`POST /v1/preflight`, 1.4.0)
 
@@ -254,6 +279,10 @@ result — a missing key is a configuration error, never silently treated as
 "nothing found." Get a free key at https://developer.trade.gov (standard
 government-API developer signup, no cost) before staking this service.
 
+`IPINFO_TOKEN` and `GITHUB_TOKEN` are optional. `ops/psm/settings.json` declares both for Pocket Service Manager
+(copy it to the package's `deploy/settings.json`, and list `../settings.env` under `env_file` in the compose file with
+`required: false`), so the owner sets them in Services, Settings and they stay on the server.
+
 ## SSRF guard
 
 `/v1/domain-trust`, `/v1/brand-verify`, `/v1/seller-trust` and `/v1/preflight` make live
@@ -312,7 +341,8 @@ npm start                                       # POCKET_NETWORK n/a here; needs
 See `../docs/registration-runbook.md` — service id `agent-trust`,
 confirmed conflict-free against both Pocket networks' live catalogs on
 2026-09-19. Because this backend needs broad outbound access (any domain a
-caller names, plus `rdap.org`, `data.trade.gov`, `www.treasury.gov` (the OFAC SDN list), `eth.blockscout.com`, `sourcify.dev`, and the
+caller names, plus `rdap.org`, `data.trade.gov`, `www.treasury.gov` (the OFAC SDN list), `eth.blockscout.com`, `sourcify.dev`,
+`registry.npmjs.org`, `api.npmjs.org`, `api.github.com`, `api.ipinfo.io`, and the
 `*.api.pocket.network` RPC hosts)
 rather than a fixed allowlist, review your hosting environment's egress
 policy before staking.

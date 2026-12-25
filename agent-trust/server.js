@@ -15,10 +15,11 @@
 
 const { createServer, ClientError } = require("./lib/http");
 const checks = require("./lib/checks");
+const hosting = require("./lib/hosting");
 const { cached, fetchJSON: fetchJSONNet, withRetry: withRetryNet } = require("./lib/net");
 
 const SERVICE = "agent-trust";
-const VERSION = "1.12.0";
+const VERSION = "1.13.1";
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -114,13 +115,14 @@ async function handleDomainTrust(body) {
     // This route never connects to the domain (registry and DNS only), so a domain with no address
     // records still gets an answer (1.5.0); before, it was a 422 upstream_unavailable.
     let resolves = true;
+    let ips = [];
     try {
-      await checks.resolveSafely(domain);
+      ips = await checks.resolveSafely(domain);
     } catch (e) {
       if (!e.notFound) throw toClientError(e);
       resolves = false;
     }
-    const [rdap, dns] = await Promise.all([checks.rdapLookup(domain), checks.dnsSignals(domain)]);
+    const [rdap, dns, host] = await Promise.all([checks.rdapLookup(domain), checks.dnsSignals(domain), hosting.hostingOf(ips)]);
     const { score, reasons } = scoreDomainTrust(rdap, dns);
     if (!resolves) reasons.unshift("the domain has no address records in DNS (it does not resolve), so it serves no website");
     return {
@@ -130,8 +132,9 @@ async function handleDomainTrust(body) {
       resolves,
       registration: rdap,
       dns,
+      hosting: host, // 1.13.0: evidence only, never scored
       reasons,
-      checked: ["DNS address lookup (A/AAAA)", "registration via RDAP (rdap.org)", "DNS MX, SPF and DMARC records"],
+      checked: ["DNS address lookup (A/AAAA)", "registration via RDAP (rdap.org)", "DNS MX, SPF and DMARC records", ...(host.status === "ok" ? ["network and country of the site's address (IPinfo Lite; not scored)"] : [])],
     };
   });
   return withMeta(value, { stale, ageMs });
@@ -178,7 +181,7 @@ async function handleSellerTrust(body) {
     } catch (e) {
       throw toClientError(e);
     }
-    const [rdap, dns, cert] = await Promise.all([checks.rdapLookup(hostname), checks.dnsSignals(hostname), checks.tlsCertInfo(hostname, ips[0])]);
+    const [rdap, dns, cert, host] = await Promise.all([checks.rdapLookup(hostname), checks.dnsSignals(hostname), checks.tlsCertInfo(hostname, ips[0]), hosting.hostingOf(ips)]);
     const domainTrust = scoreDomainTrust(rdap, dns);
     const brand = scoreBrandVerify(cert, rdap, null);
     // 1.6.0: when the registry can't be read, the score rests on the certificate alone and says so.
@@ -193,6 +196,7 @@ async function handleSellerTrust(body) {
       recommendation,
       domain_trust: { score: domainTrust.score, reasons: domainTrust.reasons },
       certificate_trust: { score: brand.score, reasons: brand.reasons, certificate: cert },
+      hosting: host, // 1.13.0: evidence only, never scored
       score_basis: certOnly ? "certificate_only" : "registration_and_certificate",
       methodology: (certOnly
         ? "The domain's registry publishes no RDAP, so this score is the live TLS certificate trust alone (registration age, locks and expiry can't be read). "
@@ -404,7 +408,7 @@ async function handleOwnership(body) {
     children: o.value.children,
     verdict,
     checks: o.checks,
-    reasons: o.checks.filter((c) => c.result !== "pass" && c.result !== "not_available").map((c) => `${c.id}: ${c.result} - ${c.summary}`),
+    reasons: preflight.reasonsOf(o.checks),
     source: { ...SOURCE_GLEIF, golden_copy_published: o.value.golden_copy_published, content_hash: `sha256:${o.value.content_hash}` },
   };
   recordOwnership(lei, out);
@@ -558,12 +562,90 @@ async function handleActionPreflight(body) {
   return { service: SERVICE, fetched_at: new Date().toISOString(), ...out };
 }
 
+// --- /v1/code-trust (1.13.0): a GitHub repository or an npm package, from public registry facts --------------
+
+const code = require("./lib/code");
+const MAX_REGISTRY_BYTES = 80 * 1024 * 1024; // a popular package's full npm record runs to tens of MB
+
+// One GET to a fixed host (npm or GitHub). GITHUB_TOKEN is optional: without it GitHub allows 60 requests an hour.
+async function registryGet(url, kind) {
+  const headers = { Accept: kind === "github" ? "application/vnd.github+json" : "application/json", "User-Agent": "agent-trust/1.0 (+https://github.com/organiccryptoyyc/pocket-agentic-services)" };
+  if (kind === "github") {
+    headers["X-GitHub-Api-Version"] = "2022-11-28";
+    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  }
+  const controller = new AbortController();
+  const t = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(url, { headers, signal: controller.signal });
+    if (!res.body || typeof res.body[Symbol.asyncIterator] !== "function") return { status: res.status, body: parseOrNull(await res.text()) };
+    const chunks = [];
+    let size = 0;
+    for await (const c of res.body) {
+      size += c.length;
+      if (size > MAX_REGISTRY_BYTES) throw new Error("the answer is too large");
+      chunks.push(c);
+    }
+    return { status: res.status, body: parseOrNull(Buffer.concat(chunks).toString("utf8")) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+const parseOrNull = (s) => { try { return JSON.parse(s); } catch { return null; } };
+
+// Full npm records are large, so at most this many run at once, whatever the number of callers.
+const MAX_CODE_RUNS = 4;
+let codeRuns = 0;
+const codeWaiting = [];
+async function codeSlot(fn) {
+  if (codeRuns >= MAX_CODE_RUNS) await new Promise((r) => codeWaiting.push(r));
+  else codeRuns++;
+  try {
+    return await fn();
+  } finally {
+    const next = codeWaiting.shift();
+    if (next) next(); else codeRuns--;
+  }
+}
+
+async function handleCodeTrust(body) {
+  const input = code.parseInput(body);
+  const key = `code-trust:${JSON.stringify([input.repo && input.repo.toLowerCase(), input.package, input.version])}`;
+  let partial = null; // an answer with an unanswered check is returned but not cached
+  let r;
+  try {
+    r = await cached(key, 900_000, async () => {
+      const v = await codeSlot(() => code.runCodeTrust(input, registryGet));
+      if (v.checks.some((c) => c.result === "unknown")) { partial = v; throw new Error("incomplete"); }
+      return v;
+    });
+  } catch (e) {
+    if (!partial) throw e;
+    r = { value: partial, stale: false, ageMs: 0 };
+  }
+  const { value, stale, ageMs } = r;
+  if (value.checks.every((c) => c.result === "unknown" || c.result === "not_available")) {
+    throw new ClientError(422, "upstream_unavailable", `none of the checks could answer just now: ${value.checks[0].summary}`);
+  }
+  const { sources, ...rest } = value;
+  return withMeta({
+    ...rest,
+    verdict: preflight.verdictOf(value.checks),
+    reasons: preflight.reasonsOf(value.checks),
+    sources: { npm: "npm public registry", github: "GitHub REST API", ...(sources.includes("advisories") ? { advisories: "GitHub Advisory Database (CC BY 4.0)" } : {}) },
+    note: "Public registry facts only. Nothing was downloaded, installed or run, no source code was read, and the package's own dependencies were not checked. A pass is not a security audit.",
+  }, { stale, ageMs });
+}
+
 async function handleSigningKey() {
   return { service: SERVICE, ...signer.publicInfo() };
 }
 
 // --- wiring ------------------------------------------------------------------
 
+// 1.13.1: code-trust and entity-ownership list the most serious reason first, as preflight does.
+// 1.13.0: POST /v1/code-trust (lib/code.js): a GitHub repository or npm package; domain-trust and seller-trust add
+// `hosting`, the network and country behind the site's address (lib/hosting.js, IPinfo Lite; never scored).
 // 1.12.0: preflight takes `payment`: the seller's x402 payment request, read unpaid and checked (lib/payment.js).
 // 1.4.0: POST /v1/preflight (lib/preflight.js): all checks on one counterparty, one verdict; adds the
 // OFAC SDN wallet-address list (lib/sdn.js) and brand-protection's lookalike findings (BP_LOOKUP_URL).
@@ -580,6 +662,7 @@ const routes = new Map([
   ["POST /v1/preflight", handlePreflight],
   ["POST /v1/action-preflight", handleActionPreflight],
   ["POST /v1/ownership", handleOwnership],
+  ["POST /v1/code-trust", handleCodeTrust],
   ["GET /v1/signing-key", handleSigningKey],
 ].map(([key, handler]) => [key, async (body) => {
   const route = key.split(" ")[1];

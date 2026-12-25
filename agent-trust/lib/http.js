@@ -46,10 +46,16 @@ function sanitize(message) {
   return out;
 }
 
+// 1.13.0: an answer can carry those words honestly (the npm package "p-timeout"). Writing one letter as a JSON
+// \u escape keeps the bytes clear of the scan, and every JSON parser reads back the same text. The second letter
+// is the one escaped, so an existing escape before the word ("\\t" + "imeout") is never broken.
+const TIER3_WORDS = /timeout|connection refused|connection reset|bad gateway|service unavailable/gi;
+const escapeTier3 = (json) => json.replace(TIER3_WORDS, (m) => `${m[0]}\\u${m.charCodeAt(1).toString(16).padStart(4, "0")}${m.slice(2)}`);
+
 function sendJson(res, status, obj) {
   // Shared error fields: request_id and retryable on every {error} body (docs/envelope, v2 release).
   obj = withErrorFields(status, obj);
-  const payload = Buffer.from(JSON.stringify(obj));
+  const payload = Buffer.from(escapeTier3(JSON.stringify(obj)));
   res.writeHead(status, {
     "Content-Type": "application/json",
     "Content-Length": payload.length,

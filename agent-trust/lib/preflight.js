@@ -179,6 +179,12 @@ function verdictOf(checks) {
   return "pass";
 }
 
+// What stood in the way of a pass, most serious first: a failed check (a malware report) leads a warning (a new package).
+const REASON_ORDER = { fail: 0, warn: 1, unknown: 2 };
+function reasonsOf(checks) {
+  return checks.filter((c) => c.result in REASON_ORDER).sort((a, b) => REASON_ORDER[a.result] - REASON_ORDER[b.result]).map((c) => `${c.id}: ${c.result} - ${c.summary}`);
+}
+
 const sha256 = (x) => crypto.createHash("sha256").update(JSON.stringify(x)).digest("hex");
 
 // Canonical, timing-free form of a check: what the hash and the change tracking compare.
@@ -284,8 +290,7 @@ async function runPreflight(input, runners, { budgetMs = BUDGET_MS, now = () => 
   const subject = { url: input.url, domain: input.domain, address: input.address, chain: input.chain, name: input.name, ...(input.lei ? { lei: input.lei } : {}), ...(input.payment ? { payment: input.payment } : {}) };
   track(sha256(subject), checks, nowIso);
   const verdict = verdictOf(checks);
-  const order = { fail: 0, warn: 1, unknown: 2, pass: 3, not_available: 4 };
-  const reasons = checks.filter((c) => c.result !== "pass" && c.result !== "not_available").sort((a, b) => order[a.result] - order[b.result]).map((c) => `${c.id}: ${c.result} - ${c.summary}`);
+  const reasons = reasonsOf(checks);
   const returned = input.since === null ? checks : checks.filter((c) => Date.parse(c.changed_at) > input.since);
   return {
     subject,
@@ -308,4 +313,4 @@ function _resetHistory() {
   history.clear();
 }
 
-module.exports = { parseInput, runPreflight, verdictOf, domainChecks, tlsCheck, sellerCheck, brandCheck, sanctionsNameCheck, sanctionsAddressCheck, reputationCheck, CHAINS, _resetHistory };
+module.exports = { parseInput, runPreflight, verdictOf, reasonsOf, domainChecks, tlsCheck, sellerCheck, brandCheck, sanctionsNameCheck, sanctionsAddressCheck, reputationCheck, CHAINS, _resetHistory };
