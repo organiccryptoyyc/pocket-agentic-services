@@ -197,9 +197,9 @@ POST https://agent.pocket.network/v1/pokt-network-intel/v1/tokenomics
 
 **Which event markets are largest, and where did consensus move most?**
 
-Prediction Market Intelligence. Four REST endpoints turning Polymarket's live public market data into agent-ready strategy/insight signal, not a raw passthrough: POST /v1/top-markets (ranked top-N currently-open markets by trailing volume), POST /v1/market-momentum (biggest observed consensus shifts), POST /v1/rotation-diff (top-100-by-30-day-volume entries/exits since a lookback, reporting insufficient_history honestly rather than fabricating a comparison), POST /v1/market-quality (0-100 liquidity/spread scoring with a reasons[] array). Every field is fetched live from Polymarket's free, public, no-key-required Gamma API at request time via a short cache; results are variable, not deterministic, since upstream data changes continuously. Every response, success or error, is a single JSON object — never HTML or plain text. Independent, standalone project: not affiliated with, endorsed by, or sponsored by Polymarket. Full per-endpoint parameters and behavior: see specs[] and docs.
+Prediction Market Intelligence. Five REST endpoints. Four rank Polymarket's live public market data: POST /v1/top-markets (by trailing volume), /v1/market-momentum (biggest consensus shifts), /v1/rotation-diff (top-100 entries and exits; reports insufficient_history rather than guessing), /v1/market-quality (0-100 liquidity and spread score with reasons). POST /v1/movie-pulse {"title"} reports on one film: an opening score and an audience score against past wide releases, any Polymarket odds shown apart, what drives attention, and how past films in the same band turned out. Scores are estimates, not forecasts. Data is live with a short cache, so results vary. Every response is one JSON object. Independent: not affiliated with, endorsed by, or sponsored by Polymarket, Wikipedia or the Wikimedia Foundation.
 
-version 1.2.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/prediction-market-intel/README.md)
+version 1.3.0 · $0.005 per call on the portal (2026-12-13) · portal category finance · [docs](https://github.com/organiccryptoyyc/pocket-agentic-services/blob/main/prediction-market-intel/README.md)
 
 | Route | What it does |
 |---|---|
@@ -207,6 +207,7 @@ version 1.2.0 · $0.005 per call on the portal (2026-12-13) · portal category f
 | `POST /v1/market-momentum` | Biggest observed consensus shifts (price-change magnitude) among the candidate pool |
 | `POST /v1/rotation-diff` | Markets that entered/exited the top 100 by 30-day volume over a lookback window |
 | `POST /v1/market-quality` | 0-100 liquidity-depth/spread quality score for the busiest markets, with reasons[] |
+| `POST /v1/movie-pulse` | One film: will it open big, will audiences like it, and who or what is driving the attention |
 
 Example:
 
