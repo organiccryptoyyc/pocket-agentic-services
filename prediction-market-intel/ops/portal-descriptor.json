@@ -1,14 +1,14 @@
 {
   "serviceId": "prediction-market-intel",
   "displayName": "Prediction Market Intelligence",
-  "description": "Agent-ready signals from Polymarket's live public market data, not a raw passthrough: top open markets by trailing volume, the biggest consensus shifts, which markets entered or left the top 100, and a 0-100 liquidity and spread quality score with reasons. POST /v1/top-markets, /v1/market-momentum, /v1/rotation-diff or /v1/market-quality with a small JSON body and get one JSON object back. Results vary with live data (3-minute cache). Independent project, not affiliated with Polymarket. Pay per request in USDC; no account, no API key.",
+  "description": "Live signals from Polymarket: top markets by volume, biggest odds shifts, top-100 entries and exits, and liquidity scores. Plus /v1/movie-pulse: name a film and get an opening score, an audience score, any market odds and what drives attention, with how similar films turned out. Estimates, not forecasts or advice. Not affiliated with Polymarket or Wikipedia. Pay per request in USDC; no API key.",
   "category": "finance",
   "protocols": [
     "rest"
   ],
   "inputSchema": {
     "type": "object",
-    "description": "Options for POST /v1/top-markets (other routes take similar small bodies; see the OpenAPI document).",
+    "description": "Options for POST /v1/top-markets (other market routes take similar small bodies). POST /v1/movie-pulse takes title and an optional year. See the OpenAPI document.",
     "properties": {
       "limit": {
         "type": "integer",
@@ -17,12 +17,20 @@
       "window": {
         "type": "string",
         "description": "Trailing volume window: 24hr, 1wk or 1mo."
+      },
+      "title": {
+        "type": "string",
+        "description": "movie-pulse only: the film name, e.g. The Beekeeper 2."
+      },
+      "year": {
+        "type": "integer",
+        "description": "movie-pulse only: release year, when several films share the name."
       }
     }
   },
   "outputSchema": {
     "type": "object",
-    "description": "For POST /v1/top-markets, a JSON object with service, fetched_at, cache, window, ranked_by, candidate_pool_size, count and a markets array (question, outcomes, prices, volumes, liquidity, spread, rank). The other routes return their own JSON objects (momentum shifts, rotation entries/exits with an insufficient_history flag, quality scores with reasons). Errors return a JSON object with an error field (HTTP 400). Published schema: https://raw.githubusercontent.com/organiccryptoyyc/pocket-agentic-services/main/prediction-market-intel/openapi.json"
+    "description": "For POST /v1/top-markets, a JSON object with service, fetched_at, cache, window, ranked_by, candidate_pool_size, count and a markets array (question, outcomes, prices, volumes, liquidity, spread, rank). The other routes return their own JSON objects (momentum shifts, rotation entries/exits with an insufficient_history flag, quality scores with reasons). /v1/movie-pulse returns film, verdict, opening, audience, polymarket, drivers, cast and sources. Errors return a JSON object with an error field (HTTP 400). Published schema: https://raw.githubusercontent.com/organiccryptoyyc/pocket-agentic-services/main/prediction-market-intel/openapi.json"
   },
   "methods": {
     "GET /v1/health": "read",
@@ -30,7 +38,8 @@
     "POST /v1/top-markets": "read",
     "POST /v1/market-momentum": "read",
     "POST /v1/rotation-diff": "read",
-    "POST /v1/market-quality": "read"
+    "POST /v1/market-quality": "read",
+    "POST /v1/movie-pulse": "read"
   },
   "example": {
     "method": "POST",

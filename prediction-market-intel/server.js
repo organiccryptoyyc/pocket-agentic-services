@@ -1,6 +1,7 @@
 // Prediction Market Intelligence — a Pocket Network service.
 //
-// Four endpoints for an autonomous agent that wants strategy/insight signal
+// /v1/movie-pulse reports on one film (see lib/movie.js). The other
+// four endpoints are for an autonomous agent that wants strategy/insight signal
 // from prediction-market attention and pricing, not just a raw data
 // passthrough: a correctly-ranked top-N by trailing volume window
 // (/v1/top-markets), biggest consensus shifts (/v1/market-momentum), what
@@ -19,9 +20,10 @@
 
 const { createServer, ClientError } = require("./lib/http");
 const polymarket = require("./lib/polymarket");
+const movie = require("./lib/movie");
 
 const SERVICE = "prediction-market-intel";
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const VERSION_PATH = "/v1/version";
 const HEALTH_PATH = "/v1/health";
 
@@ -260,6 +262,7 @@ async function handleMarketQuality(body) {
 
 // --- wiring --------------------------------------------------------------------
 
+// 1.3.0: /v1/movie-pulse, a report on one film (lib/movie.js); it builds its own `verified` block.
 // 1.2.0: every successful answer names Polymarket in `source` and links each market (`url`).
 // 1.1.0: every successful answer also carries the shared `verified` block (pocket-agentic-envelope/2, lib/verified.js).
 const { withVerified } = require("./lib/verified");
@@ -269,6 +272,7 @@ const routes = new Map([
   ["POST /v1/rotation-diff", handleRotationDiff],
   ["POST /v1/market-quality", handleMarketQuality],
 ].map(([key, handler]) => [key, async (body) => withVerified(key.split(" ")[1], await handler(body), VERSION)]));
+routes.set(`POST ${movie.ROUTE}`, (body) => movie.handleMoviePulse(body, VERSION, SOURCE));
 
 const server = createServer({ service: SERVICE, version: VERSION, versionPath: VERSION_PATH, healthPath: HEALTH_PATH, routes });
 const PORT = Number(process.env.PORT || 8080);

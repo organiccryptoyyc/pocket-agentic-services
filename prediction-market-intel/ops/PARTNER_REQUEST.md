@@ -36,3 +36,22 @@ Schema: https://github.com/organiccryptoyyc/pocket-agentic-services/tree/main/pr
 Thanks again!
 
 organic (organiccryptoyyc)
+
+---
+
+# Update for 1.3.0: draft, not sent. Send only after 1.3.0 is live and a movie-pulse relay has been checked.
+
+**Subject:** Portal update: prediction-market-intel 1.3.0 adds a film report
+
+Hi PNF team,
+
+prediction-market-intel 1.3.0 adds one route, POST /v1/movie-pulse. Send {"title": "The Beekeeper 2"} and get an opening
+score, an audience score, any Polymarket odds and what is driving attention, for one film. The four market routes, the
+service ID, the endpoint, the timeouts and the health checks are unchanged.
+
+Please update the portal entry from the attached portal-descriptor.json: the description, the new method and the two new
+input fields (title, year). No health-check or gateway change is needed.
+
+Thanks!
+
+organic (organiccryptoyyc)

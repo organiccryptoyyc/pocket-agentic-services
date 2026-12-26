@@ -59,6 +59,8 @@ global.fetch = async function stubFetch(url) {
     // doesn't matter for tests — the real backend never trusts it either).
     return jsonResponse(FIXTURE_MARKETS);
   }
+  const movie = require("./movie-fixtures")(u);
+  if (movie) return jsonResponse(movie.body, movie.status);
   if (realFetch) return realFetch(url);
   throw new Error(`stub-fetch: no fixture for ${url}`);
 };

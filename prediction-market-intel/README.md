@@ -23,6 +23,9 @@ market odds, not forecasts or investment advice. Every listed market carries a `
 polymarket.com (the event page; the market page by slug if the API names no event). Checked live 2026-12-17: all
 352 markets in the pool had an event link, and the pages opened (HTTP 200).
 
+**`POST /v1/movie-pulse` (new in 1.3.0):** a report on one film. The on-chain card lists it since block 1,067,480
+(2026-12-26 UTC); the portal listing is updated separately. See "Movie Pulse" below.
+
 ## Origin and disclosure
 
 New, standalone package in this repo, matching the pattern of
@@ -44,7 +47,7 @@ relationship with Polymarket.
 
 ## Endpoints and data source
 
-All data comes from Polymarket's free, public
+Except for `/v1/movie-pulse` (see "Movie Pulse"), all data comes from Polymarket's free, public
 [Gamma API](https://gamma-api.polymarket.com) (no key required). Nothing
 is bundled or simulated; every response is computed from a live fetch
 (behind a 3-minute cache — see "Verification").
@@ -55,11 +58,57 @@ is bundled or simulated; every response is computed from a live fetch
 | `POST /v1/market-momentum` (`limit?` 1-50 default 10, `window?` `1d`\|`1w`\|`1mo` default `1w`, `direction?` `up`\|`down`\|`any`) | The biggest observed price-change ("consensus shift") magnitude among the candidate pool |
 | `POST /v1/rotation-diff` (`lookback_hours?` 1-168 default 24) | Markets that entered/exited the top 100 by 30-day volume since the lookback, and the biggest rank moves among markets present in both — or an honest `insufficient_history: true` if this backend hasn't been running long enough yet |
 | `POST /v1/market-quality` (`limit?` 1-50 default 20, `window?` `24hr`\|`1wk`\|`1mo` default `1mo`) | A 0-100 liquidity-depth/spread score per busiest market, with a `reasons[]` array, flagging high volume riding on a thin order book |
+| `POST /v1/movie-pulse` (`title`, `year?` for films that share a name) | One film: an Opening Score, an Audience Score, open Polymarket markets about it, and what is driving the attention |
 
 Every score/ranking in this package is declared `variable` in the card,
 not `deterministic` — Polymarket's own volumes and prices change
 continuously, so two calls a minute apart will not return identical
 bytes.
+
+## Movie Pulse
+
+`{"title": "The Beekeeper 2"}` answers three questions about one film: will it open big, will audiences like it, and
+who or what is driving the attention.
+
+| Source | Used for | Terms |
+|---|---|---|
+| English Wikipedia | release date, cast, budget, series, themes | CC BY-SA 4.0: credited and linked in `sources` |
+| Wikimedia pageviews | attention to the film, its cast and its source material | CC0 |
+| Polymarket Gamma API | open markets about the film, shown apart from the scores | as for the other endpoints |
+
+**Opening Score.** Attention in the last 7 days (weight 35), budget when public (35) and series history (30), each
+placed among past wide releases, then combined and placed again. A missing budget's weight goes to the other two.
+**Audience Score.** A linear model over the film's Wikipedia themes, director and writers, trained on 1,235 films with
+a published opening-night audience grade. 50 is the middle; scores stop at 5 and 95.
+
+**How well it does** (films from 2023 to 2026, using only what was known a week before release):
+
+| Band | Opened in the top / bottom third | Graded A- or better / B or worse |
+|---|---|---|
+| very high | 100% / 0% (19 films) | 90% / 5% (41) |
+| high | 63% / 4% (68) | 73% / 14% (95) |
+| middle | 21% / 31% (87) | 36% / 37% (142) |
+| low | 2% / 75% (51) | 9% / 76% (95) |
+| very low | 0% / 65% (20) | 10% / 81% (42) |
+| *any film* | 33% / 33% | 41% / 42% |
+
+Rank correlation is 0.75 for the opening (245 films) and 0.66 for the audience (415 films). Every answer repeats the
+row for its band in `track_record`.
+
+**Confidence** is low when the film is more than two weeks away, already released, has fewer than six usable themes,
+belongs to a series whose earlier film is not in the reference data, or is a series film with attention in the bottom
+quarter (17 test films like that opened anywhere from very low to above average). There is no Opening Score more than
+90 days out. The Audience Score never claims high confidence.
+
+**Polymarket** odds lead only from two days before release until the opening weekend is over: a day before release the favourite was right 56% of the time
+(210 markets, chance 22%), a week before 28% (53 markets, chance 20%).
+
+**Requests.** Two to four to Wikipedia per new film, then cached (page 1 hour, views 6 hours, at most 400 entries). After
+a 429 the service waits as long as Wikimedia asks and reports what is missing as a gap. `MOVIE_USER_AGENT` sets the
+name sent; it must contain a contact link, or Wikimedia allows only 10 requests a minute instead of 200.
+
+`lib/movie-model.json` holds the trained weights and the reference films. It is fixed data, trained offline on
+2026-12-25, and should be retrained from time to time. Tested on wide releases only.
 
 ## Two real, confirmed-live upstream quirks this backend works around
 
@@ -142,8 +191,9 @@ across three independent sources).
 ## SSRF / abuse surface
 
 Like `wallet-defi-intel`, this backend does not take an arbitrary
-caller-supplied hostname — every outbound call target is the fixed
-Polymarket Gamma API host, never derived from request input. No SSRF
+caller-supplied hostname — every outbound call target is a fixed host
+(Polymarket Gamma API; for `/v1/movie-pulse` also en.wikipedia.org and
+wikimedia.org), never derived from request input. No SSRF
 surface from caller input.
 
 ## A real limitation, disclosed rather than hidden

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Prediction Market Intelligence API",
-    "version": "1.2.0",
-    "description": "prediction-market-intel on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. Every field is fetched live from Polymarket's free, public Gamma API at request time (via a short cache). Every successful answer carries a `source` object naming Polymarket (name, url, api, attribution, affiliation, note), and every listed market a `url` to its page on polymarket.com. Independent project, not affiliated with, endorsed by, or sponsored by Polymarket."
+    "version": "1.3.0",
+    "description": "prediction-market-intel on Pocket Network. Every response is a JSON object. All inputs arrive in the POST body. Errors are 4xx with a JSON {error:{code,message}} body, never 5xx or HTML. The market endpoints read Polymarket's free, public Gamma API at request time (via a short cache); /v1/movie-pulse also reads English Wikipedia (CC BY-SA 4.0) and Wikimedia pageviews (CC0) and scores the film with a model shipped in the service. Every successful answer carries a `source` object naming Polymarket (name, url, api, attribution, affiliation, note), and every listed market a `url` to its page on polymarket.com. Independent project, not affiliated with, endorsed by, or sponsored by Polymarket."
   },
   "servers": [
     {
@@ -234,6 +234,192 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "verified": {
+                      "$ref": "#/components/schemas/Verified"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ClientError"
+          }
+        }
+      }
+    },
+    "/v1/movie-pulse": {
+      "post": {
+        "summary": "One film: will it open big, will audiences like it, and who or what is driving the attention",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150,
+                    "description": "Film name, or the exact Wikipedia page title"
+                  },
+                  "year": {
+                    "type": "integer",
+                    "minimum": 2016,
+                    "description": "Release year, when several films share the name"
+                  }
+                }
+              },
+              "example": {
+                "title": "The Beekeeper 2"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "film": {
+                      "type": "object"
+                    },
+                    "verdict": {
+                      "type": "string"
+                    },
+                    "opening": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "insufficient_data"
+                          ]
+                        },
+                        "score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "5 to 95; 50 is the middle of past wide releases"
+                        },
+                        "band": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "very low, low, middle, high or very high"
+                        },
+                        "confidence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "low, medium or high (audience: never high)"
+                        },
+                        "confidence_reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "why there is no score"
+                        },
+                        "signals": {
+                          "type": "object"
+                        },
+                        "track_record": {
+                          "type": "object",
+                          "description": "how past test films in the same band turned out"
+                        }
+                      }
+                    },
+                    "audience": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "insufficient_data"
+                          ]
+                        },
+                        "score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "5 to 95; 50 is the middle of past wide releases"
+                        },
+                        "band": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "very low, low, middle, high or very high"
+                        },
+                        "confidence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "low, medium or high (audience: never high)"
+                        },
+                        "confidence_reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "why there is no score"
+                        },
+                        "signals": {
+                          "type": "object"
+                        },
+                        "track_record": {
+                          "type": "object",
+                          "description": "how past test films in the same band turned out"
+                        }
+                      }
+                    },
+                    "polymarket": {
+                      "type": "object",
+                      "description": "Open markets about this film, kept apart from the scores"
+                    },
+                    "drivers": {
+                      "type": "object",
+                      "description": "franchise, cast and conversation; null when none was found"
+                    },
+                    "cast": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
                     "verified": {
                       "$ref": "#/components/schemas/Verified"
                     }
